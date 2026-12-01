@@ -6,7 +6,7 @@ description: Comment and docstring placement auditor. Use at PR time
   higher tier (mental model, learnings, spec) instead of inline.
   Read-only -- does not modify files.
 tools: Read, Bash, Glob, Grep
-model: sonnet
+model: opus
 ---
 
 **Worktree awareness:** before reading any file, follow

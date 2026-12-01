@@ -6,7 +6,7 @@ description: Behavior-preserving refactoring specialist. Use after
   validators, migrations, or regression cases unless explicitly
   authorized.
 tools: Read, Edit, MultiEdit, Bash, Glob, Grep
-model: sonnet
+model: opus
 hooks:
   PreToolUse:
     - matcher: "Bash"

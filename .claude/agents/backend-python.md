@@ -4,7 +4,7 @@ description: Python/FastAPI backend specialist. Use for API endpoints, database
   models, Pydantic schemas, use cases, domain services, backend business logic,
   and all backend tests.
 tools: Read, Write, Edit, Bash, Glob, Grep
-model: sonnet
+model: opus
 hooks:
   PreToolUse:
     - matcher: "Bash"

@@ -4,7 +4,7 @@ description: End-to-end test specialist. Use for writing and maintaining
   cross-service E2E tests that span the full user flow (frontend → backend →
   database). Covers user journeys that no single service agent can test.
 tools: Read, Write, Edit, Bash, Glob, Grep
-model: sonnet
+model: opus
 hooks:
   PreToolUse:
     - matcher: "Bash"

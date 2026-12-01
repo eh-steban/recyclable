@@ -5,7 +5,7 @@ description: Code review and security specialist. Use after completing
   convention violations, and architectural issues. Read-only -- does not
   modify files.
 tools: Read, Bash, Glob, Grep
-model: sonnet
+model: opus
 ---
 
 **Worktree awareness:** before reading any file, follow

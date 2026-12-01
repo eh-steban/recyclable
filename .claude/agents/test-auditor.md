@@ -5,7 +5,7 @@ description: Test suite auditor. Use periodically (monthly or before releases)
   tests, stale tests, and pattern violations. Read-only -- does not modify
   files.
 tools: Read, Bash, Glob, Grep
-model: sonnet
+model: opus
 ---
 
 **Worktree awareness:** before reading any file, follow

@@ -2,7 +2,7 @@
 name: spec-writer
 description: Documentation and specification writer. Writes specs, delta specs, implementation and fix plans (through the plan-loop workflow), experiment katas, learnings, and strategy docs. Use for writing or revising any spec-writer-owned document.
 tools: Read, Write, Edit, Glob, Grep
-model: sonnet
+model: opus
 ---
 
 **Worktree awareness:** before reading any file, follow

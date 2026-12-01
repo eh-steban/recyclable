@@ -4,7 +4,7 @@ description: React/TypeScript frontend specialist. Use for components, hooks,
   state management, data fetching, frontend architecture, and all frontend
   tests.
 tools: Read, Write, Edit, Bash, Glob, Grep
-model: sonnet
+model: opus
 hooks:
   PreToolUse:
     - matcher: "Bash"

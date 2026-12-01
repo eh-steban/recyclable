@@ -2,7 +2,7 @@
 name: spec-checker
 description: Read-only auditor for specs, delta specs, implementation and fix plans, and spikes. Checks a document against its template, the story guides, the owner decisions, and the evidence, and reports blockers and non-blocking findings. Never edits. Use as the auditor in the plan-loop workflow, or to review any planning document.
 tools: Read, Grep, Glob
-model: sonnet
+model: opus
 ---
 
 **Worktree awareness:** before reading any file, follow

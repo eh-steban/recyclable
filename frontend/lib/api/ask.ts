@@ -62,8 +62,7 @@ export interface AskInput {
 
 /** Discriminated-union result from fetchAsk. */
 export type AskResult =
-  | { ok: true; answer: Answer }
-  | { ok: false; error: string };
+  { ok: true; answer: Answer } | { ok: false; error: string };
 
 // -- Translation ----------------------------------------------------------
 
