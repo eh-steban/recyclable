@@ -20,11 +20,11 @@ fi
 # === Install project-specific dependencies ===
 
 # Backend (Python worker)
-if [ -f /workspaces/recyclable/backend/requirements.txt ]; then
-  cd /workspaces/recyclable/backend && pip3 install --user -r requirements.txt
+if [ -f /workspaces/recyclable/backend/pyproject.toml ]; then
+  cd /workspaces/recyclable/backend && uv sync --frozen --extra dev
 fi
 
 # Frontend (Next.js)
 if [ -f /workspaces/recyclable/frontend/package.json ]; then
-  cd /workspaces/recyclable/frontend && npm install
+  cd /workspaces/recyclable/frontend && npm ci
 fi

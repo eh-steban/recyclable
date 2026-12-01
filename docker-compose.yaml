@@ -17,8 +17,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-recyclable_dev}
       POSTGRES_DB: ${POSTGRES_DB:-recyclable}
     # Postgres 18 keeps data under /var/lib/postgresql/<major>/; mount the
-    # parent. A new volume, because 18 cannot open the 16 data directory
-    # (the old app-db-data volume is left in place, unused).
+    # parent. Versioned volume name: 18 cannot open a 16 data directory.
     volumes:
       - app-db-data-18:/var/lib/postgresql
     # Worktree stacks (scripts/wt) reach this one Postgres over the shared

@@ -24,8 +24,7 @@ RUN curl -fsSL https://deb.nodesource.com/setup_26.x | bash - \
     && rm -rf /var/lib/apt/lists/*
 
 # === Python ===
-# uv installs Python (below, per user) and manages the backend venv; it is
-# the same uv the backend image uses.
+# uv pin matches backend/Dockerfile; bump both together.
 COPY --from=ghcr.io/astral-sh/uv:0.13.11 /uv /uvx /usr/local/bin/
 
 # === Create development user ===

@@ -17,3 +17,20 @@
     border-color: var(--color-gray-200, currentcolor);
   }
 }
+
+/*
+  Two more v3 defaults that v4 dropped: placeholders were gray-400 (v4 uses
+  the text color at 50%), and buttons showed a pointer cursor (v4 uses the
+  default cursor).
+*/
+@layer base {
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-400);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
