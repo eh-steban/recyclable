@@ -309,10 +309,14 @@ cmd_start() {
 
   [[ -n "$WT_PRE_START" ]] && "$WT_PRE_START" "$dir" "$name"
 
+  # Rebuild, and renew anonymous volumes (e.g. /app/node_modules): compose
+  # otherwise keeps them across recreation, so a dependency bump on the
+  # branch would keep running the old packages.
+  local up=(up -d --build --renew-anon-volumes)
   if (( ${#WT_SERVICES[@]} )); then
-    dc "$dir" up -d --no-deps "${WT_SERVICES[@]}"
+    dc "$dir" "${up[@]}" --no-deps "${WT_SERVICES[@]}"
   else
-    dc "$dir" up -d
+    dc "$dir" "${up[@]}"
   fi
 
   [[ -n "$WT_POST_START" ]] && "$WT_POST_START" "$dir" "$name"

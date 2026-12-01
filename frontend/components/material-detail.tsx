@@ -95,7 +95,7 @@ function StatusBadge({ status }: { status: string }) {
   };
   const cls = colors[status] ?? colors["unknown"];
   return (
-    <span className={`rounded px-2 py-0.5 text-sm font-medium ${cls}`}>
+    <span className={`rounded-sm px-2 py-0.5 text-sm font-medium ${cls}`}>
       {status}
     </span>
   );
@@ -103,7 +103,7 @@ function StatusBadge({ status }: { status: string }) {
 
 function DispositionBadge({ disposition }: { disposition: string }) {
   return (
-    <span className="rounded bg-blue-100 px-2 py-0.5 text-sm font-medium text-blue-800">
+    <span className="rounded-sm bg-blue-100 px-2 py-0.5 text-sm font-medium text-blue-800">
       {disposition.replace(/_/g, " ")}
     </span>
   );

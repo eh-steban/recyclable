@@ -21,7 +21,7 @@ export function MaterialRow({ material, href }: MaterialRowProps) {
         </Link>
         <StatusBadge status={acceptedStatus} />
         {needsPreparation && (
-          <span className="rounded bg-yellow-100 px-2 py-0.5 text-xs text-yellow-800">
+          <span className="rounded-sm bg-yellow-100 px-2 py-0.5 text-xs text-yellow-800">
             prep needed
           </span>
         )}
@@ -47,7 +47,7 @@ function StatusBadge({ status }: { status: string }) {
   };
   const cls = colors[status] ?? colors["unknown"];
   return (
-    <span className={`rounded px-2 py-0.5 text-xs font-medium ${cls}`}>
+    <span className={`rounded-sm px-2 py-0.5 text-xs font-medium ${cls}`}>
       {status}
     </span>
   );

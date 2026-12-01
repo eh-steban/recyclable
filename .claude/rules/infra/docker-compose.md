@@ -15,7 +15,7 @@ production runs on Vercel + Railway + Neon, not on Compose.
 
 | File | Purpose |
 | --- | --- |
-| `docker-compose.yaml` (repo root) | Prod-shape local stack: web + worker + Postgres |
+| `docker-compose.yaml` (repo root) | Prod-shape local stack: frontend + backend + Postgres |
 | `.devcontainer/docker-compose.yml` | Dev-container overlay (Node + Python + DB client); entered via `./bin/dev` |
 | `.devcontainer/Dockerfile` | Devcontainer image |
 
@@ -28,8 +28,8 @@ when entering the unified dev container.
 ```yaml
 services:
   app-frontend:    # Next.js on port 3000 (target: dev)
-  app-backend:     # Python worker / admin API on port 8000 (target: dev)
-  app-db:          # Postgres 16 on port 5432
+  app-backend:     # FastAPI HTTP API + CLI jobs on port 8000 (target: dev)
+  app-db:          # Postgres 18 on port 5432
 ```
 
 ### Hot reload
@@ -49,9 +49,13 @@ services:
 
 | Type | Use |
 | --- | --- |
-| Named volume (`app-db-data`) | Postgres persistence between restarts |
+| Named volume (`app-db-data-18`) | Postgres persistence between restarts |
 | Bind mount (`./frontend`, `./backend`) | Hot reload |
 | Anonymous volume (`/app/node_modules`, `/app/.next`) | Container-only, prevents host/container conflict |
+
+`app-db-data-18` mounts at `/var/lib/postgresql`, because Postgres 18
+keeps its data under `/var/lib/postgresql/18/docker`. The pre-18
+`app-db-data` volume is left in place, unused.
 
 ### Environment
 
@@ -61,16 +65,17 @@ rather than starting silently broken.
 
 ## Networking
 
-Default bridge network. Service-to-service:
+Default project network, plus the named `recyclable_shared_db` network
+that `app-db` joins so `scripts/wt` worktree backends can reach it.
+Service-to-service:
 
 ```text
-app-frontend  -> app-backend:8000   (rare; only admin endpoints)
-app-frontend  -> app-db:5432        (primary user path)
-app-backend   -> app-db:5432        (ingestion writes)
+app-frontend  -> app-backend:8000   (all data and LLM calls, via BACKEND_URL)
+app-backend   -> app-db:5432        (reads and writes)
 ```
 
-The user-path `/api/ask` lives in `app-frontend` (Next.js) and reads
-Postgres directly. `app-backend` is for ingestion + admin only.
+The frontend never connects to Postgres; the backend owns the schema and
+serves everything over its HTTP API.
 
 ## Common operations
 
@@ -95,7 +100,7 @@ docker compose down -v
 
 # Run a one-off worker command
 docker compose run --rm app-backend \
-  python -m app.cli ingest --source <url>
+  python -m src.cli seed --dataset <name>
 
 # Open psql against the local DB
 docker compose exec app-db psql -U recyclable -d recyclable
@@ -130,7 +135,7 @@ Differences from local:
 lsof -i :3000  # or :8000, :5432
 ```
 
-### Frontend cannot reach DB
+### Backend cannot reach DB
 
 - Check `DATABASE_URL` in env. From inside the container the host is
   `app-db`, **not** `localhost`.

@@ -11,13 +11,15 @@
 
 services:
   app-db:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-recyclable}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-recyclable_dev}
       POSTGRES_DB: ${POSTGRES_DB:-recyclable}
+    # Postgres 18 keeps data under /var/lib/postgresql/<major>/; mount the
+    # parent. Versioned volume name: 18 cannot open a 16 data directory.
     volumes:
-      - app-db-data:/var/lib/postgresql/data
+      - app-db-data-18:/var/lib/postgresql
     # Worktree stacks (scripts/wt) reach this one Postgres over the shared
     # network; each worktree gets its own databases in it.
     networks: [default, shared-db]
@@ -74,7 +76,7 @@ services:
     restart: unless-stopped
 
 volumes:
-  app-db-data:
+  app-db-data-18:
 
 networks:
   # Named so worktree stacks can join it as an external network. Only

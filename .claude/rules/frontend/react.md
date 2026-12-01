@@ -114,5 +114,5 @@ export function useUserData(userId: string) {
 ```tsx
 // ✅ Good - logical grouping
 <div className="flex items-center gap-4 p-4
-  text-sm text-gray-700 bg-white rounded-lg shadow">
+  text-sm text-gray-700 bg-white rounded-lg shadow-sm">
 ```

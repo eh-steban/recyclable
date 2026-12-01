@@ -17,14 +17,15 @@ Ask: "What does the user see/do?" not "What does the code do internally?"
 
 ## Test Stack
 
-- **Vitest** -- Test runner (configured in `vite.config.ts`)
+- **Vitest** -- Test runner (configured in `vitest.config.ts`)
 - **React Testing Library** -- Component rendering and querying
-- **Playwright** -- E2E browser automation (separate from unit tests)
+- **Playwright** -- E2E browser automation (planned; no suite yet)
 
 ## Setup Files
 
-- `tests/setup.ts` -- Global test setup (cleanup after each test)
-- `vite.config.ts` -- Vitest configuration in the `test` block
+- `tests/setup/vitest.setup.ts` -- Global test setup (jest-dom matchers)
+- `tests/setup/server-only-mock.ts` -- Stub for the `server-only` import
+- `vitest.config.ts` -- Vitest configuration
 
 ## Component Tests
 

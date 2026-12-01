@@ -1,4 +1,4 @@
-"""Entry point for ``python -m app.cli <subcommand>``.
+"""Entry point for ``python -m src.cli <subcommand>``.
 
 Supported subcommands:
 
@@ -12,7 +12,7 @@ import sys
 def main() -> None:
     if len(sys.argv) < 2:
         usage = (
-            "Usage: python -m app.cli <subcommand> [options]\n"
+            "Usage: python -m src.cli <subcommand> [options]\n"
             "\n"
             "Subcommands:\n"
             "  seed    -- load a YAML seed dataset into Postgres\n"
@@ -23,7 +23,7 @@ def main() -> None:
 
     subcommand = sys.argv[1]
     # Shift argv so the subcommand module sees a clean argument list.
-    sys.argv = [f"app.cli.{subcommand}", *sys.argv[2:]]
+    sys.argv = [f"src.cli.{subcommand}", *sys.argv[2:]]
 
     if subcommand == "seed":
         from src.cli.seed import main as seed_main  # noqa: PLC0415

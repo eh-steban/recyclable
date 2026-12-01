@@ -19,7 +19,7 @@ export function AnswerCard({ answer }: AnswerCardProps) {
 
   if (clarifyingQuestion !== null) {
     return (
-      <article className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+      <article className="rounded-lg border border-gray-200 bg-white p-6 shadow-xs">
         <ShortAnswerBadge shortAnswer={shortAnswer} />
         <p className="mt-4 text-gray-700">{clarifyingQuestion}</p>
       </article>
@@ -28,7 +28,7 @@ export function AnswerCard({ answer }: AnswerCardProps) {
 
   if (refusalReason === "out_of_jurisdiction" && jurisdiction.id === null) {
     return (
-      <article className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+      <article className="rounded-lg border border-gray-200 bg-white p-6 shadow-xs">
         <ShortAnswerBadge shortAnswer={shortAnswer} />
         <p className="mt-4 text-gray-600">
           {jurisdiction.name} is not currently supported. We only have recycling
@@ -40,7 +40,7 @@ export function AnswerCard({ answer }: AnswerCardProps) {
 
   if (shortAnswer === "unknown") {
     return (
-      <article className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+      <article className="rounded-lg border border-gray-200 bg-white p-6 shadow-xs">
         <ShortAnswerBadge shortAnswer={shortAnswer} />
         <p className="mt-4 text-gray-600">
           {recommendedAction ||
@@ -51,7 +51,7 @@ export function AnswerCard({ answer }: AnswerCardProps) {
   }
 
   return (
-    <article className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+    <article className="rounded-lg border border-gray-200 bg-white p-6 shadow-xs">
       <div className="flex flex-wrap items-center gap-3">
         <ShortAnswerBadge shortAnswer={shortAnswer} />
         <ConfidenceBadge confidence={confidence} />
@@ -99,7 +99,7 @@ function ShortAnswerBadge({ shortAnswer }: { shortAnswer: string }) {
   };
   const cls = colors[shortAnswer] ?? colors["unknown"];
   return (
-    <span className={`rounded px-2 py-0.5 text-sm font-medium ${cls}`}>
+    <span className={`rounded-sm px-2 py-0.5 text-sm font-medium ${cls}`}>
       {shortAnswer}
     </span>
   );
@@ -113,7 +113,7 @@ function ConfidenceBadge({ confidence }: { confidence: string }) {
   };
   const cls = colors[confidence] ?? "bg-gray-100 text-gray-700";
   return (
-    <span className={`rounded px-2 py-0.5 text-sm font-medium ${cls}`}>
+    <span className={`rounded-sm px-2 py-0.5 text-sm font-medium ${cls}`}>
       {confidence}
     </span>
   );

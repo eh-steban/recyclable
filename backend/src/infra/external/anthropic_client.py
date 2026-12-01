@@ -152,7 +152,9 @@ class AnthropicClient:
     ) -> None:
         if tool_registry:
             _assert_no_destructive_tools(tool_registry)
-        self._client = anthropic.Anthropic(api_key=api_key)
+        # _call_with_retry is the only retry: the SDK's own would honor an
+        # uncapped retry-after and hold a synchronous request open.
+        self._client = anthropic.Anthropic(api_key=api_key, max_retries=0)
         self._timeout_s = timeout_s
         self._tool_registry = tool_registry or []
 
