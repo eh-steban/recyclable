@@ -62,6 +62,10 @@ bin/check-dead-code
 
 # Changes that lower the bar: suppressions, skips, stubs, loosened ratchets
 floor-guard --base origin/main
+
+# Vocabulary: the owner's admin page, and does the code agree with the terms?
+python3 ontology/terms.py serve
+python3 ontology/terms.py check
 ```
 
 ## Project structure
@@ -155,6 +159,16 @@ Product Kata-driven development.
 - **Story guides:** `.claude/docs/user-story-breakdown/principles-hub.md`.
 - **Invariants:** `private/invariants.md`.
 - **Contracts:** `private/specs/contracts/`.
+
+### Ubiquitous language
+
+`ontology/terms.toml` gives each domain concept one name, bound to the code
+that implements it; `.claude/docs/ubiquitous-language.md` is rendered from
+it. Name things in code by these terms; `python3 ontology/terms.py lookup
+<word>` prints an entry. Agents propose a term by adding it with
+`status = "proposed"`. Only the owner approves, rejects, or retires one, on
+the admin page (`python3 ontology/terms.py serve`). Hooks add the terms a
+prompt mentions to context and flag forbidden names in each edited file.
 
 ### Shared file ownership
 

@@ -1,0 +1,8 @@
+# The ontology tool is standard-library Python run on the host as well as in
+# the container. Ported from scuttlebutt, where it was written at 100 columns;
+# the rest of the rules match the backend's.
+line-length = 100
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]

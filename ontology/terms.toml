@@ -1,0 +1,288 @@
+# The terms of recyclable: one entry per concept, used identically in code,
+# schema, routes, commit messages, and conversation.
+#
+# This file is the source. The Terms section of
+# .claude/docs/ubiquitous-language.md is rendered from it:
+#
+#   python3 ontology/terms.py serve       # the owner's admin page
+#   python3 ontology/terms.py render      # after editing this file by hand
+#   python3 ontology/terms.py check       # does the code agree with it?
+#   python3 ontology/terms.py lookup <word>
+#
+# Each [[section.term]]:
+#
+#   name           the term as written in prose: "Material alias"
+#   status         proposed | approved | rejected | retired. An agent writes
+#                  "proposed"; only the owner approves or rejects, on the admin
+#                  page, which also writes `approved`.
+#   approved       { at, digest }: the day the owner approved the term, and the
+#                  digest of the meaning approved (name, definition,
+#                  also_called, forbidden, distinct_from). Written by the admin
+#                  page, never by hand. An approved term whose meaning is edited
+#                  goes back to "proposed" and keeps its stamp: a revision.
+#   definition     one paragraph of markdown, rendered after "**name** -- "
+#   also_called    words people or sources use for it; they resolve to this term
+#   forbidden      words that must not name this concept in code. A string is
+#                  forbidden everywhere; { word, in } only in some of
+#                  identifier, route, file, component.
+#   legacy         existing names that break `forbidden`, kept until renamed
+#   distinct_from  [{ term, note }]: the term most easily confused with this one
+#   binds          [{ kind, ref }] where the concept lives in code. kind is
+#                  table, column (table.column), path, symbol (path:Name),
+#                  route ("GET /pages/..." for the API, "/ask" for the app), or
+#                  value ("path:Enum.MEMBER").
+#   checked_at     the commit at which the binds were last read against the
+#                  definition; `check` warns when a bound file changes after it
+#   replaced_by    for a retired term, the term to use instead
+#   pending        for a term agreed before its code exists: what it waits for
+#
+# Every term below started as a proposal drafted from
+# .claude/rules/data-model.md and the domain code, for the owner to review.
+
+[[section]]
+name = "Knowledge base"
+
+[[section.term]]
+name = "Jurisdiction"
+status = "proposed"
+definition = '''
+a place whose recycling rules the product answers for: a city, county, or state. Identified by its slug ("denver"). Its supported status says whether answers are offered for it yet.
+'''
+binds = [
+  { kind = "table", ref = "jurisdictions" },
+  { kind = "symbol", ref = "backend/src/domain/knowledge_base/jurisdiction.py:Jurisdiction" },
+]
+
+[[section.term]]
+name = "Material"
+status = "proposed"
+definition = '''
+a kind of thing a person wants to get rid of, such as a glass beverage bottle. Has one canonical name, a slug, a category, and optionally a parent material. What a person types is matched to a material through its aliases.
+'''
+also_called = ["item"]
+distinct_from = [
+  { term = "Material alias", note = "an alias is one way of writing a material; the material is the thing itself" },
+]
+binds = [
+  { kind = "table", ref = "materials" },
+  { kind = "symbol", ref = "backend/src/domain/knowledge_base/material.py:Material" },
+]
+
+[[section.term]]
+name = "Material alias"
+status = "proposed"
+definition = '''
+one word or phrase people use for a material ("milk jug", "bubble mailer"), with a weight: a higher weight is a stronger match. Normalization matches a query against aliases to find the material meant.
+'''
+binds = [
+  { kind = "table", ref = "material_aliases" },
+  { kind = "symbol", ref = "backend/src/domain/knowledge_base/material.py:MaterialAlias" },
+]
+
+[[section.term]]
+name = "Material category"
+status = "proposed"
+definition = '''
+the broad family a material belongs to: glass, plastic, metal, paper, organic, hazardous, electronic, textile, or other.
+'''
+binds = [
+  { kind = "column", ref = "materials.category" },
+  { kind = "symbol", ref = "backend/src/domain/knowledge_base/material.py:MaterialCategory" },
+]
+
+[[section.term]]
+name = "Rule"
+status = "proposed"
+definition = '''
+what one jurisdiction says about one material: its disposition, its accepted status, preparation steps, exceptions, and warnings, backed by a source quote from one source document. A rule is never deleted; a newer rule supersedes it, and only the current rule reaches users.
+'''
+distinct_from = [
+  { term = "Source document", note = "the source is the published text; the rule is what it says about one material, with the quote that shows it" },
+]
+binds = [
+  { kind = "table", ref = "rules" },
+  { kind = "symbol", ref = "backend/src/domain/knowledge_base/rule.py:Rule" },
+]
+
+[[section.term]]
+name = "Disposition"
+status = "proposed"
+definition = '''
+where a material goes in a jurisdiction: curbside recycling, drop-off, compost, landfill, hazardous waste, donation, or unknown.
+'''
+distinct_from = [
+  { term = "Accepted status", note = "the disposition is where it goes; the accepted status is whether that destination takes it" },
+]
+binds = [
+  { kind = "column", ref = "rules.disposition" },
+  { kind = "symbol", ref = "backend/src/domain/knowledge_base/rule.py:Disposition" },
+]
+
+[[section.term]]
+name = "Accepted status"
+status = "proposed"
+definition = '''
+whether a jurisdiction takes a material: accepted, rejected, conditional (accepted only with preparation or limits), or unknown.
+'''
+binds = [
+  { kind = "column", ref = "rules.accepted_status" },
+  { kind = "symbol", ref = "backend/src/domain/knowledge_base/rule.py:AcceptedStatus" },
+]
+
+[[section.term]]
+name = "Source document"
+status = "proposed"
+definition = '''
+a published text a rule rests on, such as a city's what-to-recycle page, fetched and stored with its extracted text, its authority level, and when a person last reviewed it.
+'''
+also_called = ["source"]
+binds = [
+  { kind = "table", ref = "source_documents" },
+  { kind = "symbol", ref = "backend/src/domain/knowledge_base/source.py:SourceDocument" },
+]
+
+[[section.term]]
+name = "Source quote"
+status = "proposed"
+definition = '''
+the exact span of a source document's text that backs a rule. It must appear in the source's text as written.
+'''
+binds = [
+  { kind = "column", ref = "rules.source_quote" },
+]
+
+[[section.term]]
+name = "Authority level"
+status = "proposed"
+definition = '''
+how authoritative a source document is, from 1 (official municipal) to 6 (a blog). Lower is more authoritative.
+'''
+binds = [
+  { kind = "column", ref = "source_documents.authority_level" },
+]
+
+[[section.term]]
+name = "Facility"
+status = "proposed"
+definition = '''
+a place that accepts materials, such as a drop-off center, with its address, hours, accepted materials, and restrictions.
+'''
+pending = "the facilities table and its domain type, not yet built"
+
+[[section]]
+name = "Answering"
+
+[[section.term]]
+name = "Query"
+status = "proposed"
+definition = '''
+what a person asks the assistant: their words, and the jurisdiction they ask about.
+'''
+binds = [
+  { kind = "symbol", ref = "backend/src/domain/retrieval/query.py:Query" },
+  { kind = "route", ref = "POST /ask" },
+]
+
+[[section.term]]
+name = "Normalization"
+status = "proposed"
+definition = '''
+finding which material a query means, by matching its words against material aliases, with a model's help when the match is uncertain. The result is resolved, ambiguous, or uncertain.
+'''
+binds = [
+  { kind = "symbol", ref = "backend/src/domain/knowledge_base/material_normalizer.py:MaterialNormalizer" },
+]
+
+[[section.term]]
+name = "Citation"
+status = "proposed"
+definition = '''
+a reference from an answer to the source document behind it, carrying the source quote shown to the person. Every definitive answer has at least one.
+'''
+binds = [
+  { kind = "symbol", ref = "backend/src/domain/retrieval/citation.py:Citation" },
+]
+
+[[section.term]]
+name = "Evaluated answer"
+status = "proposed"
+definition = '''
+the assistant's answer when it has grounded rules to answer from: a verdict for each material asked about, each with its citations.
+'''
+distinct_from = [
+  { term = "No evaluation", note = "an evaluated answer gives verdicts; no evaluation is the refusal to give any" },
+]
+binds = [
+  { kind = "symbol", ref = "backend/src/domain/retrieval/evaluated_answer.py:EvaluatedAnswer" },
+]
+
+[[section.term]]
+name = "No evaluation"
+status = "proposed"
+definition = '''
+the assistant's refusal to answer when the evidence is missing, with exactly one reason for it. Never a guess presented as an answer.
+'''
+also_called = ["refusal"]
+binds = [
+  { kind = "symbol", ref = "backend/src/domain/retrieval/evaluated_answer.py:NoEvaluation" },
+]
+
+[[section.term]]
+name = "Grounding"
+status = "proposed"
+definition = '''
+the check that every claim in an answer is backed by a rule and cites its source, before the answer reaches a person.
+'''
+binds = [
+  { kind = "symbol", ref = "backend/src/domain/retrieval/grounding_validator.py:GroundingValidator" },
+]
+
+[[section]]
+name = "Audit and quality"
+
+[[section.term]]
+name = "Answer audit record"
+status = "proposed"
+definition = '''
+the record of one answer as it was given: the query, the rules and sources retrieved, the prompt and model used, the answer, and the grounding result. Kept so any answer can be explained later.
+'''
+legacy = ["answer_traces"]
+binds = [
+  { kind = "table", ref = "answer_audit_records" },
+  { kind = "symbol", ref = "backend/src/domain/audit/answer_audit_record.py:AnswerAuditRecord" },
+]
+
+[[section.term]]
+name = "Regression case"
+status = "proposed"
+definition = '''
+a query with the answer it must produce: the expected material, accepted status, and disposition, whether it must cite a source, and whether it must be refused. The regression suite runs every case.
+'''
+binds = [
+  { kind = "table", ref = "regression_cases" },
+  { kind = "symbol", ref = "backend/src/domain/audit/regression_case.py:RegressionCase" },
+]
+
+[[section.term]]
+name = "Ingestion report"
+status = "proposed"
+definition = '''
+what one research run proposes for a jurisdiction: the sources found, the rule changes proposed, the conflicts with current rules, and the fields it could not extract. A person approves or rejects it before any rule changes.
+'''
+pending = "the ingestion_reports table, built on feature/02-ingestion"
+
+[[section.term]]
+name = "Escalation"
+status = "proposed"
+definition = '''
+a question the product could not answer well, kept for a person to follow up: an unsupported jurisdiction, an unknown material, a low-confidence answer, or a user's flag.
+'''
+pending = "the escalations table, planned in 02-escalation-capture"
+
+[[section.term]]
+name = "Feedback"
+status = "proposed"
+definition = '''
+a person's verdict on an answer: helpful, wrong, outdated, or missing a source, with an optional note.
+'''
+pending = "the feedback table, not yet built"

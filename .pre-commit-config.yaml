@@ -78,6 +78,23 @@ repos:
         files: ^(sgconfig\.yml|\.ast-grep/)
         pass_filenames: false
 
+      # The code against the vocabulary (ontology/terms.toml): bindings that no
+      # longer resolve, forbidden names, an unrendered glossary. Errors block;
+      # warnings are for a person to read.
+      - id: ontology-check
+        name: ontology check
+        entry: python3 ontology/terms.py check --quiet
+        language: system
+        files: ^(ontology/|backend/src/|frontend/(app|components|lib)/|\.claude/docs/ubiquitous-language\.md$)
+        pass_filenames: false
+
+      - id: ontology-tests
+        name: ontology tests
+        entry: backend/.venv/bin/python -m pytest -q -p no:randomly -p no:cacheprovider ontology/tests
+        language: system
+        files: ^ontology/
+        pass_filenames: false
+
       # knip, unref, and suppression counts held to .ratchets.json: a count
       # may fall, never rise. Whole-project scans, so code a change made
       # dead elsewhere is caught too. Seconds long, so once per push.
