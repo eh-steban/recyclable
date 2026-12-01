@@ -91,54 +91,59 @@ Each block contrasts a good subject with a bad one for the same change.
 
 ## Branch Names
 
-Format: `<type>/<description>` per [Conventional Branch][cb-spec].
+Format: `<type>/<description>` per [Conventional Branch][cb-spec] 1.1.
+Match the spec wherever it speaks; where it offers a choice, pick the
+form that matches our commit types.
 
-### Allowed types
+### Types
 
 | Type | When to Use |
 | :------ | :------------- |
-| `feature/` | New feature work |
-| `fix/` | Bug fix |
+| `feat/` | New feature work (same word as the `feat` commit type) |
+| `fix/` | Bug fix (same word as the `fix` commit type) |
 | `hotfix/` | Urgent production fix |
 | `release/` | Release preparation |
-| `chore/` | Tooling, deps, maintenance |
+| `chore/` | Tooling, deps, docs, maintenance |
 
-The list above is mirrored in `bin/check-branch-name`'s regex. If you
-add a type here, update the regex too.
+The spec's long aliases (`feature/`, `bugfix/`) and its AI-agent
+prefixes (`ai/`, `claude/`, `codex/`, `copilot/`, `cursor/`) also pass
+the check, so tools that follow the spec keep working, but new branches
+use the types above. `bin/check-branch-name` implements the spec's
+grammar; if the spec adds a type, update its type list and the one in
+`scripts/wt`.
 
-### Project rules (in addition to the spec)
+### Rules
 
-Enforced by `bin/check-branch-name`:
+From the spec, enforced by `bin/check-branch-name`:
 
-- Description MUST be lowercase, using only `a-z`, `0-9`, and hyphens.
-- No consecutive hyphens, no leading or trailing hyphens.
-- Dots are permitted **only** in `release/` branches, for version
-  numbers: `release/v1.2.0`.
+- Description uses only lowercase `a-z`, `0-9`, hyphens, and dots.
+- No consecutive hyphens or dots, and none at the start or end.
 
-Project conventions (not enforced):
+Not enforced:
 
-- Include a ticket number when applicable:
-  `feature/issue-123-login-flow`.
+- Keep it short and descriptive.
+- Include a ticket number when there is one, in lowercase:
+  `feat/issue-123-login-flow`.
 
 ### Examples
 
 ```text
-feature/player-lane-pressure
+feat/player-lane-pressure
 fix/parse-timing
 hotfix/security-patch
 release/v1.2.0
-chore/upgrade-parser-deps
-feature/issue-42-souls-tracking
+chore/upgrade-node-v26.14
+feat/issue-42-souls-tracking
 ```
 
 ### `scripts/wt` integration
 
-`wt create <name>` defaults the branch to `feature/<name>`. Pass an
+`wt create <name>` defaults the branch to `feat/<name>`. Pass an
 explicit second arg for other types:
 
 ```bash
 scripts/wt create fix-parse-timing fix/parse-timing        # fix/ branch
-scripts/wt create souls feature/souls-tracking             # explicit feature/
+scripts/wt create souls feat/souls-tracking                # explicit feat/
 scripts/wt create release-v2 release/v2.0.0               # release/ with version
 ```
 

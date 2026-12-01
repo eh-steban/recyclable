@@ -14,7 +14,7 @@
 #
 # Usage: wt <command> [args]   (run from anywhere inside the repo)
 #   create <name> [branch]   worktree off the base branch; branch
-#                            defaults to feature/<name>
+#                            defaults to feat/<name>
 #   list                     list worktrees (+ ports/stack if enabled)
 #   start  <name>            (re)start the stack (stack mode only)
 #   stop   <name>            stop the stack (stack mode only)
@@ -95,12 +95,13 @@ dc() {
 
 validate_branch_name() {
   local b="$1"
-  if [[ "$b" =~ ^release/[a-z0-9][a-z0-9.-]*[a-z0-9]$ ]] \
-    || [[ "$b" =~ ^(feature|feat|fix|bugfix|hotfix|chore)/[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; then
+  local types='feature|feat|bugfix|fix|hotfix|release|chore|ai|claude|codex|copilot|cursor'
+  local segment='[a-z0-9]+(\.[a-z0-9]+)*'
+  if [[ "$b" =~ ^(${types})/${segment}(-${segment})*$ ]]; then
     return 0
   fi
   echo "Warning: '$b' is not conventional-branch format" \
-       "(<type>/<desc>, e.g. feature/my-work)."
+       "(<type>/<desc>, e.g. feat/my-work)."
 }
 
 # The name becomes a directory, a compose project, and in .wt.conf hooks
@@ -197,7 +198,7 @@ copy_worktree_files() {
 # --- Commands --------------------------------------------------------
 cmd_create() {
   local name="${1:?Usage: wt create <name> [branch]}"; shift || true
-  local branch="${1:-feature/${name}}"
+  local branch="${1:-feat/${name}}"
   validate_branch_name "$branch"
 
   local dir; dir="$(worktree_dir "$name")"
