@@ -25,7 +25,7 @@ This is the only way schema knowledge flows between services.
 
 ## Writing style
 
-- Use `--` (double-hyphen) instead of em-dashes (`—`) in all prose, docs,
+- Use `--` (double-hyphen) instead of em-dashes (U+2014) in all prose, docs,
   and commit messages. Em-dash rendering depends on terminal and locale
   (`<E2><80><94>` byte sequence appears in some environments) and breaks
   across machines; the double-hyphen is portable.
@@ -60,7 +60,7 @@ cd backend && pytest tests/evals
 ```text
 recyclable/
 ├── backend/               # Python -- FastAPI HTTP API + ingestion worker
-│   ├── src/api/           # FastAPI routes (user path: /ask, /jurisdictions, /materials, /rules)
+│   ├── src/api/           # FastAPI routes (/ask, /jurisdictions, ...)
 │   ├── src/worker/        # Async ingestion (Opus agentic loop)
 │   ├── src/domain/        # DDD domain layer (pure)
 │   ├── src/infra/db/      # SQLAlchemy + repositories
@@ -130,6 +130,23 @@ Product Kata-driven development.
   cite IDs in plans, reviews, and audits when a change touches one
 - Machine-switch state: `private/CONTEXT.md` (read at session start only)
 
+### Planning layout
+
+`/plan-feature` and the `plan-loop` workflow read this section.
+
+- **Specs:** `private/specs/<NN>-<name>.md`, numbered with the experiment.
+  Owner decisions sit beside each spec in `<NN>-<name>.decisions.md`. A
+  change to shipped behavior gets a delta spec,
+  `<NN>-<name>.delta-<change>.md`.
+- **Plans:** `private/plans/implementation/`, `discovery/`, `spikes/`, and
+  `fixes/`. An implementation plan takes its spec's name.
+- **Templates:** `private/templates/plans/` (`spec.md`,
+  `implementation.md`, `fix.md`, `discovery.md`, `spike.md`). There is no
+  design document: architecture choices are owner decisions.
+- **Story guides:** `.claude/docs/user-story-breakdown/principles-hub.md`.
+- **Invariants:** `private/invariants.md`.
+- **Contracts:** `private/specs/contracts/`.
+
 ### Shared file ownership
 
 See `.claude/rules/doc-ownership.md` for the canonical table of which agent
@@ -155,29 +172,37 @@ file.
   fetch one if the subagent omitted it. The owner follows along in an
   editor and needs jumpable coordinates.
 
-### Review gates (before marking work done)
+### Delivery process
 
-Run against the FINAL diff, in this order -- comment-reviewer LAST:
+Feature work runs through the user-level skills and workflows:
 
-1. `test-auditor` against changed services.
-2. `code-reviewer` against the unstaged diff.
-3. Apply all fixes from steps 1-2.
-4. `comment-reviewer` against the diff, when it adds or changes comments
-   or docstrings. It runs last so it sees the final state of every
-   comment; if a later fix changes code after it passes, re-run it.
-   "Ran last" is not enough -- it must run against the state you commit.
+1. `/plan-feature` -- the owner interview (intent, then decisions), then
+   `plan-loop` writes the spec (`spec-writer`) and audits it
+   (`spec-checker`) until clean. The owner signs it off.
+2. `plan-loop` with `kind: implementation` writes the plan the same way.
+   The owner approves it.
+3. `build-and-qa` once per story, with the story's developer agent from
+   the plan's Scope table. It implements, then reviews and fixes until
+   clean: `code-reviewer`, `test-auditor`, and `adversarial-reviewer`;
+   `refactorer` once when the plan asks; `comment-reviewer` last, against
+   the final diff. Every pass runs the story validation and the floor
+   guard. It never commits.
+4. The main session commits each story once `build-and-qa` returns CLEAN.
+   No owner review between stories.
+5. Before the pull request, on the whole branch: `acceptance-checks` with
+   the app running from the worktree, the floor guard and dead-code checks
+   against the merge base, a draft PR description, and one owner review.
 
-Fix issues before reporting done. Quick-fixes (typos, config changes,
-one-line edits) self-review only. For specs and katas, run `spec-writer`
-instead.
+A workflow that stops with `STALLED`, `LIMIT`, `NEEDS_OWNER`, or `BLOCKED`
+goes to `/qa-escalate`.
 
-A `pre-commit` backstop enforces step 4: a commit touching `backend/` or
-`frontend/` source is rejected unless `bin/mark-comment-review` has
-stamped the current staged diff. After comment-reviewer passes on the
-final diff, stage everything and run `bin/mark-comment-review`, then
-commit. The marker binds to the staged diff's hash, so any later edit
-re-arms the gate. Bypass a genuinely trivial edit (no comment change)
-with `SKIP=comment-review git commit ...`.
+### Review gates outside the workflows
+
+For a change made by hand rather than through `build-and-qa`, run the same
+reviewers against the final diff, in the same order -- `comment-reviewer`
+last, against the state you commit. Fix issues before reporting done.
+Quick-fixes (typos, config changes, one-line edits) self-review only. For
+specs and katas, use `spec-checker`.
 
 ### Context budgets
 

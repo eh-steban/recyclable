@@ -89,9 +89,9 @@ variations that become trivial once the infrastructure exists.
 - After: pay with one card type -> pay with all four (given one already
   implemented).
 
-> This is the pattern that justifies our thick walking skeleton: Story 1 is
-> the foundational effort; later stories are the trivial-once-infra-exists
-> variations. See `stories-and-invest.md`.
+> The first story must still ship one usable, supported result through
+> the infrastructure: a foundation with no caller is not a story. Use this
+> pattern when the work calls for it; never inflate Story 1 to fit it.
 
 ## 7. Simple / complex (core + variations)
 
@@ -117,6 +117,11 @@ scalable]".
 
 > Use carefully. Repeatedly shipping "make it work" and deprioritizing the
 > NFR follow-up accumulates technical debt.
+>
+> **Never defer a mandatory invariant.** Security, integrity,
+> compatibility, privacy, accessibility, and operational safety ship with
+> the first story they affect (`private/invariants.md`). Only an NFR that is
+> not a mandatory invariant can wait for a later story.
 
 ## 9. Break out a spike
 
@@ -141,9 +146,14 @@ When multiple patterns apply, choose the split that:
 1. **Reveals low-value work you can throw away.** Most value comes from a
    small share of functionality; the best split isolates the low-value 20%
    as a story you can deprioritize or delete.
-2. **Produces equally-sized stories.** Four 2-point stories give more
-   scheduling flexibility than a 5 and a 3. (This repo overrides equal
-   sizing for the walking skeleton only -- see `stories-and-invest.md`.)
+2. **Ships useful behavior earliest** and exposes risky assumptions with
+   the least throwaway work.
+3. **Keeps mandatory invariants with the behavior they affect.**
+4. **Produces similarly reviewable stories.** Each story's cumulative diff
+   should be reviewable in one sitting. Equal size is not a goal: do not
+   damage value or coherence to make sizes match.
+5. **Gives each story its own Given/When/Then criteria** and keeps it to
+   one coherent commit.
 
 ## The meta-pattern
 

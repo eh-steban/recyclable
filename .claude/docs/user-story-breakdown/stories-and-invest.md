@@ -4,10 +4,10 @@
 
 # Stories and INVEST
 
-A **story** (a phase in a plan) describes a change in system behavior from
-the perspective of a user: something they want to do that is not possible
-today. It sits in the solution space, not the problem space. In this repo a
-story is the unit that ships a usable, demoable increment.
+A **story** describes a change in system behavior from the perspective of a
+user: something they want to do that is not possible today. It sits in the
+solution space, not the problem space. In this repo a story is the unit that
+ships a usable, demoable increment, and it lands as one commit.
 
 ## The three questions
 
@@ -28,39 +28,33 @@ slice. Re-slice it.
 
 Every story ready to build passes the INVEST checklist (Bill Wake, 2003).
 There is deliberate tension between the attributes: as stories get smaller,
-independence and value get harder to hold. INVEST matters most near
-delivery; further out, negotiability and value dominate.
+independence and value get harder to hold.
 
-- **I**ndependent -- can be prioritized and built in any order.
-  Dependencies bottleneck and delay value.
-- **N**egotiable -- not a rigid contract; details emerge through
-  conversation. Builds shared understanding and allows learning.
+- **I**ndependent -- dependencies are minimal and stated. Dependencies
+  bottleneck and delay value.
+- **N**egotiable -- preserves implementation choices that evidence has not
+  fixed. Details emerge through conversation.
 - **V**aluable -- delivers a visible increment of value. Stops technical
   tasks from masquerading as stories.
-- **E**stimable -- can be sized relative to other stories. Needed for
-  planning and prioritization.
-- **S**mall -- fits comfortably in one increment. Frequent feedback,
-  lower risk.
-- **T**estable -- has clear acceptance criteria. Keeps vague aspirations
-  out of the work.
+- **E**stimable -- scope and uncertainty are bounded well enough to plan
+  safely.
+- **S**mall -- the cumulative diff is reviewable in one sitting.
+- **T**estable -- Given/When/Then criteria define observable completion.
 
 ## Stories are vertical slices, not horizontal layers
 
 A **vertical slice** touches every layer it needs (UI -> logic -> database,
 across services when required) and produces observable value when shipped.
-A **horizontal slice** is one layer -- "build the API this phase, the UI
+A **horizontal slice** is one layer -- "build the API this story, the UI
 next" -- which produces shippable code but no shippable value.
 
 Do **not** split stories by architectural layer. It fails Valuable and
-Independent. Working in vertical slices means value and feedback arrive
-sooner, low-value work gets caught before it is built, and progress is
-measured by working software.
+Independent, delays integration, and hides risk until the last story.
+Horizontal work belongs as tasks inside a vertical story.
 
-**The walking skeleton is thick.** The first story is normally the largest,
-because the thinnest end-to-end path still needs the migration, the core
-type, the adapter, and the entry point all at once. Slicing does not remove
-that cost; it front-loads it so every later story is a thin increment on a
-running system.
+Story size is whatever the slicing produces. Do not make a story larger on
+purpose so later stories become thin; let the first story be as big as its
+end-to-end path requires, and no bigger.
 
 ## Adaptation for this repo (solo-dev-plus-agent)
 
@@ -69,20 +63,43 @@ The source practices assume a team on sprints. Two re-anchorings:
 - **Small** is not "6-10 per sprint" (there is no sprint). Anchor it to
   *reviewable in one sitting* -- a diff a human can hold in one pass. When a
   story exceeds that, split it (`splitting-patterns.md`).
-- **Estimable** carries little weight without sprint planning. Do not
-  agonize over relative sizing; use it only as a smell -- a story you cannot
-  size at all is a candidate for a spike (Pattern 9).
+- **Estimable** carries little weight without sprint planning. It does not
+  require numeric sizing. A story you cannot bound at all is a candidate for
+  a spike (Pattern 9).
 
-**Independence vs. the walking skeleton.** Our phases are deliberately
-sequential: later stories build on the skeleton. That reads as a violation
-of *Independent*, but it is a recognized split -- Pattern 6 (Major Effort
-First) and Pattern 5's note that a follow-on story "builds on the first."
-Story 1 is the foundational effort; later stories are the variations that
-become trivial once the infrastructure exists. Record the dependency
-explicitly (the plan's "Depends on" line); do not pretend the stories are
-independent when they are not.
+## Story dependencies
 
-**Equal-sized stories vs. the walking skeleton.** `splitting-patterns.md`
-prefers equal-sized stories. The walking-skeleton rule consciously
-overrides that for Story 1 only. This is a trade named in the plan's Scope,
-not a smell.
+Independence is a design pressure, not a reason to hide real dependencies.
+A later story can build on an earlier one when each story stays usable
+after it ships. Record, in the plan's "Depends on" line:
+
+- The capability that the earlier story provides.
+- The reason the later story cannot safely ship first.
+- The independent value that the later story adds.
+
+Do not create a foundation-only story that no user or operator can
+exercise.
+
+## Mandatory invariants
+
+A story includes every mandatory invariant its behavior affects
+(`private/invariants.md`). Security, integrity, compatibility, privacy,
+accessibility, and operational safety cannot be postponed as later quality
+work. If an invariant makes the story too large, split by a different
+vertical boundary; each resulting story must stay safe and compliant on its
+own.
+
+## Story readiness questions
+
+Ask these before implementation:
+
+- Can a user or operator demonstrate the increment?
+- Do all required layers fit inside the story boundary?
+- Are scope and uncertainty bounded?
+- Can one cumulative diff, one commit, explain the full change?
+- Do Given/When/Then criteria cover success, limits, and unwanted
+  conditions?
+- Does each criterion have a unique `AC-0X` id?
+- Are all affected mandatory invariants included?
+
+If an answer is no, revise or split the story before implementation.

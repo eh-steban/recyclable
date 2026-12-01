@@ -42,14 +42,14 @@ This rule names what belongs in a kata and what does not.
 
 - **Framework, library, or SDK choices.** "Stand up Next.js App
   Router," "use FastAPI," "wrap the Anthropic SDK" -- all belong in
-  the design doc. The kata says what capability exists at end of
+  the implementation plan. The kata says what capability exists at end of
   week, not what we built it with.
 - **Source-tree paths.** `lib/llm/validator.ts`,
   `backend/src/domain/retrieval/` -- the kata does not pin the file
-  layout. The spec may name files as constraints; the kata does not.
+  layout. Neither the kata nor the spec pins the file layout.
 - **Architectural patterns.** "SSG with `generateStaticParams`,"
   "persistence-oriented repository," "FastAPI dependency injection"
-  -- design doc, not kata.
+  -- implementation plan, not kata.
 - **Implementation verbs without an outcome.** "Implement validator,"
   "build retriever," "wire the LLM client" -- name the *result*
   ("the validator hard-blocks unsourced definitive answers"), not
@@ -126,18 +126,19 @@ moves restore it:
 
 1. **Replace the verb.** "Implement X" becomes "X exists and does Y."
 2. **Push the how down.** Move the framework / pattern / path to the
-   design doc for that step. The kata links to the design doc;
-   it does not duplicate it.
+   implementation plan for that step, or to an owner decision in the
+   spec's decisions file. The kata links to the spec; it does not
+   duplicate it.
 
 A kata that re-drifts twice in a row is a signal the team is doing
-design-time work in the kata. Pause and write a design doc.
+design-time work in the kata. Pause and run `/plan-feature`.
 
 ## Cross-references
 
 - `markdown-style.md` -- general markdown discipline.
 - `private/templates/katas/kata.md` -- the kata template.
-- `private/templates/plans/spec-design.md` -- the design template,
-  where the implementation choices the kata excludes are debated.
+- `private/templates/plans/spec.md` -- the spec template; the owner
+  decisions beside each spec hold the choices the kata excludes.
 - `.claude/agents/spec-writer.md` -- the agent that owns kata files
   per `doc-ownership.md`; this rule is one of the standards it
   applies.

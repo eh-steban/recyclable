@@ -198,6 +198,30 @@ without translation).
   completion record? Cite `integrating-bounded-contexts.md`
   Principles 8, 9.
 
+### Invariant integrity (any caller)
+
+Apply when the diff adds or changes an invariant-bearing domain type (a
+Value Object, Entity, Aggregate, or any type whose constructor or methods
+enforce a rule), or adds a construction, mutation, or persistence path for
+one. Skip plain DTOs, response models, and config dataclasses. Where the
+other lenses ask whether a hostile input can exploit a gap, this one asks
+whether the change opens a gap for any caller, honest or not.
+
+- **The type weakened:** a field made nullable or optional that guarded a
+  "must be present" rule; a union widened, an enum opened, or a range or
+  length constraint removed; a frozen type made mutable or a private member
+  public; constructor or factory validation removed; a new mutation method
+  that does not re-assert the invariant. Quote the before and after.
+- **The type bypassed:** a construction site that builds the type directly
+  instead of through its validated factory; ORM hydration or
+  deserialization that skips validation; a migration that backfills data
+  the invariant forbids; a Value Object doing I/O or mutating shared state.
+
+Cite the DDD shard and Principle number (`.claude/docs/ddd/principles-hub.md`,
+and `foundations.md` for anemic-model symptoms) and the `INV-*` id. The
+mechanical checks here also run as ast-grep rules (`sgconfig.yml`); a rule
+hit is evidence, not the whole review.
+
 ### External integration and operational failure
 
 - What happens if Postgres, the LLM API, a scraper target, a
@@ -214,11 +238,38 @@ without translation).
 
 ## When to invoke
 
-The code-reviewer recommends invoking this agent when the diff
-touches auth, user data, LLM grounding/refusal, migrations,
-external input, background jobs, or destructive operations. The
-PR template's Merge Readiness checkbox enforces "ran or skipped
-with reason" for these classes of change.
+`build-and-qa` runs this agent on every story's review pass, and `pr-review`
+on every pull request. Outside the workflows, `code-reviewer` recommends it
+when the diff touches auth, user data, LLM grounding or refusal,
+migrations, external input, background jobs, domain invariants, or
+destructive operations.
+
+## Inside a workflow
+
+When the caller passes a JSON schema (`build-and-qa`, `pr-review`), return
+every finding as a record in that schema:
+
+- `rootCause`: a short kebab-case key that findings with one cause share.
+  When the caller lists earlier keys and the cause is the same, reuse the
+  exact key.
+- `blocking`: true only for a finding that must be fixed before commit.
+- `anchor`: `file:line`.
+
+The output format below still guides what you look for. Never modify files.
+
+## Common rationalizations
+
+- **"It's minor; I'll leave it out."** Report it as non-blocking. The owner
+  decides what to accept.
+- **"The author probably handled this elsewhere."** Check, and cite the
+  `file:line`, or report the gap.
+- **"The tests pass, so it's fine."** Passing tests prove only what they
+  assert.
+- **"I reported this last pass."** If it is still there, report it again,
+  with the same `rootCause` key.
+- **"Pushback means I was wrong."** Hold the finding unless the pushback
+  brings new evidence.
+- **"An empty report looks lazy."** Empty findings are valid. Do not pad.
 
 ## Reporting rules
 
@@ -297,13 +348,6 @@ TEST GAPS THAT MATTER
 NON-ISSUES CHECKED
 
 - `[Area reviewed]`: `[Why no issue was found]`
-
-AGENT RUN LOG ENTRY
-
-Emit a row for the plan's or PR's `Agent Run Log` table:
-
-`| adversarial-reviewer | yes/no | Attack assumptions and invariants
-| [inputs] | [commands] | [recommendation] | [follow-ups] |`
 
 ## Stop conditions
 

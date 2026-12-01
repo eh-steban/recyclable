@@ -93,13 +93,13 @@ should verify:
 - [ ] Did you read the spec, not infer field types by reading the owner's
   source code?
 
-## Contract phase in implementation plans
+## Contract task in implementation plans
 
-Any implementation plan spanning multiple services should include a
-contract phase (Phase 1 in the implementation template at
-`private/templates/plans/implementation.md`) that locks the contract
-before parallel work begins. This prevents owner and consumer agents
-from diverging mid-flight.
+Each story that crosses a service boundary starts with a contract task
+(`N.1` in the implementation template at
+`private/templates/plans/implementation.md`) that locks the contract for
+the routes that story adds, before the rest of the story begins. This
+prevents owner and consumer agents from diverging mid-flight.
 
 ## When contracts are not required
 

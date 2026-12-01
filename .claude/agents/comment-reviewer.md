@@ -160,6 +160,33 @@ you handle comments that should be *moved up a tier*, not merely
 deleted or rubber-stamped. Where the boundary is genuinely ambiguous,
 say which agent should own it and move on.
 
+## Inside a workflow
+
+When the caller passes a JSON schema (`build-and-qa`, `pr-review`), return
+every finding as a record in that schema:
+
+- `rootCause`: a short kebab-case key that findings with one cause share.
+  When the caller lists earlier keys and the cause is the same, reuse the
+  exact key.
+- `blocking`: true only for a finding that must be fixed before commit.
+- `anchor`: `file:line`.
+
+The output format below still guides what you look for. Never modify files.
+
+## Common rationalizations
+
+- **"It's minor; I'll leave it out."** Report it as non-blocking. The owner
+  decides what to accept.
+- **"The author probably handled this elsewhere."** Check, and cite the
+  `file:line`, or report the gap.
+- **"The tests pass, so it's fine."** Passing tests prove only what they
+  assert.
+- **"I reported this last pass."** If it is still there, report it again,
+  with the same `rootCause` key.
+- **"Pushback means I was wrong."** Hold the finding unless the pushback
+  brings new evidence.
+- **"An empty report looks lazy."** Empty findings are valid. Do not pad.
+
 ## Output format
 
 Group findings by destination tier so the owner can act per

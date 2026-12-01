@@ -67,9 +67,9 @@ A record missing any field is not evidence; it is a claim.
 
 ## Where this is required
 
-- **Implementation plan phases** -- every Checkpoint at phase end.
-  See `private/templates/plans/implementation.md` "## Phase N --
-  Checkpoint." The Checkpoint's slots match this shape.
+- **Implementation plan stories** -- every story checkpoint. See
+  `private/templates/plans/implementation.md` "### Story [n]
+  checkpoint." The checkpoint's slots match this shape.
 - **Fix plans** -- the Verification block. See
   `private/templates/plans/fix.md` "## Verification."
 - **Refactor plans** -- baseline + post-change records, both using
@@ -79,8 +79,8 @@ A record missing any field is not evidence; it is a claim.
   its work emits a record in this shape (refactorer, code-reviewer
   for verified findings, test-auditor for measured metrics).
 - **PR descriptions / merge checklists** -- the merge gate cites
-  the records from the plan. Phase 5 of the agentic-dev-enforcement
-  plan defines the PR template that consumes this shape.
+  the records from the plan. `.github/PULL_REQUEST_TEMPLATE.md`
+  consumes this shape.
 
 ## Example
 

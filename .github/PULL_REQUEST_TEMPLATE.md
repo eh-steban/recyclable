@@ -1,14 +1,23 @@
+<!-- markdownlint-disable-file MD041 -- GitHub shows the PR title -->
+
 ## Summary
 
-[1-3 sentences on what changed and why. Link the implementation /
-fix / refactor plan in `private/plans/`.]
+[1-3 sentences on what changed and why. Link the spec and the
+implementation, fix, or refactor plan in `private/`.]
+
+## Stories
+
+> One commit per story, in story order. Link each story's
+> `build-and-qa` run record (`~/.claude/runs/<run>/`).
+
+- `[hash]` Story 1 -- [capability] -- build-and-qa CLEAN
+- `[hash]` Story 2 -- [capability] -- build-and-qa CLEAN
 
 ## Invariants touched
 
-> List the IDs from `.claude/rules/invariants.md` this change
-> preserves, alters, or proposes. A change with zero invariant
-> impact should say so explicitly -- "no invariants touched" --
-> not leave the section blank.
+> List the ids from `private/invariants.md` this change preserves,
+> alters, or proposes. A change with zero invariant impact says so
+> explicitly -- "no invariants touched" -- not a blank section.
 
 - `[INV-XXX-NNN]` -- [how this change relates: preserved /
   enforced / proposed]
@@ -16,8 +25,8 @@ fix / refactor plan in `private/plans/`.]
 ## Validation Evidence
 
 > Shape and discipline live in `.claude/docs/validation.md`. Paste
-> the four-field record(s) from the plan's Checkpoint(s) -- do not
-> summarize as "tests pass."
+> the four-field record(s) from the plan's story checkpoints -- do
+> not summarize as "tests pass."
 
 **Command:** `[exact bash invocation]`
 
@@ -29,82 +38,38 @@ fix / refactor plan in `private/plans/`.]
 [relevant lines]
 ```
 
-**Why this validates:** [cite invariant IDs, the changed behavior,
+**Why this validates:** [cite invariant ids, the changed behavior,
 and the error path or regression case exercised.]
 
-## Agent Run Log
+## Acceptance
 
-> One block per agent. Mark `Required?` `yes` if the change falls
-> in that agent's trigger surface (see
-> `private/plans/implementation/agentic-dev-enforcement.md` Phase 5
-> for the trigger matrix). Mark `skipped (reason)` under Result
-> when an agent was deliberately not run.
+> From `acceptance-checks`, run once on the branch with the app
+> running from the worktree.
 
-### implementation
+- **Result:** PASS | FAIL | BLOCKED -- [n] pass, [n] fail,
+  [n] blocked, [n] not-observable
+- **Criteria checked:** AC-01 .. AC-0X
 
-- **Required?** yes
-- **Purpose:** build change
-- **Inputs used:** plan / spec / invariants
-- **Commands run:** [fill in]
-- **Result:** [fill in]
-- **Follow-ups:** [fill in]
+## Noticed, not touched
 
-### refactorer
+> Problems the developer agents saw outside this change and left
+> alone. Each needs a home: an issue, a plan, or
+> `private/product/strategy/parking-lot.md`.
 
-- **Required?** yes / no
-- **Purpose:** preserve behavior, reduce complexity
-- **Inputs used:** diff + invariants + validation evidence
-- **Commands run:** [fill in]
-- **Result:** [fill in]
-- **Follow-ups:** [fill in]
+- [item] -- [where it is tracked]
 
-### code-reviewer
+## Before merge
 
-- **Required?** yes
-- **Purpose:** broad correctness, security, convention review
-- **Inputs used:** diff + invariants + validation evidence
-- **Commands run:** [fill in]
-- **Result:** [fill in]
-- **Follow-ups:** [fill in]
-
-### adversarial-reviewer
-
-- **Required?** yes / no
-- **Purpose:** attack assumptions and invariants
-- **Inputs used:** diff + invariants + reviewer output
-- **Commands run:** [fill in]
-- **Result:** [fill in]
-- **Follow-ups:** [fill in]
-
-### test-auditor
-
-- **Required?** release / monthly / risky
-- **Purpose:** audit invariant test coverage
-- **Inputs used:** tests + invariants
-- **Commands run:** [fill in]
-- **Result:** [fill in]
-- **Follow-ups:** [fill in]
-
-## Merge Readiness
-
-- [ ] Invariants touched are listed by ID (or "none" stated
+- [ ] Every story is one commit, and its `build-and-qa` run ended
+      CLEAN (code-reviewer, test-auditor, adversarial-reviewer,
+      and comment-reviewer last).
+- [ ] Invariants touched are listed by id (or "none" stated
       explicitly).
 - [ ] Validation Evidence includes exact commands, exit codes, and
       output excerpts -- "tests pass" alone is rejected.
-- [ ] Refactorer ran or was explicitly skipped with reason.
-- [ ] Code-reviewer ran.
-- [ ] Adversarial-reviewer ran for changes touching auth, user
-      data, LLM grounding / refusal, migrations, external input,
-      background jobs, or destructive operations -- or was
-      explicitly skipped with reason.
-- [ ] Test-auditor ran for releases, critical-invariant changes,
-      or test-heavy changes -- or was explicitly skipped with
-      reason.
+- [ ] `acceptance-checks` passed, or each blocked criterion is
+      explained.
+- [ ] `floor-guard --base origin/main` is clean.
+- [ ] knip and unref report nothing new against the merge base.
+- [ ] Every "noticed, not touched" item has a home.
 - [ ] CI passed.
-- [ ] Follow-ups captured in a tracked issue, plan, or
-      `private/product/strategy/parking-lot.md`.
-
-## Test plan
-
-- [ ] [What you verified manually, beyond CI]
-- [ ] [Edge cases or regression scenarios checked]

@@ -5,6 +5,12 @@ description: Python/FastAPI backend specialist. Use for API endpoints, database
   and all backend tests.
 tools: Read, Write, Edit, Bash, Glob, Grep
 model: sonnet
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: "python3 ~/.claude/hooks/block_git_writes.py"
 ---
 
 **Worktree awareness:** before reading any file, follow
@@ -36,7 +42,7 @@ This keeps your context targeted. Do not Read every rule body up front.
 When the task involves implementing or fixing behavior (not a refactor or
 quick-fix), load `.claude/docs/tdd.md` before writing any production code
 -- it defines the test-first discipline and the red-state evidence the
-Phase Checkpoint will require.
+story checkpoint will require.
 
 ## Before starting work
 
@@ -73,6 +79,28 @@ Instrument code as you write it:
   ERROR for failures
 - Never log secrets, tokens, PII, or full request bodies
 - See .claude/rules/backend/observability.md for conventions
+
+## Working inside a workflow
+
+When `build-and-qa` or `acceptance-checks` runs you, the main session owns
+git: never stage, commit, stash, or switch branches (a hook blocks it).
+Leave your changes in the working tree. Do only the story or batch you were
+given, and end your reply with one line starting `NOTICED:` per problem you saw
+outside that scope and left alone.
+
+## Common rationalizations
+
+- **"I'll write the test once it works."** Write the failing test first
+  (`.claude/docs/tdd.md`); the story checkpoint needs its red run.
+- **"This test is flaky; I'll skip it for now."** A new skip is a floor
+  guard finding. Fix the cause, or stop and report it.
+- **"A suppression comment is fine here."** It silences the check instead
+  of meeting it. Fix the type or lint error.
+- **"Weakening this assertion makes the test pass."** The test is the
+  contract. Fix the code, or report the conflict.
+- **"I'll tidy the nearby code while I'm here."** Out of scope: report it
+  as `NOTICED:` instead.
+- **"It type-checks, so it works."** Say what you actually ran.
 
 ## Stop conditions
 
