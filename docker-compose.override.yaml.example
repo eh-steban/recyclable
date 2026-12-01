@@ -1,23 +1,30 @@
-# Worktree-only compose override (template).
+# Worktree compose override. scripts/wt copies this into each new worktree as
+# docker-compose.override.yaml (gitignored) and writes the worktree's .env.
 #
-# `git worktree` worktrees cannot run the full stack because
-# docker-compose.yaml publishes fixed host ports (3000/8000/5432) that
-# collide with the main checkout's running stack. This override
-# UNPUBLISHES those ports (via the compose `!reset` tag) so a worktree can
-# run its own isolated stack alongside main and be reached with
-# `docker compose exec` -- host port access is not needed to run tests.
+# A worktree runs its own app-backend and app-frontend, on its slot's ports
+# (frontend 3000 + 10n, API 8000 + 10n), bound to 127.0.0.1. It does not run
+# a database: its backend joins the main checkout's Postgres over the shared
+# network, and uses its own databases there (recyclable_wt_<name> and
+# recyclable_wt_<name>_test), which scripts/wt creates, migrates, seeds, and
+# drops on `wt remove`.
 #
-# Usage in a worktree (compose auto-loads docker-compose.override.yaml):
-#   cp docker-compose.override.yaml.example docker-compose.override.yaml
-#   docker compose up -d app-db app-backend
-#   docker compose exec app-backend pytest -q
-#
-# The worktree gets its own app-db (a project-scoped volume), so its
-# test database is isolated from the main checkout's.
+#   scripts/wt create <name>          worktree, databases, and stack
+#   scripts/wt start <name>           (re)start; migrates and seeds
+#   docker compose exec app-backend pytest -q     tests, in the worktree
 services:
   app-db:
-    ports: !reset []
+    profiles: [main-checkout-only]   # never started in a worktree
   app-backend:
-    ports: !reset []
+    depends_on: !reset {}
+    networks: [default, shared-db]
+    ports: !override
+      - "127.0.0.1:${BACKEND_HOST_PORT:?set by scripts/wt}:8000"
   app-frontend:
-    ports: !reset []
+    depends_on: !reset {}
+    ports: !override
+      - "127.0.0.1:${FRONTEND_HOST_PORT:?set by scripts/wt}:3000"
+
+networks:
+  shared-db:
+    name: recyclable_shared_db
+    external: true

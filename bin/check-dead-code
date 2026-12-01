@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""check-dead-code -- hold dead code and suppressions to their ratchets.
+
+Counts, across the whole project:
+
+  dead_code_frontend  knip findings in frontend/ (unused files, exports,
+                      types, and dependencies)
+  dead_code_backend   unref findings in backend/ (unused functions,
+                      classes, methods, variables, and attributes)
+  suppressions        suppression comments in source and tests: noqa,
+                      type: ignore, pyright: ignore, @ts-ignore,
+                      @ts-expect-error, eslint-disable
+
+and compares each with its ratchet in .ratchets.json, where "down" means
+the number may only fall. A count above its ratchet fails; a count below
+it asks you to lower the ratchet, so the gain is kept. The floor guard
+(~/.claude/tools/floor-guard) flags any change that loosens a ratchet.
+
+Both tools scan the whole project, so code that a change made dead in a
+file it never touched is counted too.
+
+Usage: bin/check-dead-code [--update]   (--update lowers ratchets to the
+                                         current counts; never raises them)
+Exit:  0 within the ratchets, 1 over a ratchet, 2 a tool could not run.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RATCHETS = os.path.join(ROOT, ".ratchets.json")
+SUPPRESSION = re.compile(
+    r"#\s*noqa|#\s*type:\s*ignore|#\s*pyright:\s*ignore|@ts-ignore"
+    r"|@ts-expect-error|eslint-disable"
+)
+SOURCE_DIRS = [
+    "backend/src",
+    "backend/tests",
+    "frontend/app",
+    "frontend/components",
+    "frontend/lib",
+    "frontend/tests",
+]
+SOURCE_EXT = (".py", ".ts", ".tsx", ".js", ".mjs")
+
+
+def die(message):
+    print(f"check-dead-code: {message}", file=sys.stderr)
+    sys.exit(2)
+
+
+def run(args, cwd):
+    try:
+        return subprocess.run(
+            args,
+            cwd=os.path.join(ROOT, cwd),
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        die(f"could not run {args[0]}: {error}")
+
+
+def knip_findings():
+    result = run(
+        ["npx", "--no-install", "knip", "--reporter", "json"], "frontend"
+    )
+    try:
+        report = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        die("knip did not return JSON; run `npm install` in frontend/")
+    findings = []
+    for issue in report.get("issues", []):
+        for kind, items in issue.items():
+            if kind in ("file", "owners") or not isinstance(
+                items, (list, dict)
+            ):
+                continue
+            entries = items if isinstance(items, list) else list(items.values())
+            for entry in entries:
+                name = (
+                    entry.get("name", "?") if isinstance(entry, dict) else entry
+                )
+                findings.append(f"frontend/{issue['file']}: {kind} '{name}'")
+    return findings
+
+
+def unref_findings():
+    unref = os.path.join(ROOT, "backend", ".venv", "bin", "unref")
+    if not os.access(unref, os.X_OK):
+        die("unref not found; run `uv sync` in backend/")
+    result = run([unref, "--exit-zero"], "backend")
+    if result.returncode != 0:
+        die(f"unref failed: {result.stderr.strip()}")
+    return [f"backend/{line}" for line in result.stdout.splitlines() if line]
+
+
+def suppression_findings():
+    findings = []
+    for folder in SOURCE_DIRS:
+        for base, dirs, files in os.walk(os.path.join(ROOT, folder)):
+            dirs[:] = [
+                d for d in dirs if d not in ("node_modules", "__pycache__")
+            ]
+            for name in files:
+                if not name.endswith(SOURCE_EXT):
+                    continue
+                path = os.path.join(base, name)
+                with open(path, encoding="utf-8", errors="replace") as handle:
+                    for number, line in enumerate(handle, 1):
+                        if SUPPRESSION.search(line):
+                            rel = os.path.relpath(path, ROOT)
+                            findings.append(f"{rel}:{number}")
+    return findings
+
+
+def main():
+    update = "--update" in sys.argv[1:]
+    try:
+        with open(RATCHETS, encoding="utf-8") as handle:
+            ratchets = json.load(handle)
+    except (OSError, json.JSONDecodeError) as error:
+        die(f"cannot read .ratchets.json: {error}")
+
+    counts = {
+        "dead_code_frontend": knip_findings(),
+        "dead_code_backend": unref_findings(),
+        "suppressions": suppression_findings(),
+    }
+    failed = False
+    for name, findings in counts.items():
+        ratchet = ratchets.get(name)
+        if ratchet is None:
+            die(f".ratchets.json has no {name}")
+        limit, now = ratchet["value"], len(findings)
+        if now > limit:
+            failed = True
+            print(f"{name}: {now}, over its ratchet of {limit}:")
+            for finding in findings:
+                print(f"  {finding}")
+        elif now < limit and update:
+            ratchet["value"] = now
+            print(f"{name}: {now}, ratchet lowered from {limit}")
+        elif now < limit:
+            print(
+                f"{name}: {now}, below its ratchet of {limit}; keep the "
+                "gain with `bin/check-dead-code --update`"
+            )
+        else:
+            print(f"{name}: {now}, at its ratchet")
+    if update:
+        with open(RATCHETS, "w", encoding="utf-8") as handle:
+            json.dump(ratchets, handle, indent=2)
+            handle.write("\n")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

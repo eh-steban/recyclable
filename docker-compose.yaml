@@ -18,6 +18,9 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-recyclable}
     volumes:
       - app-db-data:/var/lib/postgresql/data
+    # Worktree stacks (scripts/wt) reach this one Postgres over the shared
+    # network; each worktree gets its own databases in it.
+    networks: [default, shared-db]
     ports:
       - "5432:5432"
     healthcheck:
@@ -42,7 +45,7 @@ services:
       - /app/node_modules
       - /app/.next
     ports:
-      - "3000:3000"
+      - "${FRONTEND_HOST_PORT:-3000}:3000"
     depends_on:
       app-db:
         condition: service_healthy
@@ -55,6 +58,7 @@ services:
       target: dev
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-recyclable}:${POSTGRES_PASSWORD:-recyclable_dev}@app-db:5432/${POSTGRES_DB:-recyclable}
+      TEST_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-recyclable}:${POSTGRES_PASSWORD:-recyclable_dev}@app-db:5432/${POSTGRES_TEST_DB:-recyclable_test}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set ANTHROPIC_API_KEY in .env}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
@@ -66,8 +70,15 @@ services:
     # Override with `docker compose run app-backend python -m src.cli ingest --source ...`
     command: ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
     ports:
-      - "8000:8000"
+      - "${BACKEND_HOST_PORT:-8000}:8000"
     restart: unless-stopped
 
 volumes:
   app-db-data:
+
+networks:
+  # Named so worktree stacks can join it as an external network. Only
+  # app-db (here) and worktree backends attach; frontends stay on their own
+  # project network, so each reaches its own app-backend.
+  shared-db:
+    name: recyclable_shared_db

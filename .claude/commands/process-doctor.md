@@ -62,8 +62,8 @@ severity heading.
   `Behavior Preservation Contract` block.
 - Plan templates and the PR template include a `Validation Evidence`
   block requiring exact command, exit code, and output excerpt.
-- `.github/PULL_REQUEST_TEMPLATE.md` includes `Agent Run Log` and
-  `Merge Readiness` sections.
+- `.github/PULL_REQUEST_TEMPLATE.md` includes `Stories`,
+  `Acceptance`, and `Before merge` sections.
 - `.github/workflows/quality-gate.yml` exists (parked until CI lands;
   flag as SUGGESTION while parked).
 

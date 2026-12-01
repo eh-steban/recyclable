@@ -140,6 +140,29 @@ invariant. The `INV-LLM` substring asserts, and any other named asserts
 bearing an invariant, stay even when a golden covers the same output.
 The golden catches broad drift; the named assert documents the invariant.
 
+## DAMP over DRY
+
+In production code, DRY (Don't Repeat Yourself) is usually right. In tests,
+DAMP (Descriptive And Meaningful Phrases) wins: each test reads as a
+complete story, without the reader tracing through shared helpers.
+
+- Shared builders (`tests/utils/builders/`) and fakes are fine for setup
+  the test does not care about.
+- Every value the assertion depends on is written in the test itself.
+- Duplication between tests is acceptable when it makes each one readable
+  on its own.
+
+```python
+# Over-DRY: the status the assertion depends on hides in a builder default.
+rule = make_rule()
+
+# DAMP: the test states the value it depends on.
+rule = make_rule(accepted_status=AcceptedStatus.REJECTED)
+```
+
+Adapted from the test-driven-development skill in Addy Osmani's
+agent-skills (MIT License).
+
 ## Domain tests
 
 Unit test all domain entities, value objects, and domain services:
@@ -161,20 +184,32 @@ def test_discount_calculation_applies_percentage():
 
 ## Application tests
 
-Test use cases with mocked infrastructure:
-
-- Mock repositories and external services
-- Verify DTOs and data transformations
-- Test the orchestration logic
+Test use cases against the in-memory fakes (`tests/utils/fakes/`) and
+assert on what the use case returns or stores -- state, not interactions.
+Mock only what is slow, non-deterministic, or external, such as the LLM
+client (`FakeAnthropicClient`) or an HTTP call.
 
 ```python
-def test_get_user_returns_mapped_domain_model(mock_repo, mock_mapper):
-    mock_repo.get_by_id.return_value = some_orm_model
+def test_material_page_is_none_for_an_unknown_material(
+    mem_jurisdiction_repo: MemJurisdictionRepo,
+    mem_material_repo: MemMaterialRepo,
+    mem_rule_repo: MemRuleRepo,
+    mem_source_repo: MemSourceRepo,
+) -> None:
+    mem_jurisdiction_repo.save(make_jurisdiction(slug="denver"))
+    use_case = GetMaterialPage(
+        jurisdiction_repo=mem_jurisdiction_repo,
+        material_repo=mem_material_repo,
+        rule_repo=mem_rule_repo,
+        source_repo=mem_source_repo,
+    )
 
-    result = GetUserUseCase(mock_repo, mock_mapper).execute(42)
-
-    mock_mapper.to_domain.assert_called_once()
+    assert use_case.execute("denver", "no-such-material") is None
 ```
+
+Prefer, in order: the real implementation, a fake, a stub, and last a mock
+that verifies calls. A test that only asserts a method was called passes
+while production breaks.
 
 ## Integration tests
 

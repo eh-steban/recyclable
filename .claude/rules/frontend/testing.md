@@ -90,6 +90,33 @@ test('fetches and returns user data', async () => {
 });
 ```
 
+## DAMP over DRY
+
+In tests, DAMP (Descriptive And Meaningful Phrases) beats DRY: each test
+reads as a complete story, without the reader tracing through shared
+helpers. Shared fixtures and factories are fine for setup the test does not
+care about, but every value the assertion depends on is written in the test
+itself. Duplication between tests is acceptable when it makes each one
+readable on its own.
+
+```typescript
+// Over-DRY: the status the assertion checks is set at the top of the file.
+render(<MaterialRow material={aluminumCans} href={HREF} />);
+expect(screen.getByText("accepted")).toBeInTheDocument();
+
+// DAMP: the test states the value it depends on.
+const rejected = makeMaterialSummary({ acceptedStatus: "rejected" });
+render(<MaterialRow material={rejected} href={HREF} />);
+expect(screen.getByText("rejected")).toBeInTheDocument();
+```
+
+Prefer the real implementation, then a fake, then a stub, and last a mock
+that verifies calls. Assert on what the user sees, not on which function
+was called.
+
+Adapted from the test-driven-development skill in Addy Osmani's
+agent-skills (MIT License).
+
 ## Mocking
 
 - Mock API layer, not internal functions

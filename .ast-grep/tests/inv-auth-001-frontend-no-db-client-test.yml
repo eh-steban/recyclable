@@ -1,0 +1,8 @@
+id: inv-auth-001-frontend-no-db-client
+valid:
+  - import { fetchMaterialPage } from "@/lib/api";
+  - import Link from "next/link";
+invalid:
+  - import { Pool } from "pg";
+  - import { neon } from "@neondatabase/serverless";
+  - import { drizzle } from "drizzle-orm/neon-http";

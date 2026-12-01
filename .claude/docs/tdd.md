@@ -96,11 +96,11 @@ constraints that govern it:
 
 If the per-test cycles have drifted away from any of these,
 correct course before continuing -- it is cheaper now than at
-phase checkpoint.
+story checkpoint.
 
 ## Red-state evidence
 
-The new requirement this rule introduces. Each Phase Checkpoint
+The new requirement this rule introduces. Each story checkpoint
 that contains implementation work records a **compact TDD
 attestation** with four fields:
 
@@ -130,7 +130,7 @@ specifically that it is an assertion-type failure, not a
 collection or import error -- by re-running on the
 pre-implementation tree.
 
-### Example compact attestation (service phase)
+### Example compact attestation (service story)
 
 ```text
 TDD (per .claude/docs/tdd.md):
@@ -142,7 +142,7 @@ TDD (per .claude/docs/tdd.md):
 
 ### Refactor-only collapse variant
 
-When a phase ships no new behavioral test (pure refactor,
+When a story ships no new behavioral test (pure refactor,
 dependency bump, comment edit), the red step is N/A. Substitute
 the compact gate line:
 

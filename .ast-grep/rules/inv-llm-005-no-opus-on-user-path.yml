@@ -1,0 +1,14 @@
+id: inv-llm-005-no-opus-on-user-path
+language: python
+severity: error
+message: The user path runs Sonnet only (INV-LLM-005); this names an Opus model.
+note: >-
+  Model selection is a constant per surface. Opus belongs to the ingestion
+  worker, behind the review-and-apply gate.
+files:
+  - backend/src/api/**
+  - backend/src/application/**
+  - backend/src/domain/retrieval/**
+rule:
+  kind: string
+  regex: (?i)opus

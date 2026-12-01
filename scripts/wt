@@ -48,6 +48,9 @@ WT_BASE_BRANCH=""                # empty = auto-detect
 WT_ENV_SETUP=""                  # name of a hook fn in .wt.conf
 WT_COPY_FILES=()                 # gitignored files to copy into a new
                                  # worktree (paths relative to repo root)
+WT_PRE_START=""                  # hook fn: (dir name) before services start
+WT_POST_START=""                 # hook fn: (dir name) after services start
+WT_PRE_REMOVE=""                 # hook fn: (dir name) before teardown
 WT_POST_CREATE=""                # shell run inside the new worktree after
                                  # setup (e.g. uv sync, copy compose override)
 
@@ -113,10 +116,28 @@ next_slot() {
       [[ "$(grep "^${anchor_var}=" "$ef" 2>/dev/null | cut -d= -f2)" \
         == "$target" ]] && { taken=true; break; }
     done
+    # Also skip a slot whose ports another process already holds, such as
+    # another repository's worktree stack on the same base ports.
+    if ! $taken; then
+      local v
+      for v in "${!WT_PORT_VARS[@]}"; do
+        port_in_use $(( WT_PORT_VARS[$v] + slot * WT_PORT_STEP )) \
+          && { taken=true; break; }
+      done
+    fi
     $taken || break
     (( slot++ ))
   done
   echo "$slot"
+}
+
+# True when something on this machine listens on the TCP port.
+port_in_use() {
+  if command -v ss >/dev/null 2>&1; then
+    ss -Hltn "sport = :$1" 2>/dev/null | grep -q .
+  else
+    (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
+  fi
 }
 
 worktree_dir() { echo "${PARENT_DIR}/${REPO_NAME}-$1"; }
@@ -263,11 +284,16 @@ cmd_start() {
         || true
   fi
 
+  [[ -n "$WT_PRE_START" ]] && "$WT_PRE_START" "$dir" "$name"
+
   if (( ${#WT_SERVICES[@]} )); then
     dc "$dir" up -d --no-deps "${WT_SERVICES[@]}"
   else
     dc "$dir" up -d
   fi
+
+  [[ -n "$WT_POST_START" ]] && "$WT_POST_START" "$dir" "$name"
+  return 0
 }
 
 cmd_stop() {
@@ -296,6 +322,9 @@ cmd_sync() {
       && -n "$WT_MIGRATE_CMD" ]]; then
     dc "$dir" exec -T "$WT_DB_SERVICE" sh -c "$WT_MIGRATE_CMD" || true
   fi
+  if stack_enabled && [[ -n "$WT_POST_START" ]]; then
+    "$WT_POST_START" "$dir" "$name" || true
+  fi
   echo "Sync complete."
 }
 
@@ -310,7 +339,10 @@ cmd_remove() {
     | grep -A3 "^worktree ${dir}$" | awk '/^branch /{print $2}' \
     | sed 's|refs/heads/||')" || branch=""
 
-  stack_enabled && dc "$dir" down --volumes 2>/dev/null || true
+  if stack_enabled; then
+    [[ -n "$WT_PRE_REMOVE" ]] && { "$WT_PRE_REMOVE" "$dir" "$name" || true; }
+    dc "$dir" down --volumes 2>/dev/null || true
+  fi
 
   # Delete per-worktree submodule branches that match; warn if unmerged.
   if [[ -n "$branch" ]]; then

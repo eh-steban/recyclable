@@ -16,6 +16,7 @@ tests that should never touch the database.
 
 import contextlib
 import os
+import re
 import subprocess
 import warnings
 from collections.abc import Generator
@@ -48,6 +49,11 @@ TEST_DATABASE_URL: str = os.environ.get(
 # Derive the maintenance-DB URL by swapping the database name for "postgres".
 # This is used to CREATE the test database when it does not yet exist.
 _MAINTENANCE_URL: str = TEST_DATABASE_URL.rsplit("/", 1)[0] + "/postgres"
+# The test database's own name, from the URL: each worktree sets its own
+# (recyclable_wt_<name>_test) so parallel worktrees never share one.
+_TEST_DB_NAME: str = TEST_DATABASE_URL.rsplit("/", 1)[1].split("?", 1)[0]
+if not re.fullmatch(r"[A-Za-z0-9_]+", _TEST_DB_NAME):
+    raise ValueError(f"unsafe test database name: {_TEST_DB_NAME!r}")
 
 # ---------------------------------------------------------------------------
 # Session-scoped: provision test DB + run migrations once per test session
@@ -56,7 +62,7 @@ _MAINTENANCE_URL: str = TEST_DATABASE_URL.rsplit("/", 1)[0] + "/postgres"
 
 @pytest.fixture(scope="session")
 def provision_test_db() -> None:
-    """Create ``recyclable_test`` if absent, then run ``alembic upgrade head``.
+    """Create the test database if absent, then run ``alembic upgrade head``.
 
     Uses an AUTOCOMMIT connection to the maintenance database so the
     ``CREATE DATABASE`` statement is not inside a transaction (Postgres
@@ -75,7 +81,7 @@ def provision_test_db() -> None:
         with maint_engine.connect() as conn, contextlib.suppress(Exception):
             # CREATE DATABASE IF NOT EXISTS is not valid Postgres syntax;
             # ignore the "already exists" error instead.
-            conn.execute(text("CREATE DATABASE recyclable_test"))
+            conn.execute(text(f'CREATE DATABASE "{_TEST_DB_NAME}"'))
         maint_engine.dispose()
     except OperationalError as exc:
         pytest.skip(

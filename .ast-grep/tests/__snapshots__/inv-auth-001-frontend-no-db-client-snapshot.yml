@@ -1,0 +1,32 @@
+id: inv-auth-001-frontend-no-db-client
+snapshots:
+  "import { Pool } from \"pg\";":
+    labels:
+    - source: import { Pool } from "pg";
+      style: primary
+      start: 0
+      end: 26
+    - source: "\"pg\""
+      style: secondary
+      start: 21
+      end: 25
+  "import { drizzle } from \"drizzle-orm/neon-http\";":
+    labels:
+    - source: import { drizzle } from "drizzle-orm/neon-http";
+      style: primary
+      start: 0
+      end: 48
+    - source: "\"drizzle-orm/neon-http\""
+      style: secondary
+      start: 24
+      end: 47
+  "import { neon } from \"@neondatabase/serverless\";":
+    labels:
+    - source: import { neon } from "@neondatabase/serverless";
+      style: primary
+      start: 0
+      end: 48
+    - source: "\"@neondatabase/serverless\""
+      style: secondary
+      start: 21
+      end: 47

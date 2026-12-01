@@ -53,7 +53,7 @@ humans and agents.
 - Subject line MUST NOT exceed **72 characters** total.
 - MUST NOT append `Co-Authored-By`, `Signed-off-by`, `Reviewed-by`,
   `Acked-by`, or any attribution footer.
-- MUST NOT contain em-dashes (`—`); use `--` (double-hyphen). See
+- MUST NOT contain em-dashes (U+2014); use `--` (double-hyphen). See
   `.claude/CLAUDE.md` ## Writing style for the rationale.
 - Scope (when present) MUST be lowercase and describe a service or
   area: `feat(parser): ...`, `fix(frontend): ...`, `chore(backend): ...`.
@@ -181,3 +181,24 @@ to match the parent branch, rebases it on `sync`, and cleans it up on
 `remove`. Do not hand-roll worktrees: a hand-made worktree leaves
 `private/` in detached HEAD, so submodule commits land on no branch and
 lose per-worktree isolation.
+
+### Worktree stacks
+
+Each worktree runs its own `app-backend` and `app-frontend`, so several
+branches can be tried side by side:
+
+- **Ports:** slot `n`, the lowest free one: frontend on `3000 + 10n`, API on
+  `8000 + 10n`, bound to `127.0.0.1`. A slot whose ports another process
+  holds is skipped. `scripts/wt list` shows each worktree's ports.
+- **Database:** one Postgres, the main checkout's `app-db`. Each worktree
+  gets its own databases in it, `recyclable_wt_<name>` and
+  `recyclable_wt_<name>_test`. `scripts/wt start` creates them if needed,
+  migrates to the branch, and seeds; `scripts/wt sync` migrates again;
+  `scripts/wt remove` drops them.
+- **Commands:** run inside the worktree, as in the main checkout:
+  `docker compose exec app-backend pytest -q`. Compose reads the
+  worktree's `.env` and `docker-compose.override.yaml`, both written by
+  `scripts/wt`.
+
+The configuration lives in `.wt.conf` and
+`docker-compose.override.yaml.example`.

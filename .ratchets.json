@@ -1,0 +1,14 @@
+{
+  "dead_code_frontend": {
+    "value": 25,
+    "direction": "down"
+  },
+  "dead_code_backend": {
+    "value": 48,
+    "direction": "down"
+  },
+  "suppressions": {
+    "value": 111,
+    "direction": "down"
+  }
+}

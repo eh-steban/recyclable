@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terms -- recyclable</title>
+<style>
+  :root {
+    --bg: #fafaf8; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66;
+    --line: #e4e3de; --accent: #2f6f4f; --warn: #9a5b00; --bad: #a33a2f;
+    --chip: #f0efe9; --focus: #2f6f4f33;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161615; --panel: #1f1f1d; --ink: #ecebe6; --muted: #9b9a93;
+      --line: #33332f; --accent: #6fbf94; --warn: #e0a24a; --bad: #e07a6f;
+      --chip: #2a2a27; --focus: #6fbf9433;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 20px;
+           border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+  h1 { font-size: 16px; margin: 0 12px 0 0; }
+  main { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; min-height: calc(100vh - 57px); }
+  nav { border-right: 1px solid var(--line); overflow-y: auto; max-height: calc(100vh - 57px); }
+  nav h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+           margin: 16px 16px 4px; }
+  nav button.term { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left;
+           border: 0; background: none; color: inherit; padding: 6px 16px; cursor: pointer; font: inherit; }
+  nav button.term:hover, nav button.term[aria-current="true"] { background: var(--chip); }
+  section.editor { padding: 20px 28px; max-width: 860px; }
+  .chip { font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--chip); color: var(--muted); white-space: nowrap; }
+  .chip.approved { color: var(--accent); } .chip.proposed, .chip.revision { color: var(--warn); }
+  .chip.rejected, .chip.retired { color: var(--bad); }
+  .filters button, .actions button, .row-add, button.plain {
+    font: inherit; border: 1px solid var(--line); background: var(--panel); color: inherit;
+    padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+  .filters button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+  button.danger { color: var(--bad); }
+  input[type=search], input[type=text], select, textarea {
+    font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 8px; width: 100%; }
+  input:focus, select:focus, textarea:focus, button:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+  textarea { min-height: 96px; resize: vertical; }
+  label { display: block; font-weight: 600; margin: 16px 0 4px; }
+  .hint { font-weight: 400; color: var(--muted); font-size: 12px; }
+  .rows .row { display: grid; gap: 6px; margin-bottom: 6px; }
+  .rows.binds .row { grid-template-columns: 120px 1fr 32px; }
+  .rows.distinct .row { grid-template-columns: 200px 1fr 32px; }
+  .rows.forbidden .row { grid-template-columns: 200px 1fr 32px; align-items: center; }
+  .scopes { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+  .scopes label { display: inline; font-weight: 400; margin: 0; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .was { border-left: 3px solid var(--warn); background: var(--chip); padding: 8px 12px; border-radius: 4px; margin-top: 8px; }
+  .was p { margin: 4px 0; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  #toast { position: fixed; bottom: 16px; right: 16px; max-width: 420px; padding: 10px 14px; border-radius: 6px;
+           background: var(--ink); color: var(--bg); display: none; }
+  #findings { margin: 0; padding: 0 0 0 18px; }
+  #findings .error { color: var(--bad); } #findings .warning { color: var(--muted); }
+  .empty { color: var(--muted); padding: 40px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Terms</h1>
+  <div class="filters" role="group" aria-label="Filter by status"></div>
+  <input type="search" id="search" placeholder="Search terms" aria-label="Search terms" style="max-width: 220px">
+  <button class="plain" id="new">New term</button>
+  <button class="plain" id="check">Run check</button>
+</header>
+<main>
+  <nav id="list" aria-label="Terms"></nav>
+  <section class="editor" id="editor"><p class="empty">Pick a term on the left, or add a new one.</p></section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<datalist id="sections"></datalist>
+<datalist id="names"></datalist>
+
+<script>
+const KINDS = ["table", "column", "path", "symbol", "route", "value"];
+const SCOPES = ["identifier", "route", "file", "component"];
+const FILTERS = ["all", "proposed", "revision", "approved", "rejected", "retired"];
+let state = { version: "", terms: [], sections: [] };
+let filter = "proposed", query = "", selected = null, creating = false;
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const el = (tag, attrs = {}, ...kids) => {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) node.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) node.append(kid instanceof Node ? kid : document.createTextNode(kid ?? ""));
+  return node;
+};
+
+function toast(message, ms = 4000) {
+  const t = $("#toast"); t.textContent = message; t.style.display = "block";
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => (t.style.display = "none"), ms);
+}
+
+async function api(path, body) {
+  const options = body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ version: state.version, ...body }),
+  };
+  const response = await fetch(path, options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || response.statusText);
+  return data;
+}
+
+function statusOf(t) { return t.revision ? "revision" : t.status; }
+
+function load(data) {
+  state = data;
+  $("#sections").replaceChildren(...data.sections.map(s => el("option", { value: s })));
+  $("#names").replaceChildren(...data.terms.map(t => el("option", { value: t.name })));
+  renderFilters(); renderList();
+  if (selected && !creating) {
+    const t = data.terms.find(x => x.name === selected);
+    if (t) renderEditor(t); else { selected = null; $("#editor").replaceChildren(el("p", { class: "empty" }, "Pick a term.")); }
+  }
+}
+
+function renderFilters() {
+  const counts = Object.fromEntries(FILTERS.map(f => [f, f === "all" ? state.terms.length : state.terms.filter(t => statusOf(t) === f).length]));
+  $(".filters").replaceChildren(...FILTERS.map(f => el("button", {
+    "aria-pressed": String(filter === f), onclick: () => { filter = f; renderFilters(); renderList(); },
+  }, `${f} ${counts[f]}`)));
+}
+
+function renderList() {
+  const shown = state.terms.filter(t => (filter === "all" || statusOf(t) === filter)
+    && (!query || [t.name, t.definition, ...t.also_called].join(" ").toLowerCase().includes(query)));
+  const nav = $("#list");
+  if (!shown.length) { nav.replaceChildren(el("p", { class: "empty", style: "padding: 16px" }, "No terms here.")); return; }
+  const blocks = [];
+  for (const section of state.sections) {
+    const inSection = shown.filter(t => t.section === section);
+    if (!inSection.length) continue;
+    blocks.push(el("h2", {}, section));
+    for (const t of inSection) {
+      blocks.push(el("button", {
+        class: "term", "aria-current": String(selected === t.name && !creating),
+        onclick: () => { selected = t.name; creating = false; renderList(); renderEditor(t); },
+      }, el("span", {}, t.name), el("span", { class: `chip ${statusOf(t)}` }, statusOf(t))));
+    }
+  }
+  nav.replaceChildren(...blocks);
+}
+
+// Repeating rows (binds, distinct_from, forbidden) -------------------------------
+
+function rowsField(kind, items) {
+  const box = el("div", { class: `rows ${kind}` });
+  const add = item => box.insertBefore(makeRow(kind, item), adder);
+  const adder = el("button", { class: "row-add", type: "button", onclick: () => add({}) }, "Add");
+  box.append(adder);
+  items.forEach(add);
+  return box;
+}
+
+function makeRow(kind, item) {
+  const remove = el("button", { class: "plain", type: "button", "aria-label": "Remove", onclick: e => e.target.closest(".row").remove() }, "x");
+  if (kind === "binds") {
+    const select = el("select", { "data-k": "kind" }, ...KINDS.map(k => el("option", { value: k, selected: item.kind === k }, k)));
+    return el("div", { class: "row" }, select, el("input", { type: "text", "data-k": "ref", value: item.ref || "", placeholder: "materials, rules.disposition, path:Name" }), remove);
+  }
+  if (kind === "distinct") {
+    return el("div", { class: "row" },
+      el("input", { type: "text", "data-k": "term", list: "names", value: item.term || "", placeholder: "term" }),
+      el("input", { type: "text", "data-k": "note", value: item.note || "", placeholder: "what tells them apart" }), remove);
+  }
+  const scopes = item.in && item.in.length ? item.in : SCOPES;
+  return el("div", { class: "row" },
+    el("input", { type: "text", "data-k": "word", value: item.word || "", placeholder: "word" }),
+    el("div", { class: "scopes" }, ...SCOPES.map(s => el("label", {},
+      el("input", { type: "checkbox", "data-scope": s, checked: scopes.includes(s) }), ` ${s}`))),
+    remove);
+}
+
+function readRows(box, kind) {
+  return [...box.querySelectorAll(".row")].map(row => {
+    if (kind === "forbidden") {
+      const word = $('[data-k="word"]', row).value;
+      const scopes = [...row.querySelectorAll("[data-scope]")].filter(c => c.checked).map(c => c.dataset.scope);
+      return { word, in: scopes.length ? scopes : SCOPES };
+    }
+    return Object.fromEntries([...row.querySelectorAll("[data-k]")].map(i => [i.dataset.k, i.value]));
+  });
+}
+
+const list = text => text.split(",").map(s => s.trim()).filter(Boolean);
+
+// The editor -------------------------------------------------------------------
+
+function renderEditor(t) {
+  const isNew = !t;
+  t = t || { name: "", section: state.sections[0] || "", status: "proposed", definition: "", also_called: [],
+             forbidden: [], legacy: [], distinct_from: [], binds: [], pending: "", replaced_by: "" };
+  const f = {
+    name: el("input", { type: "text", value: t.name, required: true }),
+    section: el("input", { type: "text", list: "sections", value: t.section }),
+    definition: el("textarea", {}, t.definition),
+    also_called: el("input", { type: "text", value: t.also_called.join(", ") }),
+    legacy: el("input", { type: "text", value: t.legacy.join(", ") }),
+    pending: el("input", { type: "text", value: t.pending }),
+    replaced_by: el("input", { type: "text", list: "names", value: t.replaced_by }),
+  };
+  const binds = rowsField("binds", t.binds);
+  const distinct = rowsField("distinct", t.distinct_from);
+  const forbidden = rowsField("forbidden", t.forbidden);
+  const read = () => ({
+    name: f.name.value, section: f.section.value, definition: f.definition.value,
+    also_called: list(f.also_called.value), legacy: list(f.legacy.value), pending: f.pending.value,
+    replaced_by: f.replaced_by.value, binds: readRows(binds, "binds"),
+    distinct_from: readRows(distinct, "distinct"), forbidden: readRows(forbidden, "forbidden"),
+  });
+
+  const run = async (label, call) => {
+    try { load(await call()); toast(label); } catch (e) { toast(e.message, 7000); }
+  };
+  const save = () => run(isNew ? "Proposed" : "Saved", async () => {
+    const term = read();
+    const data = isNew ? await api("/api/terms", { term }) : await api(`/api/terms/${encodeURIComponent(t.name)}`, { term });
+    selected = term.name; creating = false; return data;
+  });
+  const decide = (decision, extra = {}) => run(decision[0].toUpperCase() + decision.slice(1) + "d",
+    () => api(`/api/terms/${encodeURIComponent(t.name)}/decision`, { decision, ...extra }));
+
+  const status = statusOf(t);
+  const actions = [el("button", { class: "primary", type: "button", onclick: save }, isNew ? "Propose" : "Save edits")];
+  if (!isNew && (status === "proposed" || status === "revision")) {
+    actions.push(el("button", { type: "button", onclick: () => decide("approve") }, status === "revision" ? "Approve revision" : "Approve"));
+    actions.push(el("button", { class: "danger", type: "button", onclick: () => decide("reject") },
+      status === "revision" ? "Reject revision (restore approved)" : "Reject"));
+  }
+  if (!isNew && status === "approved") {
+    actions.push(el("button", { class: "danger", type: "button",
+      onclick: () => decide("retire", { replaced_by: f.replaced_by.value }) }, "Retire"));
+  }
+  if (!isNew && (status === "rejected" || status === "retired")) {
+    actions.push(el("button", { type: "button", onclick: () => decide("reopen") }, "Reopen as proposal"));
+  }
+
+  const was = t.revision && t.approved_meaning ? el("div", { class: "was" },
+    el("strong", {}, `Approved on ${t.approved.at}:`),
+    el("p", {}, t.approved_meaning.definition),
+    t.approved_meaning.also_called.length ? el("p", { class: "meta" }, `Also called: ${t.approved_meaning.also_called.join(", ")}`) : "",
+  ) : t.revision ? el("div", { class: "was" }, "The approved wording is not in git history yet (approved and edited before a commit).") : "";
+
+  $("#editor").replaceChildren(
+    el("div", { style: "display: flex; gap: 12px; align-items: center" },
+      el("h2", { style: "margin: 0" }, isNew ? "New term" : t.name),
+      el("span", { class: `chip ${status}` }, status)),
+    isNew ? "" : el("p", { class: "meta" }, t.approved ? `Stamp ${t.approved.digest} (${t.approved.at}); meaning now ${t.digest}` : `Meaning ${t.digest}`),
+    was,
+    el("label", {}, "Name"), f.name,
+    el("label", {}, "Section"), f.section,
+    el("label", {}, "Definition ", el("span", { class: "hint" }, "one paragraph; markdown")), f.definition,
+    el("label", {}, "Also called ", el("span", { class: "hint" }, "comma-separated")), f.also_called,
+    el("label", {}, "Distinct from"), distinct,
+    el("label", {}, "Forbidden in code ", el("span", { class: "hint" }, "words that must not name this concept")), forbidden,
+    el("label", {}, "Legacy names ", el("span", { class: "hint" }, "existing names kept until renamed")), f.legacy,
+    el("label", {}, "Binds ", el("span", { class: "hint" }, "where it lives in code")), binds,
+    el("label", {}, "Pending ", el("span", { class: "hint" }, "what a term with no code yet waits for")), f.pending,
+    el("label", {}, "Replaced by ", el("span", { class: "hint" }, "for a retired term")), f.replaced_by,
+    el("div", { class: "actions" }, ...actions),
+  );
+}
+
+async function runCheck() {
+  try {
+    const { findings } = await api("/api/check");
+    const errors = findings.filter(x => x.level === "error").length;
+    $("#editor").replaceChildren(
+      el("h2", {}, `Check: ${errors} errors, ${findings.length - errors} warnings`),
+      findings.length ? el("ul", { id: "findings" }, ...findings.map(x => el("li", { class: x.level }, `${x.where}: ${x.message}`)))
+        : el("p", {}, "The code agrees with the terms."));
+    selected = null; renderList();
+  } catch (e) { toast(e.message, 7000); }
+}
+
+$("#search").addEventListener("input", e => { query = e.target.value.toLowerCase(); renderList(); });
+$("#new").addEventListener("click", () => { creating = true; selected = null; renderList(); renderEditor(null); });
+$("#check").addEventListener("click", runCheck);
+// A link such as /#Material opens that term.
+function fromHash() {
+  const name = decodeURIComponent(location.hash.slice(1));
+  const t = state.terms.find(x => x.name === name);
+  if (t) { filter = "all"; selected = t.name; creating = false; renderFilters(); renderList(); renderEditor(t); }
+}
+window.addEventListener("hashchange", fromHash);
+api("/api/terms").then(data => { load(data); fromHash(); }).catch(e => toast(e.message, 7000));
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# Paths floor-guard skips. Each line is a reviewed exception: a new one is
+# reported once as new-exception, for the owner's review on the PR.
+
+# Counts suppression comments, so its regex names every one of them.
+bin/check-dead-code
