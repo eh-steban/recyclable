@@ -59,7 +59,7 @@ synchronously. The worker calls Opus for the agentic research loop.
   a domain-level "no jurisdiction" marker; never seed a real jurisdiction
   with this id.
 
-- **Anthropic SDK 0.102.0 import paths and cache usage.** The correct
+- **Anthropic SDK 2.16 import paths and cache usage.** The correct
   import paths are `anthropic.types.Message` and
   `anthropic.types.MessageParam`. The `messages.create()` call accepts
   `timeout=<float>` directly. Prompt caching: add
@@ -67,8 +67,8 @@ synchronously. The worker calls Opus for the agentic research loop.
   Cache hit data lives in `response.usage.cache_creation_input_tokens`
   and `response.usage.cache_read_input_tokens` (both may be `None` or
   `0` when not cached -- not a structured field on `Message`).
-  The `_call_with_retry` wrapper should return `Any`; annotate the
-  assigned variable as `Message` for downstream type safety.
+  The `_call_with_retry` wrapper takes a `Callable[[], Message]` and
+  returns `Message`, so callers get the type without a cast.
 
 - **Custom HTTP error codes need a manual route check, not a Pydantic
   constraint.** A Pydantic field constraint (e.g. `max_length`) makes

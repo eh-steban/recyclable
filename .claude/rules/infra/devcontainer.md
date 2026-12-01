@@ -5,7 +5,7 @@ paths:
 
 # Development Container (Devcontainer)
 
-Unified development environment with Node.js (24) and Python (3.14).
+Unified development environment with Node.js (26) and Python (3.15).
 One container, full monorepo. Follows the open
 [Devcontainer spec][devcontainer-spec] -- editor-agnostic. The user enters
 the container via `./bin/dev` from a tmux/nvim setup; other editors that
@@ -43,9 +43,9 @@ container.
 ## Architecture
 
 ```text
-ubuntu:22.04
-├── Node.js 24       # Frontend (Next.js)
-├── Python 3.14      # Worker
+ubuntu:26.04
+├── Node.js 26       # Frontend (Next.js)
+├── Python 3.15      # Backend (installed via uv)
 ├── PostgreSQL client
 ├── Claude Code CLI  # Persistent auth + history
 └── Build tools

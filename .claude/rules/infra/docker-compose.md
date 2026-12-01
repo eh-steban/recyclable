@@ -29,7 +29,7 @@ when entering the unified dev container.
 services:
   app-frontend:    # Next.js on port 3000 (target: dev)
   app-backend:     # Python worker / admin API on port 8000 (target: dev)
-  app-db:          # Postgres 16 on port 5432
+  app-db:          # Postgres 18 on port 5432
 ```
 
 ### Hot reload
@@ -49,9 +49,13 @@ services:
 
 | Type | Use |
 | --- | --- |
-| Named volume (`app-db-data`) | Postgres persistence between restarts |
+| Named volume (`app-db-data-18`) | Postgres persistence between restarts |
 | Bind mount (`./frontend`, `./backend`) | Hot reload |
 | Anonymous volume (`/app/node_modules`, `/app/.next`) | Container-only, prevents host/container conflict |
+
+`app-db-data-18` mounts at `/var/lib/postgresql`, because Postgres 18
+keeps its data under `/var/lib/postgresql/18/docker`. The pre-18
+`app-db-data` volume is left in place, unused.
 
 ### Environment
 
