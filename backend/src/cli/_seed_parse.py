@@ -300,6 +300,16 @@ def _coerce_date(value: object) -> date:
     raise ValueError(f"expected date or str, got {type(value).__name__}")
 
 
+# Rows without an explicit id get one derived from their natural key, so
+# re-seeding a populated database upserts the same rows instead of minting
+# new ids that collide with them (wt start and wt sync re-seed every time).
+_SEED_ID_NAMESPACE = uuid.UUID("6e0f027c-5d5a-4e8f-90a1-a286f1cb39f4")
+
+
+def _seed_id(kind: str, *natural_key: str) -> uuid.UUID:
+    return uuid.uuid5(_SEED_ID_NAMESPACE, "/".join((kind, *natural_key)))
+
+
 def parse_jurisdictions(data: object, dataset: str) -> list[Jurisdiction]:
     """Parse the jurisdictions YAML document into domain entities.
 
@@ -316,7 +326,7 @@ def parse_jurisdictions(data: object, dataset: str) -> list[Jurisdiction]:
             jid = (
                 JurisdictionId(_coerce_uuid(raw_id))
                 if raw_id is not None
-                else JurisdictionId(uuid.uuid4())
+                else JurisdictionId(_seed_id("jurisdiction", row["slug"]))
             )
             raw_created: object = row.get("created_at")
             created_at = (
@@ -388,7 +398,7 @@ def parse_source_documents(
             sid = (
                 SourceId(_coerce_uuid(raw_id))
                 if raw_id is not None
-                else SourceId(uuid.uuid4())
+                else SourceId(_seed_id("source", row["url"]))
             )
             raw_fetched: object = row.get("fetched_at")
             fetched_at = (
@@ -456,7 +466,7 @@ def parse_materials(
             mid = (
                 MaterialId(_coerce_uuid(raw_id))
                 if raw_id is not None
-                else MaterialId(uuid.uuid4())
+                else MaterialId(_seed_id("material", row["slug"]))
             )
             raw_parent: object = row.get("parent_id")
             parent_id = (
@@ -546,7 +556,7 @@ def parse_rules(
             rid = (
                 RuleId(_coerce_uuid(raw_id))
                 if raw_id is not None
-                else RuleId(uuid.uuid4())
+                else RuleId(_seed_id("rule", jur_slug, mat_slug, src_url))
             )
             prep = tuple(row.get("preparation_steps") or ())
             exc_list = tuple(row.get("exceptions") or ())
@@ -628,7 +638,9 @@ def parse_regression_cases(
             rcid = (
                 RegressionCaseId(_coerce_uuid(raw_id))
                 if raw_id is not None
-                else RegressionCaseId(uuid.uuid4())
+                else RegressionCaseId(
+                    _seed_id("regression-case", jur_slug, row["query"])
+                )
             )
             cases.append(
                 RegressionCase(

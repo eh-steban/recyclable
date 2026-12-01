@@ -109,15 +109,19 @@ guards combine with `|` (OR). For nullable columns use
 **Key in-memory entity maps by stable unique key (URL or slug -- not
 display name or UUID).** Titles are mutable free-text; URLs for source
 documents and slugs for jurisdictions and materials are the right lookup
-keys. The loader resolves every cross-reference in-memory by these keys
-and mints a fresh `uuid4` for any entity whose fixture omits an explicit
-`id` (`_seed_parse.py:317-319`), so primary keys are per-environment, not
-fixed -- nothing references a seeded row by a hardcoded UUID. Keying by
-natural key surfaces a bad reference at the `EntityNotFoundError` boundary
-instead of assigning a wrong FK. Caveat: because ids regenerate each run
-and the upserts do not set `id` on conflict, re-seeding into an
-already-populated database is the known soft spot for FK integrity --
-seeding targets a clean or freshly-migrated DB. Verify idempotency with
+keys. The loader resolves every cross-reference in-memory by these keys.
+For any row whose fixture omits an explicit `id`, the `_seed_id` helper
+in `_seed_parse.py` derives one deterministically: a `uuid5` of a fixed
+namespace and the row's natural key (jurisdiction slug, source URL,
+material slug; a rule's jurisdiction slug, material slug, and source URL;
+a regression case's jurisdiction slug and query). The same fixture
+therefore yields the same primary keys in every environment and on every
+run, so re-seeding an already-populated database is idempotent --
+`wt start` and `wt sync` re-seed every time and rely on this. Keying by
+natural key also surfaces a bad reference at the `EntityNotFoundError`
+boundary instead of assigning a wrong FK. Caveat: a database seeded
+before deterministic ids holds random ones, so reset it once (drop and
+re-create) before re-seeding into it. Verify idempotency with
 `SELECT count(*)` row counts and `updated_at` snapshots, not
 `pg_stat_user_tables.n_tup_ins` (cumulative; reflects out-of-band writes).
 

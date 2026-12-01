@@ -57,19 +57,28 @@ def _updated_at_snapshot(
 
 
 @pytest.mark.integration
-def test_seed_is_idempotent(db_engine: Engine, clean_db: None) -> None:
+@pytest.mark.parametrize(
+    "dataset",
+    [
+        "test-fixture",  # every row carries an explicit id
+        "denver-easy",  # no row carries an id; ids derive from natural keys
+    ],
+)
+def test_seed_is_idempotent(
+    db_engine: Engine, clean_db: None, dataset: str
+) -> None:
     """Second seed run produces no new rows and no updated_at changes."""
     _ = clean_db  # injected for DB truncation side effect
     # First run.
     with Session(db_engine) as session, session.begin():
-        run_seed("test-fixture", session)
+        run_seed(dataset, session)
 
     counts_after_first = _row_counts(db_engine)
     updated_at_after_first = _updated_at_snapshot(db_engine)
 
     # Second run -- identical content.
     with Session(db_engine) as session, session.begin():
-        run_seed("test-fixture", session)
+        run_seed(dataset, session)
 
     counts_after_second = _row_counts(db_engine)
     updated_at_after_second = _updated_at_snapshot(db_engine)
