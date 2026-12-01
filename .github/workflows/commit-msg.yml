@@ -21,10 +21,12 @@ jobs:
       - name: Validate every commit message on the PR branch
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           fail=0
-          for sha in $(git rev-list "${BASE_SHA}..HEAD"); do
+          # HEAD is GitHub's synthetic merge commit; check the PR's own commits.
+          for sha in $(git rev-list --no-merges "${BASE_SHA}..${HEAD_SHA}"); do
               git log -1 --format=%B "${sha}" > /tmp/msg
               echo "::group::commit ${sha}"
               git log -1 --format='%h %s' "${sha}"
