@@ -54,6 +54,32 @@ repos:
         files: ^backend/.*\.py$
         pass_filenames: false
 
+      # Invariant rules that code structure can check (sgconfig.yml). The
+      # rules are named after the invariant ids they enforce.
+      - id: ast-grep
+        name: ast-grep invariant rules
+        entry: bash -c 'uv run --project backend ast-grep scan'
+        language: system
+        files: ^(backend|frontend)/
+        pass_filenames: false
+
+      - id: ast-grep-rule-tests
+        name: ast-grep rule tests
+        entry: bash -c 'uv run --project backend ast-grep test'
+        language: system
+        files: ^(sgconfig\.yml|\.ast-grep/)
+        pass_filenames: false
+
+      # knip, unref, and suppression counts held to .ratchets.json: a count
+      # may fall, never rise. Whole-project scans, so code a change made
+      # dead elsewhere is caught too.
+      - id: dead-code-ratchets
+        name: dead code and suppression ratchets
+        entry: bin/check-dead-code
+        language: script
+        files: ^(backend|frontend)/|^\.ratchets\.json$
+        pass_filenames: false
+
       - id: check-commit-msg
         name: project commit message rules
         entry: bin/check-commit-msg

@@ -1,0 +1,11 @@
+# ast-grep rules for invariants that code structure can check. Each rule
+# id starts with the invariant id it enforces (private/invariants.md).
+#
+#   uv run --project backend ast-grep scan    # check the repo
+#   uv run --project backend ast-grep test    # check the rules themselves
+ruleDirs:
+  - .ast-grep/rules
+testConfigs:
+  - testDir: .ast-grep/tests
+languageGlobs:
+  tsx: ["*.ts"]

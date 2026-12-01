@@ -1,0 +1,16 @@
+id: inv-auth-001-frontend-no-db-client
+language: tsx
+severity: error
+message: The frontend reads through the backend API only (INV-AUTH-001).
+note: >-
+  A database client in the frontend is a write path around the worker. Use
+  the generated client in lib/api instead.
+files:
+  - frontend/**
+ignores:
+  - frontend/node_modules/**
+rule:
+  kind: import_statement
+  has:
+    field: source
+    regex: ^['"](pg|postgres|@neondatabase/.+|drizzle-orm.*|@prisma/client|kysely|mysql2?)['"]$

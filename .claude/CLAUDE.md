@@ -53,6 +53,15 @@ cd frontend && npm run codegen:api
 
 # Eval suite
 cd backend && pytest tests/evals
+
+# Invariant rules (sgconfig.yml; rule ids name the invariant they enforce)
+uv run --project backend ast-grep scan
+
+# Dead code (knip, unref) and suppressions, held to .ratchets.json
+bin/check-dead-code
+
+# Changes that lower the bar: suppressions, skips, stubs, loosened ratchets
+floor-guard --base origin/main
 ```
 
 ## Project structure

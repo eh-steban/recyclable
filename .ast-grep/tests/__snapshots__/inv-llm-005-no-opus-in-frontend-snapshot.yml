@@ -1,0 +1,14 @@
+id: inv-llm-005-no-opus-in-frontend
+snapshots:
+  const model = "claude-opus-4";:
+    labels:
+    - source: "\"claude-opus-4\""
+      style: primary
+      start: 14
+      end: 29
+  "const model = `claude-opus-${version}`;":
+    labels:
+    - source: "`claude-opus-${version}`"
+      style: primary
+      start: 14
+      end: 38

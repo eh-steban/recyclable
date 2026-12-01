@@ -83,6 +83,8 @@ reportAny = "none"
 
 [dependency-groups]
 dev = [
+    "ast-grep-cli>=0.51.3",
     "basedpyright>=1.39.3",
     "types-pyyaml>=6.0.12.20260408",
+    "unref>=0.6.2",
 ]

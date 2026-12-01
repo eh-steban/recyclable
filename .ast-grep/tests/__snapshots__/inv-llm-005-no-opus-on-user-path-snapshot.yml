@@ -1,0 +1,14 @@
+id: inv-llm-005-no-opus-on-user-path
+snapshots:
+  MODEL = "claude-opus-4":
+    labels:
+    - source: "\"claude-opus-4\""
+      style: primary
+      start: 8
+      end: 23
+  client.call(model="Claude-Opus"):
+    labels:
+    - source: "\"Claude-Opus\""
+      style: primary
+      start: 18
+      end: 31

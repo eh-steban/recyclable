@@ -1,0 +1,14 @@
+id: inv-llm-005-no-opus-in-frontend
+language: tsx
+severity: error
+message: Frontend code never references an Opus model (INV-LLM-005).
+note: The frontend reaches models only through the backend's Sonnet path.
+files:
+  - frontend/app/**
+  - frontend/components/**
+  - frontend/lib/**
+rule:
+  any:
+    - kind: string
+    - kind: template_string
+  regex: (?i)opus
