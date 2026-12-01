@@ -36,6 +36,14 @@ term marked *(proposed)* is not yet the vocabulary.
 
 **Facility** *(proposed)* -- a place that accepts materials, such as a drop-off center, with its address, hours, accepted materials, and restrictions.
 
+**Service provider** *(proposed)* -- an organization that collects materials from a home or business in a jurisdiction: the city's own collection service or a licensed private hauler. Each provider accepts its own set of materials, so two neighbors with different providers can get different answers for the same material. The city is one provider among several, not the default.
+
+**Licensed hauler list** *(proposed)* -- a jurisdiction's published list of private haulers licensed to collect there. Ingested as a source and refreshed, it is how the product finds the service providers it may cover.
+
+**Registered source** *(proposed)* -- one source the ingestion pipeline watches: its URL, jurisdiction, service provider, kind, and crawl settings. Sources are data: adding one is a change to the registry, not to code.
+
+**Provider change** *(proposed)* -- a recorded change in what a service provider accepts: which material, its accepted status before and after, and when the change was detected. Recorded now so a later feature can act on it, such as telling tenants within the 30 days Denver requires.
+
 ### Answering
 
 **Query** *(proposed)* -- what a person asks the assistant: their words, and the jurisdiction they ask about.
@@ -61,6 +69,36 @@ term marked *(proposed)* is not yet the vocabulary.
 **Escalation** *(proposed)* -- a question the product could not answer well, kept for a person to follow up: an unsupported jurisdiction, an unknown material, a low-confidence answer, or a user's flag.
 
 **Feedback** *(proposed)* -- a person's verdict on an answer: helpful, wrong, outdated, or missing a source, with an optional note.
+
+### Ingestion
+
+**Candidate rule** *(proposed)* -- a rule that extraction proposes from one source document, carrying the source quote it rests on. It is not a rule yet: it becomes one only after it passes verification and review.
+
+**Verification result** *(proposed)* -- an independent check's verdict on whether a candidate rule says what its source quote says: pass or fail, with a probability. It checks agreement with the source, not that the source is current; freshness comes from when the source was last seen and last verified.
+
+**Review queue** *(proposed)* -- the candidate rules waiting for a person's decision: the ones flagged after failing verification three times, and whichever verified ones the review policy still sends to a person.
+
+### People and partners
+
+**Resident** *(proposed)* -- a signed-in person using the product to decide what to do with their things. Has a saved location, a lookup history, and their own referrals, and can delete all of them. Anyone can look up a material without signing in; signing in is only for what is theirs.
+
+**Partner** *(proposed)* -- a business that has agreed to receive referrals from residents, such as junk removal or hauling. Identified by its organization; its users see only their own organization's referrals. Paying the product never changes a rule or an answer.
+
+**Referral** *(proposed)* -- a resident's request for help with specific materials, sent to one partner with the resident's consent. Shares only the material, a general area, and a contact method.
+
+**Consent record** *(proposed)* -- the proof that a resident agreed to share specific fields with a specific partner: the fields, the partner, the time, and the version of the policy they agreed to. No referral exists without one.
+
+**Correction** *(proposed)* -- a claim that a rule is wrong, with the proposed fix and the evidence for it. An operator approves or rejects it; an approved correction produces a new rule that supersedes the old one.
+
+### MCP server
+
+**Principal** *(proposed)* -- whoever is behind an authenticated request to the MCP server: a resident or a partner's user. A partner principal carries its organization, and every query it makes is scoped to that organization. An anonymous caller is not a principal.
+
+**MCP tool** *(proposed)* -- an operation the MCP server offers a client's model, such as looking up a material. Each declares whether it only reads or also changes something, an input schema, and the scope it requires, if any.
+
+**MCP resource** *(proposed)* -- read-only data the MCP server exposes at a URI, such as a jurisdiction's rules or its registered sources, paginated and addressed by URI templates.
+
+**MCP prompt** *(proposed)* -- a reusable prompt template the MCP server offers a client, such as one that checks a material.
 
 <!-- End of rendered terms. -->
 <!-- markdownlint-enable MD013 -->

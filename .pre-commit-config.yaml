@@ -97,13 +97,15 @@ repos:
 
       # knip, unref, and suppression counts held to .ratchets.json: a count
       # may fall, never rise. Whole-project scans, so code a change made
-      # dead elsewhere is caught too. Seconds long, so once per push.
+      # dead elsewhere is caught too. Seconds long, so once per push. Filtered
+      # to code paths, not always_run: private/ symlinks this config, has no
+      # .ratchets.json, and a docs-only push cannot change a count.
       - id: dead-code-ratchets
         name: dead code and suppression ratchets
         entry: bin/check-dead-code
         language: script
         stages: [pre-push]
-        always_run: true
+        files: ^(backend/|frontend/|\.ratchets\.json$|bin/check-dead-code$)
         pass_filenames: false
 
       - id: check-commit-msg

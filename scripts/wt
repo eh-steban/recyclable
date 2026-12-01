@@ -20,7 +20,8 @@
 #   stop   <name>            stop the stack (stack mode only)
 #   sync   <name>            rebase worktree + submodule branches onto
 #                            the base branch (+ migrate, stack mode)
-#   remove <name>            tear down + remove worktree and branches
+#   remove <name> [--force]  tear down + remove worktree and branches;
+#                            --force continues past a failed pre-remove hook
 
 set -euo pipefail
 
@@ -102,6 +103,17 @@ validate_branch_name() {
        "(<type>/<desc>, e.g. feature/my-work)."
 }
 
+# The name becomes a directory, a compose project, and in .wt.conf hooks
+# often a database name. Underscores are excluded because hooks commonly map
+# "-" to "_", so "a-b" and "a_b" would share a database; the length cap keeps
+# derived names under Postgres's 63-byte identifier limit.
+validate_worktree_name() {
+  [[ "$1" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] && return 0
+  echo "Error: worktree name '$1' must be 1-31 lowercase letters," \
+       "digits, or hyphens, starting with a letter or digit." >&2
+  exit 1
+}
+
 next_slot() {
   local slot=1 anchor_var anchor_base
   # Anchor on the first configured port var; if none, slots are unused.
@@ -140,7 +152,7 @@ port_in_use() {
   fi
 }
 
-worktree_dir() { echo "${PARENT_DIR}/${REPO_NAME}-$1"; }
+worktree_dir() { validate_worktree_name "$1"; echo "${PARENT_DIR}/${REPO_NAME}-$1"; }
 
 # --- Submodule branch helpers ---------------------------------------
 # Branch every submodule in the worktree to match the parent branch,
@@ -198,6 +210,15 @@ cmd_create() {
   branch_submodules "$dir" "$branch"
   copy_worktree_files "$dir"
 
+  # Before the stack starts: a container's anonymous volume (e.g.
+  # /app/node_modules) makes Docker create the host directory as root,
+  # which an install run afterwards cannot write into.
+  local setup_failed=0
+  if [[ -n "$WT_POST_CREATE" ]]; then
+    echo "Post-create setup..."
+    ( cd "$dir" && eval "$WT_POST_CREATE" ) || setup_failed=1
+  fi
+
   if stack_enabled; then
     local slot; slot="$(next_slot)"
     _write_env "$dir" "$name" "$slot"
@@ -205,15 +226,17 @@ cmd_create() {
       cp "${REPO_ROOT}/${WT_OVERRIDE_EXAMPLE}" \
          "${dir}/docker-compose.override.yaml"
     echo "Stack slot $slot"
+    (( setup_failed )) && echo "Error: post-create setup failed" \
+      "(see above); starting the stack anyway." >&2
+    echo "If the stack fails to start, fix it and run: wt start $name"
     cmd_start "$name"
   else
     echo "Stack disabled -- git/submodule worktree only."
   fi
 
-  if [[ -n "$WT_POST_CREATE" ]]; then
-    echo "Post-create setup..."
-    ( cd "$dir" && eval "$WT_POST_CREATE" ) \
-      || echo "Warning: post-create setup failed; finish it manually in $dir"
+  if (( setup_failed )); then
+    echo "Error: post-create setup failed; finish it manually in $dir" >&2
+    exit 1
   fi
 }
 
@@ -279,9 +302,9 @@ cmd_start() {
       done
       echo " ready"
     fi
-    [[ -n "$WT_MIGRATE_CMD" ]] && \
-      dc "$dir" exec -T "$WT_DB_SERVICE" sh -c "$WT_MIGRATE_CMD" \
-        || true
+    if [[ -n "$WT_MIGRATE_CMD" ]]; then
+      dc "$dir" exec -T "$WT_DB_SERVICE" sh -c "$WT_MIGRATE_CMD"
+    fi
   fi
 
   [[ -n "$WT_PRE_START" ]] && "$WT_PRE_START" "$dir" "$name"
@@ -299,7 +322,8 @@ cmd_start() {
 cmd_stop() {
   stack_enabled || { echo "Stack disabled."; return; }
   local name="${1:?Usage: wt stop <name>}"
-  dc "$(worktree_dir "$name")" down
+  local dir; dir="$(worktree_dir "$name")"
+  dc "$dir" down
 }
 
 cmd_sync() {
@@ -315,21 +339,22 @@ cmd_sync() {
     if [[ -n "$sb" && "$sb" != "HEAD" \
         && "$sb" != "$WT_BASE_BRANCH" ]]; then
       echo "Rebasing submodule ${sm}/${sb} onto ${WT_BASE_BRANCH}..."
-      git -C "${dir}/${sm}" rebase "$WT_BASE_BRANCH" || true
+      git -C "${dir}/${sm}" rebase "$WT_BASE_BRANCH"
     fi
   done < <(submodule_paths)
   if stack_enabled && [[ -n "$WT_DB_SERVICE" \
       && -n "$WT_MIGRATE_CMD" ]]; then
-    dc "$dir" exec -T "$WT_DB_SERVICE" sh -c "$WT_MIGRATE_CMD" || true
+    dc "$dir" exec -T "$WT_DB_SERVICE" sh -c "$WT_MIGRATE_CMD"
   fi
   if stack_enabled && [[ -n "$WT_POST_START" ]]; then
-    "$WT_POST_START" "$dir" "$name" || true
+    "$WT_POST_START" "$dir" "$name"
   fi
   echo "Sync complete."
 }
 
 cmd_remove() {
-  local name="${1:?Usage: wt remove <name>}"
+  local name="${1:?Usage: wt remove <name> [--force]}" force=0
+  [[ "${2:-}" == "--force" ]] && force=1
   local dir sm; dir="$(worktree_dir "$name")"
   [[ "$dir" -ef "$REPO_ROOT" ]] && {
     echo "Error: refusing to remove the main repository"; exit 1; }
@@ -340,8 +365,20 @@ cmd_remove() {
     | sed 's|refs/heads/||')" || branch=""
 
   if stack_enabled; then
-    [[ -n "$WT_PRE_REMOVE" ]] && { "$WT_PRE_REMOVE" "$dir" "$name" || true; }
-    dc "$dir" down --volumes 2>/dev/null || true
+    # Stop before teardown: removing the worktree after a failed hook
+    # (e.g. a database drop) leaves what the hook owned behind, unnamed.
+    if [[ -n "$WT_PRE_REMOVE" ]] && ! "$WT_PRE_REMOVE" "$dir" "$name"; then
+      if (( force )); then
+        echo "Warning: pre-remove hook failed; removing anyway (--force)." \
+             "What it owned (e.g. databases) is left behind." >&2
+      else
+        echo "Error: pre-remove hook failed; nothing was removed. Fix the" \
+             "cause and rerun, or 'wt remove $name --force'." >&2
+        exit 1
+      fi
+    fi
+    dc "$dir" down --volumes \
+      || echo "Warning: stack teardown failed; containers may remain." >&2
   fi
 
   # Delete per-worktree submodule branches that match; warn if unmerged.
