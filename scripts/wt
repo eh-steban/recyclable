@@ -322,7 +322,8 @@ cmd_start() {
 cmd_stop() {
   stack_enabled || { echo "Stack disabled."; return; }
   local name="${1:?Usage: wt stop <name>}"
-  dc "$(worktree_dir "$name")" down
+  local dir; dir="$(worktree_dir "$name")"
+  dc "$dir" down
 }
 
 cmd_sync() {

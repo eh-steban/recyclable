@@ -431,7 +431,6 @@ status = "proposed"
 definition = '''
 an operation the MCP server offers a client's model, such as looking up a material. Each declares whether it only reads or also changes something, an input schema, and the scope it requires, if any.
 '''
-also_called = ["tool"]
 pending = "the MCP server spec"
 
 [[section.term]]
