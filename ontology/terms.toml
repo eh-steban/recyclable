@@ -169,6 +169,51 @@ a place that accepts materials, such as a drop-off center, with its address, hou
 '''
 pending = "the facilities table and its domain type, not yet built"
 
+[[section.term]]
+name = "Service provider"
+status = "proposed"
+definition = '''
+an organization that collects materials from a home or business in a jurisdiction: the city's own collection service or a licensed private hauler. Each provider accepts its own set of materials, so two neighbors with different providers can get different answers for the same material. The city is one provider among several, not the default.
+'''
+also_called = ["provider", "hauler", "collector", "trash service"]
+distinct_from = [
+  { term = "Facility", note = "a provider comes to you on a pickup route; a facility is a place you take things to" },
+  { term = "Partner", note = "a provider does routine collection; a partner receives referrals. One business can be both, in separate roles" },
+]
+pending = "the service-provider dimension of rules, in the structured-rules spec"
+
+[[section.term]]
+name = "Licensed hauler list"
+status = "proposed"
+definition = '''
+a jurisdiction's published list of private haulers licensed to collect there. Ingested as a source and refreshed, it is how the product finds the service providers it may cover.
+'''
+distinct_from = [
+  { term = "Service provider", note = "the list names providers; it says nothing about what each accepts" },
+]
+pending = "research on the format of Denver's list, then the structured-rules spec"
+
+[[section.term]]
+name = "Registered source"
+status = "proposed"
+definition = '''
+one source the ingestion pipeline watches: its URL, jurisdiction, service provider, kind, and crawl settings. Sources are data: adding one is a change to the registry, not to code.
+'''
+also_called = ["source registry entry"]
+distinct_from = [
+  { term = "Source document", note = "the registered source is what we watch; a source document is what one fetch of it returned" },
+]
+pending = "the source registry, in the structured-rules spec"
+
+[[section.term]]
+name = "Provider change"
+status = "proposed"
+definition = '''
+a recorded change in what a service provider accepts: which material, its accepted status before and after, and when the change was detected. Recorded now so a later feature can act on it, such as telling tenants within the 30 days Denver requires.
+'''
+also_called = ["provider change event"]
+pending = "change detection, in the structured-rules spec"
+
 [[section]]
 name = "Answering"
 
@@ -286,3 +331,121 @@ definition = '''
 a person's verdict on an answer: helpful, wrong, outdated, or missing a source, with an optional note.
 '''
 pending = "the feedback table, not yet built"
+
+[[section]]
+name = "Ingestion"
+
+[[section.term]]
+name = "Candidate rule"
+status = "proposed"
+definition = '''
+a rule that extraction proposes from one source document, carrying the source quote it rests on. It is not a rule yet: it becomes one only after it passes verification and review.
+'''
+distinct_from = [
+  { term = "Rule", note = "a rule is current or superseded and can reach users; a candidate never reaches users" },
+]
+pending = "feature/02-ingestion, not yet merged"
+
+[[section.term]]
+name = "Verification result"
+status = "proposed"
+definition = '''
+an independent check's verdict on whether a candidate rule says what its source quote says: pass or fail, with a probability. It checks agreement with the source, not that the source is current; freshness comes from when the source was last seen and last verified.
+'''
+also_called = ["verdict"]
+pending = "the verifier port (Jev behind it), in the structured-rules spec"
+
+[[section.term]]
+name = "Review queue"
+status = "proposed"
+definition = '''
+the candidate rules waiting for a person's decision: the ones flagged after failing verification three times, and whichever verified ones the review policy still sends to a person.
+'''
+pending = "open decisions D5 (where it lives) and D11 (what goes in it)"
+
+[[section]]
+name = "People and partners"
+
+[[section.term]]
+name = "Resident"
+status = "proposed"
+definition = '''
+a signed-in person using the product to decide what to do with their things. Has a saved location, a lookup history, and their own referrals, and can delete all of them. Anyone can look up a material without signing in; signing in is only for what is theirs.
+'''
+pending = "the MCP server spec"
+
+[[section.term]]
+name = "Partner"
+status = "proposed"
+definition = '''
+a business that has agreed to receive referrals from residents, such as junk removal or hauling. Identified by its organization; its users see only their own organization's referrals. Paying the product never changes a rule or an answer.
+'''
+also_called = ["partner org", "partner organization"]
+distinct_from = [
+  { term = "Service provider", note = "a provider does routine collection and appears in answers; a partner receives referrals and never shapes answers" },
+]
+pending = "the MCP server spec"
+
+[[section.term]]
+name = "Referral"
+status = "proposed"
+definition = '''
+a resident's request for help with specific materials, sent to one partner with the resident's consent. Shares only the material, a general area, and a contact method.
+'''
+pending = "the MCP server spec"
+
+[[section.term]]
+name = "Consent record"
+status = "proposed"
+definition = '''
+the proof that a resident agreed to share specific fields with a specific partner: the fields, the partner, the time, and the version of the policy they agreed to. No referral exists without one.
+'''
+pending = "the MCP server spec"
+
+[[section.term]]
+name = "Correction"
+status = "proposed"
+definition = '''
+a claim that a rule is wrong, with the proposed fix and the evidence for it. An operator approves or rejects it; an approved correction produces a new rule that supersedes the old one.
+'''
+distinct_from = [
+  { term = "Feedback", note = "feedback is a verdict on an answer; a correction proposes a specific change to a rule" },
+  { term = "Escalation", note = "an escalation is a question the product could not answer; a correction says an answer it gave is wrong" },
+]
+pending = "a later corrections spec"
+
+[[section]]
+name = "MCP server"
+
+[[section.term]]
+name = "Principal"
+status = "proposed"
+definition = '''
+whoever is behind an authenticated request to the MCP server: a resident or a partner's user. A partner principal carries its organization, and every query it makes is scoped to that organization. An anonymous caller is not a principal.
+'''
+pending = "the MCP server spec"
+
+[[section.term]]
+name = "MCP tool"
+status = "proposed"
+definition = '''
+an operation the MCP server offers a client's model, such as looking up a material. Each declares whether it only reads or also changes something, an input schema, and the scope it requires, if any.
+'''
+also_called = ["tool"]
+pending = "the MCP server spec"
+
+[[section.term]]
+name = "MCP resource"
+status = "proposed"
+definition = '''
+read-only data the MCP server exposes at a URI, such as a jurisdiction's rules or its registered sources, paginated and addressed by URI templates.
+'''
+pending = "the MCP server spec"
+
+[[section.term]]
+name = "MCP prompt"
+status = "proposed"
+definition = '''
+a reusable prompt template the MCP server offers a client, such as one that checks a material.
+'''
+pending = "the MCP server spec"
