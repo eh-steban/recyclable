@@ -58,11 +58,11 @@ def _get_public_tables(eng: Engine) -> set[str]:
             " WHERE table_schema = 'public'"
             " AND table_type = 'BASE TABLE'"
         )
-        rows: list[Row[tuple[str]]] = cast(
-            list[Row[tuple[str]]],
+        rows: list[Row[str]] = cast(
+            list[Row[str]],
             conn.execute(text(_sql)).fetchall(),
         )
-    return {cast(str, row[0]) for row in rows}
+    return {row[0] for row in rows}
 
 
 @pytest.mark.integration
