@@ -67,11 +67,11 @@ frontend/
 │   │   └── index.ts                     # Thin public surface (re-exports)
 │   └── utils/                           # Cross-cutting utilities
 │
-├── tests/                               # Mirrors app/ + components/ + lib/
-│   ├── api/
+├── tests/                               # Mirrors components/ + lib/
 │   ├── components/
 │   ├── lib/
-│   └── e2e/                             # Playwright
+│   ├── fixtures/
+│   └── setup/                           # Vitest setup + server-only mock
 │
 ├── Dockerfile                           # Local prod-parity build (Vercel builds itself)
 ├── package.json
@@ -192,10 +192,9 @@ npm run typecheck
 
 # Production build (parity check; Vercel runs this in cloud)
 npm run build && npm start
-
-# E2E (Playwright)
-npm run test:e2e
 ```
+
+There is no Playwright E2E suite or `test:e2e` script yet.
 
 ## Tech stack
 
@@ -213,7 +212,7 @@ npm run test:e2e
   backend's responsibility. The frontend's only outbound dependency is
   the backend HTTP API.
 - Vitest + React Testing Library
-- Playwright for E2E
+- Playwright for E2E (not set up yet)
 - Test-first discipline (red / green / refactor, captured red-state
   evidence): `.claude/docs/tdd.md`
 - `zod` for the BFF route handlers' input validation (browser →

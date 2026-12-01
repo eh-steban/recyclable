@@ -59,16 +59,9 @@ git/lint/format tools, faster iteration. Production images stay slim
 
 ## Compose file layering
 
-`devcontainer.json` references `.devcontainer/docker-compose.yml` for the
-devcontainer service. The root `docker-compose.yaml` is a separate concern
--- run it manually for the prod-shape stack.
-
-To get the devcontainer talking to the local Postgres, either:
-
-- Run `docker compose up app-db` from the host before entering the
-  devcontainer, **or**
-- Add the root compose file to `dockerComposeFile` in `devcontainer.json`
-  and depend on `app-db`.
+`devcontainer.json` layers `.devcontainer/docker-compose.yml` on top of the
+root `docker-compose.yaml`, so the devcontainer joins the same project
+network and reaches Postgres at `app-db:5432`.
 
 ## User and permissions
 
@@ -88,11 +81,12 @@ id -u
 
 | Mount | Purpose |
 | --- | --- |
-| `..:/workspaces/myproject:cached` | Project root (`:cached` optimizes I/O on macOS/Windows) |
+| `..:/workspaces/recyclable:cached` | Project root (`:cached` optimizes I/O on macOS/Windows) |
 | `~/.claude:/home/lifted/.claude` | Claude Code auth + history persistence |
-| `~/.container-bashrc:/home/lifted/.bashrc` | Shell history |
+| `~/.container-bashrc`, `~/.bash_aliases`, `~/.bash_history` | Shell config and history |
 
-`node_modules` is **not** mounted -- runs `npm install` in container after
+`node_modules` is **not** mounted -- `setup.sh` runs `npm ci` (and
+`uv sync --frozen --extra dev` for the backend) in the container after
 creation to avoid platform-specific binary conflicts.
 
 ## Workflows
@@ -108,8 +102,8 @@ terminal windows):
 # Pane 1: Frontend
 cd frontend && npm run dev
 
-# Pane 2: Worker
-cd backend && uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+# Pane 2: Backend API
+cd backend && uv run uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 Full control, separate logs, easy to restart individual services.
@@ -124,14 +118,14 @@ docker compose up
 
 ```bash
 psql postgresql://recyclable:recyclable_dev@app-db:5432/recyclable
-cd backend && alembic upgrade head
-cd backend && alembic revision --autogenerate -m "description"
+cd backend && uv run alembic upgrade head
+cd backend && uv run alembic revision --autogenerate -m "description"
 ```
 
 ### Tests
 
 ```bash
-cd backend && pytest
+cd backend && uv run pytest
 cd frontend && npm test
 ```
 
@@ -146,7 +140,7 @@ Rebuild when you change:
 Don't rebuild for:
 
 - App code (hot reload).
-- Python/npm dep changes (reinstall in container).
+- Python/npm dep changes (`uv sync --extra dev` / `npm ci` in container).
 
 ```bash
 ./bin/dev --rebuild
@@ -179,8 +173,8 @@ docker compose logs devcontainer
 ### Dependencies not installing
 
 ```bash
-cd backend && pip3 install --user -r requirements.txt
-cd frontend && npm install
+cd backend && uv sync --frozen --extra dev
+cd frontend && npm ci
 ```
 
 ### Database connection refused

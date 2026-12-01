@@ -224,7 +224,7 @@ def run_seed(dataset: str, session: Session) -> None:
 def main(argv: list[str] | None = None) -> None:
     """CLI entry point for the seed loader."""
     parser = argparse.ArgumentParser(
-        prog="python -m app.cli seed",
+        prog="python -m src.cli seed",
         description="Load a YAML seed dataset into Postgres.",
     )
     _ = parser.add_argument(
