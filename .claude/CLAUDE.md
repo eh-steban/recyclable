@@ -25,10 +25,6 @@ This is the only way schema knowledge flows between services.
 
 ## Writing style
 
-- Use `--` (double-hyphen) instead of em-dashes (U+2014) in all prose, docs,
-  and commit messages. Em-dash rendering depends on terminal and locale
-  (`<E2><80><94>` byte sequence appears in some environments) and breaks
-  across machines; the double-hyphen is portable.
 - Markdown style follows `.claude/rules/markdown-style.md` (adapted from
   Google's styleguide). Soft cap of 80 columns enforced via
   `.markdownlint.json`; semantic wraps only -- no orphan lines.

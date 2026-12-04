@@ -80,7 +80,7 @@ When the caller passes a JSON schema, return your result in that shape.
 All markdown you write or review must follow `.claude/rules/markdown-style.md`
 (adapted from Google's styleguide). Read that file before writing or editing
 any `.md` file, and apply it when reviewing markdown produced by other agents
-or by the user. Key points: blanket em-dash ban (use `--`), 80-column soft
+or by the user. Key points: 80-column soft
 cap with semantic line breaks (no orphan 1-3 word lines), every fenced code
 block declares a language, bare URLs use `<>` or reference-link syntax, ATX
 headings only with a single H1 per document. The full rule set lives in the

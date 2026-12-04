@@ -5,6 +5,9 @@
 FROM ubuntu:26.04
 
 ENV DEBIAN_FRONTEND=noninteractive
+# The base image sets no locale; without one, less shows UTF-8 text such
+# as em dashes as raw bytes (<E2><80><94>) in git output.
+ENV LANG=C.UTF-8
 
 # Install common build tools and dependencies
 RUN apt-get update && apt-get install -y \

@@ -53,8 +53,6 @@ humans and agents.
 - Subject line MUST NOT exceed **72 characters** total.
 - MUST NOT append `Co-Authored-By`, `Signed-off-by`, `Reviewed-by`,
   `Acked-by`, or any attribution footer.
-- MUST NOT contain em-dashes (U+2014); use `--` (double-hyphen). See
-  `.claude/CLAUDE.md` ## Writing style for the rationale.
 - Scope (when present) MUST be lowercase and describe a service or
   area: `feat(parser): ...`, `fix(frontend): ...`, `chore(backend): ...`.
 - Description MUST be in imperative mood: "add", "fix", "remove" --

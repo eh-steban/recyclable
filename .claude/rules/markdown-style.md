@@ -23,19 +23,8 @@ Snapshot date: 2026-05-01
 
 ## Project deltas
 
-These two rules override or refine the Google defaults.
-They are listed first because they contradict common assumptions.
-
-### Em-dashes: blanket ban everywhere
-
-Em-dashes (`—`) are **banned in all contexts** -- prose, `.md` files,
-commit messages, PR titles, everything.
-
-Use `--` (double-hyphen) instead.
-
-Reason: the em-dash byte sequence (`<E2><80><94>`) renders as mojibake in
-some terminals and git diff views depending on locale. This project switches
-machines; portability wins.
+This rule overrides the Google defaults.
+It is listed first because it contradicts a common assumption.
 
 ### Line wrapping: semantic wrap at ~80 columns; orphan wraps banned
 
