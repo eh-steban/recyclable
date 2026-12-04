@@ -20,6 +20,8 @@ term marked *(proposed)* is not yet the vocabulary.
 
 **Material alias** *(proposed)* -- one word or phrase people use for a material ("milk jug", "bubble mailer"), with a weight: a higher weight is a stronger match. Normalization matches a query against aliases to find the material meant.
 
+**Qualifier** *(proposed)* -- a word in a query that describes the state of the material rather than naming it ("greasy", "wet", "loose", "empty"), and that may change the answer. A qualifier is recognized only when some rule's exception or condition mentions it; a word that matches no material, alias, or known qualifier is shown in the answer as unrecognized.
+
 **Material category** *(proposed)* -- the broad family a material belongs to: glass, plastic, metal, paper, organic, hazardous, electronic, textile, or other.
 
 **Rule** *(proposed)* -- what one jurisdiction says about one material: its disposition, its accepted status, preparation steps, exceptions, and warnings, backed by a source quote from one source document. A rule is never deleted; a newer rule supersedes it, and only the current rule reaches users.

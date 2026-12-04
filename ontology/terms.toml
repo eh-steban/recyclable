@@ -80,6 +80,16 @@ binds = [
 ]
 
 [[section.term]]
+name = "Qualifier"
+status = "proposed"
+definition = '''
+a word in a query that describes the state of the material rather than naming it ("greasy", "wet", "loose", "empty"), and that may change the answer. A qualifier is recognized only when some rule's exception or condition mentions it; a word that matches no material, alias, or known qualifier is shown in the answer as unrecognized.
+'''
+distinct_from = [
+  { term = "Material alias", note = "an alias names the material; a qualifier describes its state" },
+]
+
+[[section.term]]
 name = "Material category"
 status = "proposed"
 definition = '''
