@@ -11,7 +11,7 @@ questions:
   verified: false
   query: aluminum can
   location: Denver
-  material: aluminum beverage can
+  material: aluminum can
   answer:
     accepted_status: accepted
     deciding_layer: local
@@ -32,7 +32,7 @@ questions:
   verified: false
   query: soup can
   location: Denver
-  material: tin or steel can
+  material: metal can
   answer:
     accepted_status: accepted
     deciding_layer: local
@@ -47,13 +47,15 @@ questions:
       - recycl
       - empty
   review_note: 'Also on the page: All items should be empty and free of food residue.
-    -- one quote per layer; keep the one that decides it.'
-- id: glass-beverage-bottle-denver
+    -- one quote per layer; keep the one that decides it. Material is metal can,
+    the parent of aluminum can and steel can: most soup cans are steel, some are
+    aluminum, so "soup can" cannot name the metal. Denver accepts both.'
+- id: glass-bottle-denver
   case_type: accepted
   verified: false
   query: glass beer bottle
   location: Denver
-  material: glass beverage bottle
+  material: glass bottle
   answer:
     accepted_status: accepted
     deciding_layer: local
@@ -71,7 +73,7 @@ questions:
   verified: false
   query: cereal box
   location: Denver
-  material: cereal or cracker box
+  material: paperboard box
   answer:
     accepted_status: accepted
     deciding_layer: local
@@ -92,7 +94,7 @@ questions:
   verified: false
   query: milk carton
   location: Denver
-  material: milk carton
+  material: carton
   answer:
     accepted_status: accepted
     deciding_layer: local
@@ -128,7 +130,7 @@ questions:
   verified: false
   query: shampoo bottle
   location: Denver
-  material: shampoo or conditioner bottle
+  material: plastic bottle
   answer:
     accepted_status: accepted
     deciding_layer: local
@@ -149,7 +151,7 @@ questions:
   verified: false
   query: toilet paper roll
   location: Denver
-  material: paper towel or toilet paper tube
+  material: cardboard tube
   answer:
     accepted_status: accepted
     deciding_layer: local
@@ -358,7 +360,7 @@ questions:
   verified: false
   query: plastic takeout container
   location: Denver
-  material: plastic food container
+  material: plastic container
   answer:
     accepted_status: conditional
     deciding_layer: local
@@ -574,7 +576,7 @@ questions:
   verified: false
   query: wet shipping box
   location: Denver
-  material: shipping box
+  material: cardboard box
   qualifier: wet
   refusal: true
   review_note: 'Check: ''wet'' is covered for paper, not for boxes. Is that really
@@ -584,7 +586,7 @@ questions:
   verified: false
   query: greasy cereal box
   location: Denver
-  material: cereal or cracker box
+  material: paperboard box
   qualifier: greasy
   refusal: true
   review_note: 'Check: ''greasy'' is covered for pizza boxes and paper, not cereal
@@ -594,7 +596,7 @@ questions:
   verified: false
   query: greasy yogurt tub
   location: Denver
-  material: yogurt tub
+  material: plastic tub
   qualifier: greasy
   refusal: true
   review_note: 'Check: the FAQ says containers must be free of food residue --
@@ -613,7 +615,7 @@ questions:
   verified: false
   query: aluminum can
   location: Austin, TX
-  material: aluminum beverage can
+  material: aluminum can
   refusal: true
 - id: pizza-box-seattle
   case_type: outside_colorado
@@ -661,7 +663,7 @@ questions:
   verified: false
   query: juice carton
   location: Denver
-  material: juice carton
+  material: carton
   answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
   review_note: Both appear to accept cartons; a state-and-local agreement case.
 - id: plastic-clamshell-denver
@@ -685,7 +687,7 @@ questions:
   verified: false
   query: yogurt cup
   location: Denver
-  material: yogurt cup
+  material: plastic cup
   answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
   review_note: Maps to the state's PP (#5) containers, cups, lids category.
 - id: detergent-jug-denver
@@ -693,7 +695,7 @@ questions:
   verified: false
   query: laundry detergent jug
   location: Denver
-  material: laundry detergent jug
+  material: plastic jug
   answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
   review_note: Maps to HDPE (#2) bottles, jugs and jars (pigmented).
 - id: water-bottle-denver
@@ -701,7 +703,7 @@ questions:
   verified: false
   query: plastic water bottle
   location: Denver
-  material: plastic water bottle
+  material: plastic bottle
   answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
   review_note: Maps to PET (#1) bottles (clear).
 - id: newspaper-denver
