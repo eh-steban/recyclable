@@ -144,8 +144,10 @@ Product Kata-driven development.
 `/plan-feature` and the `plan-loop` workflow read this section.
 
 - **Specs:** `private/specs/<NN>-<name>.md`, numbered with the experiment.
-  Owner decisions sit beside each spec in `<NN>-<name>.decisions.md`. A
-  change to shipped behavior gets a delta spec,
+  Owner decisions sit beside each spec in `<NN>-<name>.decisions.md`.
+  Questions no decision settles yet go under its `## Open questions`,
+  never in the spec; the list is emptied before the implementation plan.
+  A change to shipped behavior gets a delta spec,
   `<NN>-<name>.delta-<change>.md`.
 - **Plans:** `private/plans/implementation/`, `discovery/`, `spikes/`, and
   `fixes/`. An implementation plan takes its spec's name.
