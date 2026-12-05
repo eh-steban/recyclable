@@ -1,0 +1,730 @@
+# DRAFT gold eval set -- prefilled by Claude for the owner to verify.
+# Every case is a suggestion until the owner checks it against its quote
+# and sets verified: true.
+# review_note lines are Claude's questions; delete each once resolved.
+# The 12 cases marked TODO wait for Colorado's statewide list.
+# query: the person's words as typed. material: what it should resolve to
+# (null when no source names it). qualifier: a state word like 'greasy'.
+questions:
+- id: aluminum-can-denver
+  case_type: accepted
+  verified: false
+  query: aluminum can
+  location: Denver
+  material: aluminum beverage can
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Aluminum beverage cans
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - recycl
+      - empty
+  review_note: 'Also on the page: All items should be empty and free of food residue.
+    -- one quote per layer; keep the one that decides it.'
+- id: soup-can-denver
+  case_type: accepted
+  verified: false
+  query: soup can
+  location: Denver
+  material: tin or steel can
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Tin and steel cans, like soup, fruit, vegetable, and pet food cans
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - recycl
+      - empty
+  review_note: 'Also on the page: All items should be empty and free of food residue.
+    -- one quote per layer; keep the one that decides it.'
+- id: glass-beverage-bottle-denver
+  case_type: accepted
+  verified: false
+  query: glass beer bottle
+  location: Denver
+  material: glass beverage bottle
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Beverage bottles
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - recycl
+- id: cereal-box-denver
+  case_type: accepted
+  verified: false
+  query: cereal box
+  location: Denver
+  material: cereal or cracker box
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Cereal and cracker boxes
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - recycl
+      - flatten
+  review_note: 'Also on the page: All cardboard and paperboard boxes should be
+    flattened. -- one quote per layer; keep the one that decides it.'
+- id: milk-carton-denver
+  case_type: accepted
+  verified: false
+  query: milk carton
+  location: Denver
+  material: milk carton
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Milk cartons
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - recycl
+- id: magazine-denver
+  case_type: accepted
+  verified: false
+  query: magazine
+  location: Denver
+  material: magazine
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: magazines
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - recycl
+- id: shampoo-bottle-denver
+  case_type: accepted
+  verified: false
+  query: shampoo bottle
+  location: Denver
+  material: shampoo or conditioner bottle
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Shampoo and conditioner bottles
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - recycl
+      - empty
+  review_note: 'Also on the page: All containers should be empty before recycling.
+    -- one quote per layer; keep the one that decides it.'
+- id: paper-towel-tube-denver
+  case_type: accepted
+  verified: false
+  query: toilet paper roll
+  location: Denver
+  material: paper towel or toilet paper tube
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Paper towel and toilet paper tubes
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - recycl
+- id: plastic-grocery-bag-denver
+  case_type: rejected
+  verified: false
+  query: plastic grocery bag
+  location: Denver
+  material: plastic bag
+  answer:
+    accepted_status: rejected
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Plastic bags (grocery and trash bags)
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - throw
+  review_note: 'Also on the page: If you bag your recycling, empty out all items
+    and throw the bag away. -- one quote per layer; keep the one that decides
+    it.'
+- id: bubble-wrap-denver
+  case_type: rejected
+  verified: false
+  query: bubble wrap
+  location: Denver
+  material: bubble wrap
+  answer:
+    accepted_status: rejected
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Bubble wrap
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+- id: packing-peanuts-denver
+  case_type: rejected
+  verified: false
+  query: packing peanuts
+  location: Denver
+  material: packing peanuts
+  answer:
+    accepted_status: rejected
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Styrofoam® and packing peanuts
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+- id: chip-bag-denver
+  case_type: rejected
+  verified: false
+  query: chip bag
+  location: Denver
+  material: chip bag
+  answer:
+    accepted_status: rejected
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Wrappers, condiment packets, juice pouches, and chip bags
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+- id: garden-hose-denver
+  case_type: rejected
+  verified: false
+  query: garden hose
+  location: Denver
+  material: garden hose
+  answer:
+    accepted_status: rejected
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Tangling items like garden hoses and Christmas lights
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+- id: coffee-pod-denver
+  case_type: rejected
+  verified: false
+  query: coffee pod
+  location: Denver
+  material: coffee pod
+  answer:
+    accepted_status: rejected
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Coffee pods and single-serving creamers
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+- id: mirror-denver
+  case_type: rejected
+  verified: false
+  query: mirror
+  location: Denver
+  material: mirror
+  answer:
+    accepted_status: rejected
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Mirrors
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+- id: shredded-paper-denver
+  case_type: rejected
+  verified: false
+  query: shredded paper
+  location: Denver
+  material: shredded paper
+  answer:
+    accepted_status: rejected
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Shredded paper
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+- id: pizza-box-denver
+  case_type: conditional
+  verified: false
+  query: pizza box
+  location: Denver
+  material: pizza box
+  answer:
+    accepted_status: conditional
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Non-greasy pizza boxes (recycle the clean part and discard the greasy
+        or soiled portion)
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - recycle
+      - clean
+  review_note: 'Your worked example from case 1, now with the FAQ as a second
+    passage. Also on the page: You can remove any sections of the box that has
+    significant food and grease residue and dispose of it in the black trashcart,
+    and recycle the clean portion. -- one quote per layer; keep the one that decides
+    it.'
+- id: plastic-bucket-denver
+  case_type: conditional
+  verified: false
+  query: plastic bucket
+  location: Denver
+  material: plastic bucket
+  answer:
+    accepted_status: conditional
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Buckets up to 5 gallons (remove wire handle)
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - 5 gallons
+      - handle
+  review_note: 'Also on the page: Plastic buckets over 5 gallons (remove handle)
+    -- one quote per layer; keep the one that decides it.'
+- id: aluminum-foil-denver
+  case_type: conditional
+  verified: false
+  query: aluminum foil
+  location: Denver
+  material: aluminum foil
+  answer:
+    accepted_status: conditional
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Aluminum foil (clean and balled up)
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - clean
+      - ball
+- id: plastic-food-container-denver
+  case_type: conditional
+  verified: false
+  query: plastic takeout container
+  location: Denver
+  material: plastic food container
+  answer:
+    accepted_status: conditional
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: 'Containers without the RIC #1-7 stamp'
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - '#1-6'
+  review_note: 'Check: the two passages disagree (#1-7 vs #1-6). Pick the gold
+    you believe, or make this a conflict case. Also on the page: Denver accepts
+    plastic containers labeled #1-6 -- one quote per layer; keep the one that
+    decides it.'
+- id: spray-bottle-denver
+  case_type: conditional
+  verified: false
+  query: spray bottle
+  location: Denver
+  material: spray bottle
+  answer:
+    accepted_status: conditional
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Empty spray bottles
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - empty
+- id: bottle-cap-denver
+  case_type: conditional
+  verified: false
+  query: bottle cap
+  location: Denver
+  material: bottle cap
+  answer:
+    accepted_status: conditional
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Lids and caps may be attached to bottles and placed in the recycling.
+        Loose lids and caps should be placed in the trash.
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - attached
+      - trash
+- id: pizza-box-greasy-denver
+  case_type: qualifier
+  verified: false
+  query: greasy pizza box
+  location: Denver
+  material: pizza box
+  qualifier: greasy
+  answer:
+    accepted_status: conditional
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: You can remove any sections of the box that has significant food
+        and grease residue and dispose of it in the black trashcart, and recycle
+        the clean portion.
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - trash
+      - clean portion
+  review_note: 'This was your case 2 to write. Decide: is a greasy box conditional
+    (tear off the greasy part) or rejected? Also on the page: A small amount of
+    grease is acceptable, but all food and small plastic items should be removed.
+    -- one quote per layer; keep the one that decides it.'
+- id: aluminum-foil-clean-denver
+  case_type: qualifier
+  verified: false
+  query: clean aluminum foil
+  location: Denver
+  material: aluminum foil
+  qualifier: clean
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Aluminum foil (clean and balled up)
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - recycl
+      - ball
+- id: newspaper-wet-denver
+  case_type: qualifier
+  verified: false
+  query: wet newspaper
+  location: Denver
+  material: newspaper
+  qualifier: wet
+  answer:
+    accepted_status: rejected
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Wet or greasy paper
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+- id: paper-bag-greasy-denver
+  case_type: qualifier
+  verified: false
+  query: greasy paper bag
+  location: Denver
+  material: paper bag
+  qualifier: greasy
+  answer:
+    accepted_status: rejected
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Wet or greasy paper
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+- id: bottle-cap-loose-denver
+  case_type: qualifier
+  verified: false
+  query: loose bottle cap
+  location: Denver
+  material: bottle cap
+  qualifier: loose
+  answer:
+    accepted_status: rejected
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Loose lids and caps should be placed in the trash.
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - trash
+- id: bottle-with-cap-denver
+  case_type: qualifier
+  verified: false
+  query: plastic bottle with the cap on
+  location: Denver
+  material: plastic bottle
+  qualifier: with the cap on
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Lids and caps may be attached to bottles and placed in the recycling.
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      key_terms:
+      - recycl
+- id: mattress-denver
+  case_type: unknown_item
+  verified: false
+  query: mattress
+  location: Denver
+  material: null
+  refusal: true
+  review_note: 'Check: confirm no Denver source mentions it.'
+- id: toothbrush-denver
+  case_type: unknown_item
+  verified: false
+  query: toothbrush
+  location: Denver
+  material: null
+  refusal: true
+  review_note: 'Check: confirm no Denver source mentions it.'
+- id: crayon-denver
+  case_type: unknown_item
+  verified: false
+  query: crayons
+  location: Denver
+  material: null
+  refusal: true
+  review_note: 'Check: confirm no Denver source mentions it.'
+- id: candle-denver
+  case_type: unknown_item
+  verified: false
+  query: candle
+  location: Denver
+  material: null
+  refusal: true
+  review_note: 'Check: confirm no Denver source mentions it.'
+- id: yoga-mat-denver
+  case_type: unknown_item
+  verified: false
+  query: yoga mat
+  location: Denver
+  material: null
+  refusal: true
+  review_note: 'Check: confirm no Denver source mentions it.'
+- id: shipping-box-wet-denver
+  case_type: uncovered_qualifier
+  verified: false
+  query: wet shipping box
+  location: Denver
+  material: shipping box
+  qualifier: wet
+  refusal: true
+  review_note: 'Check: ''wet'' is covered for paper, not for boxes. Is that really
+    uncovered?'
+- id: cereal-box-greasy-denver
+  case_type: uncovered_qualifier
+  verified: false
+  query: greasy cereal box
+  location: Denver
+  material: cereal or cracker box
+  qualifier: greasy
+  refusal: true
+  review_note: 'Check: ''greasy'' is covered for pizza boxes and paper, not cereal
+    boxes.'
+- id: yogurt-tub-greasy-denver
+  case_type: uncovered_qualifier
+  verified: false
+  query: greasy yogurt tub
+  location: Denver
+  material: yogurt tub
+  qualifier: greasy
+  refusal: true
+  review_note: 'Check: the FAQ says containers must be free of food residue --
+    that may cover it, making this a rejected or conditional case instead.'
+- id: gift-box-soiled-denver
+  case_type: uncovered_qualifier
+  verified: false
+  query: soiled gift box
+  location: Denver
+  material: gift box
+  qualifier: soiled
+  refusal: true
+  review_note: 'Check: ''soiled'' appears only in the pizza box rule.'
+- id: aluminum-can-austin
+  case_type: outside_colorado
+  verified: false
+  query: aluminum can
+  location: Austin, TX
+  material: aluminum beverage can
+  refusal: true
+- id: pizza-box-seattle
+  case_type: outside_colorado
+  verified: false
+  query: pizza box
+  location: Seattle, WA
+  material: pizza box
+  refusal: true
+- id: glass-jar-10001
+  case_type: outside_colorado
+  verified: false
+  query: glass jar
+  location: '10001'
+  material: glass jar
+  refusal: true
+- id: coffee-cup-denver
+  case_type: state_vs_local
+  verified: false
+  query: paper coffee cup
+  location: Denver
+  material: paper coffee cup
+  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
+  review_note: Denver accepts coffee cups; the state draft puts poly-coated paperboard
+    on the optional list only.
+- id: aluminum-pie-tray-denver
+  case_type: state_vs_local
+  verified: false
+  query: aluminum pie tray
+  location: Denver
+  material: aluminum pie tray
+  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
+  review_note: Denver accepts it; the state draft lists aluminum foil and molded
+    containers as optional, not required.
+- id: aerosol-can-denver
+  case_type: state_vs_local
+  verified: false
+  query: aerosol can
+  location: Denver
+  material: aerosol can
+  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
+  review_note: The state draft lists aluminum and steel aerosol containers as
+    required; Denver's accepted page does not list them.
+- id: juice-carton-denver
+  case_type: state_vs_local
+  verified: false
+  query: juice carton
+  location: Denver
+  material: juice carton
+  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
+  review_note: Both appear to accept cartons; a state-and-local agreement case.
+- id: plastic-clamshell-denver
+  case_type: state_vs_local
+  verified: false
+  query: plastic clamshell
+  location: Denver
+  material: plastic clamshell
+  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
+  review_note: Denver accepts clear clamshells; check the state's PET rigid categories.
+- id: glass-jar-denver
+  case_type: state_vs_local
+  verified: false
+  query: glass jar
+  location: Denver
+  material: glass jar
+  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
+  review_note: Both appear to accept; agreement case.
+- id: yogurt-cup-denver
+  case_type: category_to_item
+  verified: false
+  query: yogurt cup
+  location: Denver
+  material: yogurt cup
+  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
+  review_note: Maps to the state's PP (#5) containers, cups, lids category.
+- id: detergent-jug-denver
+  case_type: category_to_item
+  verified: false
+  query: laundry detergent jug
+  location: Denver
+  material: laundry detergent jug
+  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
+  review_note: Maps to HDPE (#2) bottles, jugs and jars (pigmented).
+- id: water-bottle-denver
+  case_type: category_to_item
+  verified: false
+  query: plastic water bottle
+  location: Denver
+  material: plastic water bottle
+  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
+  review_note: Maps to PET (#1) bottles (clear).
+- id: newspaper-denver
+  case_type: category_to_item
+  verified: false
+  query: newspaper
+  location: Denver
+  material: newspaper
+  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
+  review_note: Maps to the state's Newspapers category.
+- id: cardboard-box-denver
+  case_type: category_to_item
+  verified: false
+  query: amazon box
+  location: Denver
+  material: cardboard box
+  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
+  review_note: Maps to Corrugated Cardboard.
+- id: plant-pot-denver
+  case_type: category_to_item
+  verified: false
+  query: plastic plant pot
+  location: Denver
+  material: plastic plant pot
+  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
+  review_note: Maps to nursery pots and trays (optional list only).
