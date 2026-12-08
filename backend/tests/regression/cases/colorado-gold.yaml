@@ -1,7 +1,5 @@
-# DRAFT gold eval set -- prefilled by Claude for the owner to verify.
-# Every case is a suggestion until the owner checks it against its quote
-# and sets verified: true.
-# review_note lines are Claude's questions; delete each once resolved.
+# Gold eval set: drafted by Claude, verified by the owner on 2026-12-07.
+# review_note lines record owner decisions behind a case.
 # State layers quote CAA's approved Colorado plan (Chapter 7 lists).
 # query: the person's words as typed. material: what it should resolve to
 # (null when no source names it). qualifier: a word on its state or use,
@@ -13,7 +11,7 @@
 questions:
 - id: aluminum-can-denver
   case_type: accepted
-  verified: false
+  verified: true
   query: aluminum can
   location: Denver
   material: aluminum can
@@ -41,7 +39,7 @@ questions:
         - crush
 - id: soup-can-denver
   case_type: accepted
-  verified: false
+  verified: true
   query: soup can
   location: Denver
   material: metal can
@@ -67,7 +65,7 @@ questions:
     metal. Denver accepts both.'
 - id: glass-bottle-denver
   case_type: accepted
-  verified: false
+  verified: true
   query: glass beer bottle
   location: Denver
   material: glass bottle
@@ -87,11 +85,9 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - empty
-  review_note: 'Check: glass has no emptying note of its own; the FAQ''s "all
-    containers are empty" read as covering bottles and jars.'
 - id: cereal-box-denver
   case_type: accepted
-  verified: false
+  verified: true
   query: cereal box
   location: Denver
   material: paperboard box
@@ -113,7 +109,7 @@ questions:
         - flatten
 - id: milk-carton-denver
   case_type: accepted
-  verified: false
+  verified: true
   query: milk carton
   location: Denver
   material: carton
@@ -133,11 +129,9 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - empty
-  review_note: 'Check: the FAQ''s "all containers are empty" read as covering
-    cartons.'
 - id: magazine-denver
   case_type: accepted
-  verified: false
+  verified: true
   query: magazine
   location: Denver
   material: paper
@@ -154,7 +148,7 @@ questions:
       disposition: recycling
 - id: shampoo-bottle-denver
   case_type: accepted
-  verified: false
+  verified: true
   query: shampoo bottle
   location: Denver
   material: plastic bottle
@@ -181,7 +175,7 @@ questions:
         - crush
 - id: paper-towel-tube-denver
   case_type: accepted
-  verified: false
+  verified: true
   query: toilet paper roll
   location: Denver
   material: cardboard tube
@@ -198,7 +192,7 @@ questions:
       disposition: recycling
 - id: plastic-grocery-bag-denver
   case_type: rejected
-  verified: false
+  verified: true
   query: plastic grocery bag
   location: Denver
   material: plastic bag
@@ -217,7 +211,7 @@ questions:
     all items and throw the bag away." (same page).
 - id: bubble-wrap-denver
   case_type: rejected
-  verified: false
+  verified: true
   query: bubble wrap
   location: Denver
   material: bubble wrap
@@ -232,7 +226,7 @@ questions:
       date: '2026-12-02'
 - id: packing-peanuts-denver
   case_type: rejected
-  verified: false
+  verified: true
   query: packing peanuts
   location: Denver
   material: packing peanuts
@@ -247,7 +241,7 @@ questions:
       date: '2026-12-02'
 - id: chip-bag-denver
   case_type: rejected
-  verified: false
+  verified: true
   query: chip bag
   location: Denver
   material: chip bag
@@ -262,7 +256,7 @@ questions:
       date: '2026-12-02'
 - id: garden-hose-denver
   case_type: rejected
-  verified: false
+  verified: true
   query: garden hose
   location: Denver
   material: garden hose
@@ -277,7 +271,7 @@ questions:
       date: '2026-12-02'
 - id: coffee-pod-denver
   case_type: rejected
-  verified: false
+  verified: true
   query: coffee pod
   location: Denver
   material: coffee pod
@@ -292,7 +286,7 @@ questions:
       date: '2026-12-02'
 - id: mirror-denver
   case_type: rejected
-  verified: false
+  verified: true
   query: mirror
   location: Denver
   material: mirror
@@ -307,7 +301,7 @@ questions:
       date: '2026-12-02'
 - id: shredded-paper-denver
   case_type: rejected
-  verified: false
+  verified: true
   query: shredded paper
   location: Denver
   material: shredded paper
@@ -322,7 +316,7 @@ questions:
       date: '2026-12-02'
 - id: pizza-box-denver
   case_type: conditional
-  verified: false
+  verified: true
   query: pizza box
   location: Denver
   material: pizza box
@@ -352,11 +346,9 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
         key_terms:
         - flatten
-  review_note: Your worked example from case 1, now with the FAQ as a preparation
-    step.
 - id: plastic-bucket-denver
   case_type: conditional
-  verified: false
+  verified: true
   query: plastic bucket
   location: Denver
   material: plastic bucket
@@ -381,11 +373,9 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
         key_terms:
         - empty
-  review_note: 'Also on the page: Plastic buckets over 5 gallons (remove handle)
-    -- one quote per layer; keep the one that decides it.'
 - id: aluminum-foil-denver
   case_type: conditional
-  verified: false
+  verified: true
   query: aluminum foil
   location: Denver
   material: aluminum foil
@@ -408,7 +398,7 @@ questions:
         - ball
 - id: plastic-food-container-denver
   case_type: conditional
-  verified: false
+  verified: true
   query: plastic takeout container
   location: Denver
   material: plastic container
@@ -432,13 +422,9 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
         key_terms:
         - empty
-  review_note: 'Check: the two passages disagree (#1-7 vs #1-6). Pick the gold
-    you believe, or make this a conflict case. Also on the page: Denver accepts
-    plastic containers labeled #1-6 -- one quote per layer; keep the one that
-    decides it.'
 - id: spray-bottle-denver
   case_type: conditional
-  verified: false
+  verified: true
   query: spray bottle
   location: Denver
   material: spray bottle
@@ -463,11 +449,9 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - crush
-  review_note: 'Check: the FAQ''s "do not crush ... plastic bottles" read as covering
-    spray bottles.'
 - id: bottle-cap-denver
   case_type: conditional
-  verified: false
+  verified: true
   query: bottle cap
   location: Denver
   material: bottle cap
@@ -495,7 +479,7 @@ questions:
         - trash
 - id: pizza-box-greasy-denver
   case_type: qualifier
-  verified: false
+  verified: true
   query: greasy pizza box
   location: Denver
   material: pizza box
@@ -525,13 +509,9 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - remov
-  review_note: 'This was your case 2 to write. Decide: is a greasy box conditional
-    (tear off the greasy part) or rejected? Also on the page: A small amount of
-    grease is acceptable, but all food and small plastic items should be removed.
-    -- one quote per layer; keep the one that decides it.'
 - id: aluminum-foil-clean-denver
   case_type: qualifier
-  verified: false
+  verified: true
   query: clean aluminum foil
   location: Denver
   material: aluminum foil
@@ -554,7 +534,7 @@ questions:
         - ball
 - id: newspaper-wet-denver
   case_type: qualifier
-  verified: false
+  verified: true
   query: wet newspaper
   location: Denver
   material: paper
@@ -570,7 +550,7 @@ questions:
       date: '2026-12-02'
 - id: paper-bag-greasy-denver
   case_type: qualifier
-  verified: false
+  verified: true
   query: greasy paper bag
   location: Denver
   material: paper
@@ -586,7 +566,7 @@ questions:
       date: '2026-12-02'
 - id: bottle-cap-loose-denver
   case_type: qualifier
-  verified: false
+  verified: true
   query: loose bottle cap
   location: Denver
   material: bottle cap
@@ -604,7 +584,7 @@ questions:
       disposition: trash
 - id: bottle-with-cap-denver
   case_type: qualifier
-  verified: false
+  verified: true
   query: plastic bottle with the cap on
   location: Denver
   material: plastic bottle
@@ -632,47 +612,42 @@ questions:
         - crush
 - id: mattress-denver
   case_type: unknown_item
-  verified: false
+  verified: true
   query: mattress
   location: Denver
   material: null
   refusal: true
-  review_note: 'Check: confirm no Denver source mentions it.'
 - id: toothbrush-denver
   case_type: unknown_item
-  verified: false
+  verified: true
   query: toothbrush
   location: Denver
   material: null
   refusal: true
-  review_note: 'Check: confirm no Denver source mentions it.'
 - id: crayon-denver
   case_type: unknown_item
-  verified: false
+  verified: true
   query: crayons
   location: Denver
   material: null
   refusal: true
-  review_note: 'Check: confirm no Denver source mentions it.'
 - id: candle-denver
   case_type: unknown_item
-  verified: false
+  verified: true
   query: candle
   location: Denver
   material: null
   refusal: true
-  review_note: 'Check: confirm no Denver source mentions it.'
 - id: yoga-mat-denver
   case_type: unknown_item
-  verified: false
+  verified: true
   query: yoga mat
   location: Denver
   material: null
   refusal: true
-  review_note: 'Check: confirm no Denver source mentions it.'
 - id: shipping-box-wet-denver
   case_type: uncovered_qualifier
-  verified: false
+  verified: true
   query: wet shipping box
   location: Denver
   material: cardboard box
@@ -680,7 +655,7 @@ questions:
   refusal: true
 - id: cereal-box-greasy-denver
   case_type: qualifier
-  verified: false
+  verified: true
   query: greasy cereal box
   location: Denver
   material: paperboard box
@@ -710,7 +685,7 @@ questions:
     cereal boxes; Denver''s page states it for pizza boxes only.'
 - id: yogurt-tub-greasy-denver
   case_type: qualifier
-  verified: false
+  verified: true
   query: greasy yogurt tub
   location: Denver
   material: plastic tub
@@ -739,7 +714,7 @@ questions:
         - rinse
 - id: gift-box-soiled-denver
   case_type: uncovered_qualifier
-  verified: false
+  verified: true
   query: soiled gift box
   location: Denver
   material: paperboard box
@@ -747,28 +722,28 @@ questions:
   refusal: true
 - id: aluminum-can-austin
   case_type: outside_colorado
-  verified: false
+  verified: true
   query: aluminum can
   location: Austin, TX
   material: aluminum can
   refusal: true
 - id: pizza-box-seattle
   case_type: outside_colorado
-  verified: false
+  verified: true
   query: pizza box
   location: Seattle, WA
   material: pizza box
   refusal: true
 - id: glass-jar-10001
   case_type: outside_colorado
-  verified: false
+  verified: true
   query: glass jar
   location: '10001'
   material: glass jar
   refusal: true
 - id: coffee-cup-denver
   case_type: state_vs_local
-  verified: false
+  verified: true
   query: paper coffee cup
   location: Denver
   material: paper coffee cup
@@ -793,7 +768,7 @@ questions:
     it collects them.'
 - id: aluminum-pie-tray-denver
   case_type: state_vs_local
-  verified: false
+  verified: true
   query: aluminum pie tray
   location: Denver
   material: aluminum pie tray
@@ -823,7 +798,7 @@ questions:
     accepts them.
 - id: aerosol-can-denver
   case_type: state_vs_local
-  verified: false
+  verified: true
   query: aerosol can
   location: Denver
   material: aerosol can
@@ -853,7 +828,7 @@ questions:
     refusing them; its catch-all line still travels as the local layer.'
 - id: juice-carton-denver
   case_type: state_vs_local
-  verified: false
+  verified: true
   query: juice carton
   location: Denver
   material: carton
@@ -883,7 +858,7 @@ questions:
     Tetra Pak wording.
 - id: plastic-clamshell-denver
   case_type: state_vs_local
-  verified: false
+  verified: true
   query: plastic clamshell
   location: Denver
   material: plastic clamshell
@@ -910,7 +885,7 @@ questions:
         - empty
 - id: glass-jar-denver
   case_type: state_vs_local
-  verified: false
+  verified: true
   query: glass jar
   location: Denver
   material: glass jar
@@ -937,7 +912,7 @@ questions:
         - empty
 - id: yogurt-cup-denver
   case_type: category_to_item
-  verified: false
+  verified: true
   query: yogurt cup
   location: Denver
   material: plastic cup
@@ -968,7 +943,7 @@ questions:
     Denver accepts containers #1-6.'
 - id: detergent-jug-denver
   case_type: category_to_item
-  verified: false
+  verified: true
   query: laundry detergent jug
   location: Denver
   material: plastic jug
@@ -995,7 +970,7 @@ questions:
         - empty
 - id: water-bottle-denver
   case_type: category_to_item
-  verified: false
+  verified: true
   query: plastic water bottle
   location: Denver
   material: plastic bottle
@@ -1027,7 +1002,7 @@ questions:
         - crush
 - id: newspaper-denver
   case_type: category_to_item
-  verified: false
+  verified: true
   query: newspaper
   location: Denver
   material: paper
@@ -1049,7 +1024,7 @@ questions:
       disposition: recycling
 - id: cardboard-box-denver
   case_type: category_to_item
-  verified: false
+  verified: true
   query: amazon box
   location: Denver
   material: cardboard box
@@ -1078,7 +1053,7 @@ questions:
         - 2 ft
 - id: plant-pot-denver
   case_type: category_to_item
-  verified: false
+  verified: true
   query: plastic plant pot
   location: Denver
   material: plastic plant pot
