@@ -1,5 +1,6 @@
-# Source snapshots the gold quotes cite. Fetched 2026-12-02; punctuation
-# normalized to plain ASCII quotes.
+# Source snapshots the gold quotes cite. Denver pages fetched 2026-12-02,
+# punctuation normalized to plain ASCII quotes. The state plan's tables
+# were extracted from its PDF on 2026-12-06, with ligatures replaced.
 sources:
 - url: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
   title: Accepted for Recycling - City and County of Denver
@@ -88,3 +89,361 @@ sources:
     processing cannot handle food residue and liquid. Please ensure all containers
     are empty and free of food and liquid. Thicker residue like peanut butter
     may need a quick rinse before recycling.'
+- url: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
+  title: Circular Action Alliance, Final Colorado Program Plan 2026-2030
+  checked_on: '2026-12-06'
+  locator: Chapter 7.2, Tables 21-23, pages 102-106
+  text: 'Table 21: Minimum Recyclables List and Collection Method
+
+    Material
+
+    Class Covered Material Category
+
+    Collection Method
+
+    Based on Solid
+
+    Waste Collection
+
+    Paper Paper for General Use (uncoated) Curbside
+
+    Paper Low grade Printing and Writing Paper (e.g., bulk mail, envelopes,
+
+    notebooks, cards)
+
+    Curbside
+
+    Paper Other Printed Paper (e.g., flyers, calendars, brochures) Curbside
+
+    Paper Newspaper, Newsprint Curbside
+
+    Paper Magazines and Other Coated Paper (e.g., catalogs) Curbside
+
+    Paper Bound Directories (e.g., telephone) Curbside
+
+    Paper Packaging Paper (e.g., brown Kraft or unprinted packaging
+
+    paper)
+
+    Curbside
+
+    Paper Corrugated Cardboard (except wax coated) Curbside
+
+    Paper Kraft Packaging (e.g., paper padded mailers, grocery bags) Curbside
+
+    Paper Paperboard Boxes and Packaging Curbside
+
+    Paper Molded Pulp Packaging excluding Food Service Ware (e.g., egg
+
+    cartons, other protective packaging)
+
+    Curbside
+
+    Paper Gable-Top Curbside
+
+    Paper Aseptic Cartons Curbside
+
+    Paper Non-Metalized Gift Wrap Curbside
+
+    Rigid
+
+    Plastics
+
+    Clear Polyethylene Terephthalate (PET) Bottles, Jars, Jugs, and
+
+    Lids (including Transparent Green or Blue)
+
+    Curbside
+
+    Rigid
+
+    Plastics
+
+    Clear PET Thermoform Containers (including Transparent
+
+    Green or Blue) (e.g., clamshell packaging for salads and other
+
+    food and non-food products. Other thermoformed PET
+
+    containers for berries and other fruits and vegetables, muffins,
+
+    egg cartons)
+
+    Curbside
+
+    Rigid
+
+    Plastics
+
+    Natural High-density Polyethylene (HDPE) Bottles, Jars, and
+
+    Jugs
+
+    Curbside
+
+    Rigid
+
+    Plastics
+
+    Colored HDPE Bottles, Jars, and Jugs Curbside
+
+    Rigid
+
+    Plastics
+
+    Other Rigid Polyethylene (PE) Packaging (e.g., ice cream /
+
+    butter containers) Except Pails and Lids and Squeezable
+
+    Curbside
+
+    Rigid
+
+    Plastics
+
+    Polypropylene (PP) Rigid Packaging Except Pails and Lids (e.g.,
+
+    deli containers, cleaning products)
+
+    Curbside
+
+    Rigid
+
+    Plastics
+
+    Large HDPE and PP Pails and Lids (e.g., cat litter) Curbside
+
+    Metal Steel Aerosol Containers (empty) Curbside or Drop-
+
+    off
+
+    Metal Steel Containers Curbside
+
+    Metal Aluminum Aerosol Containers (empty) Curbside or Drop-
+
+    off
+
+    Metal Aluminum Non-Beverage Containers Curbside
+
+    Metal Aluminum - Beverage Containers Curbside
+
+    Metal Metal – Small Format (e.g., metal closures, staples, and other
+
+    packaging elements)
+
+    Curbside
+
+    Glass Clear or Colored Glass Curbside or Drop-
+
+    off
+
+    Table 22: Additional Materials List and Solid Waste Collection Methods Based
+    on Collection of
+
+    Solid Waste in a Geographic Area
+
+    Material
+
+    Class Covered Material Category Collection Method
+
+    Paper Paper – Small Format Curbside, Drop off,
+
+    or Other Means
+
+    Paper Molded Pulp Food Service Ware (e.g., take-out “clamshells”) Curbside,
+    Drop off,
+
+    or Other Means
+
+    Paper Paper Cups, Coated and Uncoated Curbside, Drop off,
+
+    or Other Means
+
+    Paper Other Polycoated Packaging (e.g., some freezer and butter
+
+    boxes)
+
+    Curbside, Drop off,
+
+    or Other Means
+
+    Paper Paper Laminate (e.g., paper/aluminum wrappers, poly-lined deli
+
+    wrap, and other plastic-coated paper wrappers, including
+
+    burger wraps)
+
+    Curbside, Drop off,
+
+    or Other Means
+
+    Paper Paper cans (spiral-wound containers) with steel ends Curbside, Drop
+    off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    Colored Opaque PET Bottles, Jars and Jugs Curbside, Drop off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    Colored Opaque PET Thermoform Containers (e.g., blue food
+
+    tray, white yoghurt tub)
+
+    Curbside, Drop off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    PET (#1) - Other Rigid Items Curbside, Drop off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    PE Squeeze Tubes (e.g., toothpaste, lotions/sunscreens) Curbside, Drop off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    LDPE (#4) – Bottles, Jugs, and Jars Curbside, Drop off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    LDPE (#4) – Other Rigid Items Curbside, Drop off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    HDPE Colored Nursery Containers (e.g., pots, trays, etc.) Curbside, Drop off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    PP Nursery Containers (e.g., pots, trays, etc.) Curbside, Drop off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    White Expanded Polystyrene (e.g., television or electronics
+
+    packaging, takeout food containers and cups)
+
+    Drop off, or Other
+
+    Means
+
+    Flexible
+
+    Plastics
+
+    LDPE/HDPE Film (e.g., monoPE recycle compatible pouches) Curbside, Drop off,
+
+    or Other Means
+
+    Metal Other Aluminum Packaging (Foil and Foil Trays) Curbside, Drop off,
+
+    or Other Means
+
+    Metal Other Metal Packaging (e.g., clips, strapping) Curbside, Drop off,
+
+    or Other Means
+
+    Table 23: Covered Materials on Neither the MRL nor AML
+
+    Material Class Covered Material Category Collection Method
+
+    Compostable Flexible plastic (certified compostable) Not Collected
+
+    Compostable Paper (certified compostable) Not Collected
+
+    Compostable Rigid plastic (certified compostable) Not Collected
+
+    Flexible Plastics Multi-material Films, Non-mono material Pouches, Other
+
+    Flexible Packaging
+
+    Not Collected
+
+    Flexible Plastics PET Film Not Collected
+
+    Flexible Plastics PLA, PHA, PHB - Plastic Film (not-certified compostable)
+    Not Collected
+
+    Flexible Plastics PP Film (includes monoPP recycle compatible pouches) Not
+    Collected
+
+    Flexible Plastics PP Woven Film (e.g., pet food bags) Not Collected
+
+    Flexible Plastics PVC Film (e.g., linen packaging, labels) Not Collected
+
+    Glass Ceramic, Porcelain, Pyrex and Other Glass-Like Material Not Collected
+
+    Other Antifreeze Containers Not Collected
+
+    Other Motor Oil Containers Not Collected
+
+    Other Paint Containers Not Collected
+
+    Other Pesticide Containers Not Collected
+
+    Other Plastic - Small Format Not Collected
+
+    Other Pressurized Cylinders (not including aerosols) Not Collected
+
+    Other Rubber Packaging (e.g., stopper) Not Collected
+
+    Other Solvent Containers Not Collected
+
+    Other Textile Packaging (e.g., cloth bags, burlap sacks) Not Collected
+
+    Other Wood Packaging (e.g., clementine box) Not Collected
+
+    Paper Paper - Small Format Not Collected
+
+    Paper Wax Coated Corrugated Cardboard Not Collected
+
+    Rigid Plastics Colored Expanded PS (e.g., meat trays, egg cartons) Not Collected
+
+    Rigid Plastics Non-Expanded PS (e.g., egg cartons, clamshell containers,
+
+    cups/plates/bowls, yogurt containers, clear rigid trays)
+
+    Not Collected
+
+    Rigid Plastics PLA, PHA, PHB (non-certified compostable) Not Collected
+
+    Rigid Plastics PS Nursery Containers (e.g., pots, trays, etc.) Not Collected
+
+    Rigid Plastics PVC (#3) - Rigid Items Not Collected
+
+    '

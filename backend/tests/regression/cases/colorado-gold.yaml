@@ -2,9 +2,14 @@
 # Every case is a suggestion until the owner checks it against its quote
 # and sets verified: true.
 # review_note lines are Claude's questions; delete each once resolved.
-# The 12 cases marked TODO wait for Colorado's statewide list.
+# State layers quote CAA's approved Colorado plan (Chapter 7 lists).
 # query: the person's words as typed. material: what it should resolve to
-# (null when no source names it). qualifier: a state word like 'greasy'.
+# (null when no source names it). qualifier: a word on its state or use,
+# like 'greasy'. action: the disposition, and preparation steps each
+# quoting its source; a step matches when all its key_terms (stems,
+# ignoring case) appear in the answer. No action when the source does not
+# say where a rejected item goes. accepted_status 'conflicted': the layers
+# disagree, no layer decides, and each layer states its own status.
 questions:
 - id: aluminum-can-denver
   case_type: accepted
@@ -22,11 +27,18 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - recycl
-      - empty
-  review_note: 'Also on the page: All items should be empty and free of food residue.
-    -- one quote per layer; keep the one that decides it.'
+      disposition: recycling
+      preparation:
+      - quote: All items should be empty and free of food residue.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - empty
+        - residue
+      - quote: Do not crush items like plastic bottles or aluminum cans before
+          placing them in your cart.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+        key_terms:
+        - crush
 - id: soup-can-denver
   case_type: accepted
   verified: false
@@ -43,13 +55,16 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - recycl
-      - empty
-  review_note: 'Also on the page: All items should be empty and free of food residue.
-    -- one quote per layer; keep the one that decides it. Material is metal can,
-    the parent of aluminum can and steel can: most soup cans are steel, some are
-    aluminum, so "soup can" cannot name the metal. Denver accepts both.'
+      disposition: recycling
+      preparation:
+      - quote: All items should be empty and free of food residue.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - empty
+        - residue
+  review_note: 'Material is metal can, the parent of aluminum can and steel can:
+    most soup cans are steel, some are aluminum, so "soup can" cannot name the
+    metal. Denver accepts both.'
 - id: glass-bottle-denver
   case_type: accepted
   verified: false
@@ -66,8 +81,14 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - recycl
+      disposition: recycling
+      preparation:
+      - quote: Please ensure all containers are empty and free of food and liquid.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+        key_terms:
+        - empty
+  review_note: 'Check: glass has no emptying note of its own; the FAQ''s "all
+    containers are empty" read as covering bottles and jars.'
 - id: cereal-box-denver
   case_type: accepted
   verified: false
@@ -84,11 +105,12 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - recycl
-      - flatten
-  review_note: 'Also on the page: All cardboard and paperboard boxes should be
-    flattened. -- one quote per layer; keep the one that decides it.'
+      disposition: recycling
+      preparation:
+      - quote: All cardboard and paperboard boxes should be flattened.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - flatten
 - id: milk-carton-denver
   case_type: accepted
   verified: false
@@ -105,14 +127,20 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - recycl
+      disposition: recycling
+      preparation:
+      - quote: Please ensure all containers are empty and free of food and liquid.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+        key_terms:
+        - empty
+  review_note: 'Check: the FAQ''s "all containers are empty" read as covering
+    cartons.'
 - id: magazine-denver
   case_type: accepted
   verified: false
   query: magazine
   location: Denver
-  material: magazine
+  material: paper
   answer:
     accepted_status: accepted
     deciding_layer: local
@@ -123,8 +151,7 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - recycl
+      disposition: recycling
 - id: shampoo-bottle-denver
   case_type: accepted
   verified: false
@@ -141,11 +168,17 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - recycl
-      - empty
-  review_note: 'Also on the page: All containers should be empty before recycling.
-    -- one quote per layer; keep the one that decides it.'
+      disposition: recycling
+      preparation:
+      - quote: All containers should be empty before recycling.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - empty
+      - quote: Do not crush items like plastic bottles or aluminum cans before
+          placing them in your cart.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+        key_terms:
+        - crush
 - id: paper-towel-tube-denver
   case_type: accepted
   verified: false
@@ -162,8 +195,7 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - recycl
+      disposition: recycling
 - id: plastic-grocery-bag-denver
   case_type: rejected
   verified: false
@@ -180,11 +212,9 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - throw
-  review_note: 'Also on the page: If you bag your recycling, empty out all items
-    and throw the bag away. -- one quote per layer; keep the one that decides
-    it.'
+      disposition: trash
+  review_note: Disposition trash rests on "If you bag your recycling, empty out
+    all items and throw the bag away." (same page).
 - id: bubble-wrap-denver
   case_type: rejected
   verified: false
@@ -307,14 +337,23 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - recycle
-      - clean
-  review_note: 'Your worked example from case 1, now with the FAQ as a second
-    passage. Also on the page: You can remove any sections of the box that has
-    significant food and grease residue and dispose of it in the black trashcart,
-    and recycle the clean portion. -- one quote per layer; keep the one that decides
-    it.'
+      disposition: recycling
+      preparation:
+      - quote: recycle the clean part and discard the greasy or soiled portion
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - clean part
+        - discard
+      - quote: all food and small plastic items should be removed
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+        key_terms:
+        - remov
+      - quote: All cardboard and paperboard boxes should be flattened.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - flatten
+  review_note: Your worked example from case 1, now with the FAQ as a preparation
+    step.
 - id: plastic-bucket-denver
   case_type: conditional
   verified: false
@@ -331,9 +370,17 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - 5 gallons
-      - handle
+      disposition: recycling
+      preparation:
+      - quote: Buckets up to 5 gallons (remove wire handle)
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - 5 gallon
+        - handle
+      - quote: All containers should be empty before recycling.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - empty
   review_note: 'Also on the page: Plastic buckets over 5 gallons (remove handle)
     -- one quote per layer; keep the one that decides it.'
 - id: aluminum-foil-denver
@@ -352,9 +399,13 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - clean
-      - ball
+      disposition: recycling
+      preparation:
+      - quote: Aluminum foil (clean and balled up)
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - clean
+        - ball
 - id: plastic-food-container-denver
   case_type: conditional
   verified: false
@@ -371,8 +422,16 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - '#1-6'
+      disposition: recycling
+      preparation:
+      - quote: 'Denver accepts plastic containers labeled #1-6'
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+        key_terms:
+        - '#1-6'
+      - quote: All containers should be empty before recycling.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - empty
   review_note: 'Check: the two passages disagree (#1-7 vs #1-6). Pick the gold
     you believe, or make this a conflict case. Also on the page: Denver accepts
     plastic containers labeled #1-6 -- one quote per layer; keep the one that
@@ -393,8 +452,19 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - empty
+      disposition: recycling
+      preparation:
+      - quote: Empty spray bottles
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - empty
+      - quote: Do not crush items like plastic bottles or aluminum cans before
+          placing them in your cart.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+        key_terms:
+        - crush
+  review_note: 'Check: the FAQ''s "do not crush ... plastic bottles" read as covering
+    spray bottles.'
 - id: bottle-cap-denver
   case_type: conditional
   verified: false
@@ -412,9 +482,17 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - attached
-      - trash
+      disposition: recycling
+      preparation:
+      - quote: Lids and caps may be attached to bottles and placed in the recycling.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - attach
+      - quote: Loose lids and caps should be placed in the trash.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - loose
+        - trash
 - id: pizza-box-greasy-denver
   case_type: qualifier
   verified: false
@@ -434,9 +512,19 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - trash
-      - clean portion
+      disposition: recycling
+      preparation:
+      - quote: You can remove any sections of the box that has significant food
+          and grease residue and dispose of it in the black trashcart, and recycle
+          the clean portion.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+        key_terms:
+        - trash
+        - clean portion
+      - quote: all food and small plastic items should be removed
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+        key_terms:
+        - remov
   review_note: 'This was your case 2 to write. Decide: is a greasy box conditional
     (tear off the greasy part) or rejected? Also on the page: A small amount of
     grease is acceptable, but all food and small plastic items should be removed.
@@ -458,15 +546,18 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - recycl
-      - ball
+      disposition: recycling
+      preparation:
+      - quote: Aluminum foil (clean and balled up)
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - ball
 - id: newspaper-wet-denver
   case_type: qualifier
   verified: false
   query: wet newspaper
   location: Denver
-  material: newspaper
+  material: paper
   qualifier: wet
   answer:
     accepted_status: rejected
@@ -482,7 +573,7 @@ questions:
   verified: false
   query: greasy paper bag
   location: Denver
-  material: paper bag
+  material: paper
   qualifier: greasy
   answer:
     accepted_status: rejected
@@ -510,8 +601,7 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - trash
+      disposition: trash
 - id: bottle-with-cap-denver
   case_type: qualifier
   verified: false
@@ -529,8 +619,17 @@ questions:
       date_label: verified_on
       date: '2026-12-02'
     action:
-      key_terms:
-      - recycl
+      disposition: recycling
+      preparation:
+      - quote: All containers should be empty before recycling.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - empty
+      - quote: Do not crush items like plastic bottles or aluminum cans before
+          placing them in your cart.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+        key_terms:
+        - crush
 - id: mattress-denver
   case_type: unknown_item
   verified: false
@@ -579,37 +678,73 @@ questions:
   material: cardboard box
   qualifier: wet
   refusal: true
-  review_note: 'Check: ''wet'' is covered for paper, not for boxes. Is that really
-    uncovered?'
 - id: cereal-box-greasy-denver
-  case_type: uncovered_qualifier
+  case_type: qualifier
   verified: false
   query: greasy cereal box
   location: Denver
   material: paperboard box
   qualifier: greasy
-  refusal: true
-  review_note: 'Check: ''greasy'' is covered for pizza boxes and paper, not cereal
-    boxes.'
+  answer:
+    accepted_status: conditional
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Cereal and cracker boxes
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      disposition: recycling
+      preparation:
+      - quote: recycle the clean part and discard the greasy or soiled portion
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - clean part
+        - discard
+      - quote: All cardboard and paperboard boxes should be flattened.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - flatten
+  review_note: 'Owner decision (D40): the pizza-box grease rule applies to greasy
+    cereal boxes; Denver''s page states it for pizza boxes only.'
 - id: yogurt-tub-greasy-denver
-  case_type: uncovered_qualifier
+  case_type: qualifier
   verified: false
   query: greasy yogurt tub
   location: Denver
   material: plastic tub
   qualifier: greasy
-  refusal: true
-  review_note: 'Check: the FAQ says containers must be free of food residue --
-    that may cover it, making this a rejected or conditional case instead.'
+  answer:
+    accepted_status: conditional
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Tubs for yogurt and margarine
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      disposition: recycling
+      preparation:
+      - quote: Please ensure all containers are empty and free of food and liquid.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+        key_terms:
+        - empty
+        - food
+      - quote: Thicker residue like peanut butter may need a quick rinse before
+          recycling.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+        key_terms:
+        - rinse
 - id: gift-box-soiled-denver
   case_type: uncovered_qualifier
   verified: false
   query: soiled gift box
   location: Denver
-  material: gift box
+  material: paperboard box
   qualifier: soiled
   refusal: true
-  review_note: 'Check: ''soiled'' appears only in the pizza box rule.'
 - id: aluminum-can-austin
   case_type: outside_colorado
   verified: false
@@ -637,96 +772,330 @@ questions:
   query: paper coffee cup
   location: Denver
   material: paper coffee cup
-  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
-  review_note: Denver accepts coffee cups; the state draft puts poly-coated paperboard
-    on the optional list only.
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: coffee cups
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    - layer: state
+      quote: Paper Cups, Coated and Uncoated
+      source: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
+      date_label: verified_on
+      date: '2026-12-06'
+    action:
+      disposition: recycling
+  review_note: 'Owner decision (D41): Denver decides; the state puts paper cups
+    on the Additional Materials List, collected city by city, and Denver confirms
+    it collects them.'
 - id: aluminum-pie-tray-denver
   case_type: state_vs_local
   verified: false
   query: aluminum pie tray
   location: Denver
   material: aluminum pie tray
-  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
-  review_note: Denver accepts it; the state draft lists aluminum foil and molded
-    containers as optional, not required.
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Aluminum catering and pie trays
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    - layer: state
+      quote: Other Aluminum Packaging (Foil and Foil Trays)
+      source: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
+      date_label: verified_on
+      date: '2026-12-06'
+    action:
+      disposition: recycling
+      preparation:
+      - quote: All items should be empty and free of food residue.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - empty
+        - residue
+  review_note: The state puts foil trays on the Additional Materials List; Denver
+    accepts them.
 - id: aerosol-can-denver
   case_type: state_vs_local
   verified: false
   query: aerosol can
   location: Denver
   material: aerosol can
-  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
-  review_note: The state draft lists aluminum and steel aerosol containers as
-    required; Denver's accepted page does not list them.
+  answer:
+    accepted_status: accepted
+    deciding_layer: state
+    layers:
+    - layer: local
+      quote: If an item is not listed, do not put it in the recycling.
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    - layer: state
+      quote: Steel Aerosol Containers (empty)
+      source: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
+      date_label: verified_on
+      date: '2026-12-06'
+    action:
+      disposition: recycling
+      preparation:
+      - quote: Steel Aerosol Containers (empty)
+        source: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
+        key_terms:
+        - empty
+  review_note: 'Owner decision (D41): the state decides. Aerosols are on the state''s
+    Minimum Recyclables List, and Denver''s page is silent on them rather than
+    refusing them; its catch-all line still travels as the local layer.'
 - id: juice-carton-denver
   case_type: state_vs_local
   verified: false
   query: juice carton
   location: Denver
   material: carton
-  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
-  review_note: Both appear to accept cartons; a state-and-local agreement case.
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Dairy milk, nut milk, and juice cartons (Tetra Pak packaging)
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    - layer: state
+      quote: Aseptic Cartons
+      source: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
+      date_label: verified_on
+      date: '2026-12-06'
+    action:
+      disposition: recycling
+      preparation:
+      - quote: Please ensure all containers are empty and free of food and liquid.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+        key_terms:
+        - empty
+  review_note: Juice cartons are aseptic (Tetra Pak) or gable-top; both are on
+    the state's Minimum Recyclables List. Quoted the aseptic row to match Denver's
+    Tetra Pak wording.
 - id: plastic-clamshell-denver
   case_type: state_vs_local
   verified: false
   query: plastic clamshell
   location: Denver
   material: plastic clamshell
-  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
-  review_note: Denver accepts clear clamshells; check the state's PET rigid categories.
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Clear "clam-shell" containers
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    - layer: state
+      quote: Clear PET Thermoform Containers (including Transparent Green or Blue)
+      source: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
+      date_label: verified_on
+      date: '2026-12-06'
+    action:
+      disposition: recycling
+      preparation:
+      - quote: All containers should be empty before recycling.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - empty
 - id: glass-jar-denver
   case_type: state_vs_local
   verified: false
   query: glass jar
   location: Denver
   material: glass jar
-  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
-  review_note: Both appear to accept; agreement case.
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Glass jars
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    - layer: state
+      quote: Clear or Colored Glass
+      source: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
+      date_label: verified_on
+      date: '2026-12-06'
+    action:
+      disposition: recycling
+      preparation:
+      - quote: Please ensure all containers are empty and free of food and liquid.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+        key_terms:
+        - empty
 - id: yogurt-cup-denver
   case_type: category_to_item
   verified: false
   query: yogurt cup
   location: Denver
   material: plastic cup
-  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
-  review_note: Maps to the state's PP (#5) containers, cups, lids category.
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Plastic cups
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    - layer: state
+      quote: Polypropylene (PP) Rigid Packaging Except Pails and Lids
+      source: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
+      date_label: verified_on
+      date: '2026-12-06'
+    action:
+      disposition: recycling
+      preparation:
+      - quote: All containers should be empty before recycling.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - empty
+  review_note: 'Owner decision (D41): Denver decides; the state list says what
+    may be collected city by city, and Denver confirms it collects plastic cups.
+    Note the state lists non-expanded PS yogurt containers as not collected, while
+    Denver accepts containers #1-6.'
 - id: detergent-jug-denver
   case_type: category_to_item
   verified: false
   query: laundry detergent jug
   location: Denver
   material: plastic jug
-  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
-  review_note: Maps to HDPE (#2) bottles, jugs and jars (pigmented).
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Detergent and softener containers
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    - layer: state
+      quote: Colored HDPE Bottles, Jars, and Jugs
+      source: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
+      date_label: verified_on
+      date: '2026-12-06'
+    action:
+      disposition: recycling
+      preparation:
+      - quote: All containers should be empty before recycling.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - empty
 - id: water-bottle-denver
   case_type: category_to_item
   verified: false
   query: plastic water bottle
   location: Denver
   material: plastic bottle
-  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
-  review_note: Maps to PET (#1) bottles (clear).
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Bottles for milk, juice, soda, and water
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    - layer: state
+      quote: Clear Polyethylene Terephthalate (PET) Bottles, Jars, Jugs, and Lids
+      source: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
+      date_label: verified_on
+      date: '2026-12-06'
+    action:
+      disposition: recycling
+      preparation:
+      - quote: All containers should be empty before recycling.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - empty
+      - quote: Do not crush items like plastic bottles or aluminum cans before
+          placing them in your cart.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+        key_terms:
+        - crush
 - id: newspaper-denver
   case_type: category_to_item
   verified: false
   query: newspaper
   location: Denver
-  material: newspaper
-  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
-  review_note: Maps to the state's Newspapers category.
+  material: paper
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: newspapers
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    - layer: state
+      quote: Newspaper, Newsprint
+      source: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
+      date_label: verified_on
+      date: '2026-12-06'
+    action:
+      disposition: recycling
 - id: cardboard-box-denver
   case_type: category_to_item
   verified: false
   query: amazon box
   location: Denver
   material: cardboard box
-  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
-  review_note: Maps to Corrugated Cardboard.
+  answer:
+    accepted_status: accepted
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Shipping and delivery boxes (flatten and cut to no larger than 2
+        ft x 2 ft)
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    - layer: state
+      quote: Corrugated Cardboard (except wax coated)
+      source: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
+      date_label: verified_on
+      date: '2026-12-06'
+    action:
+      disposition: recycling
+      preparation:
+      - quote: flatten and cut to no larger than 2 ft x 2 ft
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - flatten
+        - 2 ft
 - id: plant-pot-denver
   case_type: category_to_item
   verified: false
   query: plastic plant pot
   location: Denver
   material: plastic plant pot
-  answer: 'TODO: needs Colorado''s statewide list (Chapter 7 of CAA''s plan)'
-  review_note: Maps to nursery pots and trays (optional list only).
+  answer:
+    accepted_status: rejected
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: If an item is not listed, do not put it in the recycling.
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    - layer: state
+      quote: PP Nursery Containers (e.g., pots, trays, etc.)
+      source: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
+      date_label: verified_on
+      date: '2026-12-06'
+  review_note: 'Owner decision (D41): Denver decides. The state''s Additional
+    Materials List leaves nursery pots to each city, and Denver''s page does not
+    list them.'
