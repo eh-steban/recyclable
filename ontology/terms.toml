@@ -342,6 +342,26 @@ binds = [
 ]
 
 [[section.term]]
+name = "Preparation step"
+status = "proposed"
+definition = '''
+one instruction in a gold answer's action, quoted from its source, with the key terms (stems) a system answer must state for the action to match, and a polarity.
+'''
+binds = [
+  { kind = "symbol", ref = "backend/tests/regression/gold_set.py:PreparationStep" },
+]
+
+[[section.term]]
+name = "Polarity"
+status = "proposed"
+definition = '''
+whether a preparation step is something to do (`do`) or something not to do (`do_not`). A step's key terms match only an instruction of the same polarity, so "crush it" never satisfies "do not crush".
+'''
+binds = [
+  { kind = "symbol", ref = "backend/tests/regression/gold_set.py:PreparationStep" },
+]
+
+[[section.term]]
 name = "Ingestion report"
 status = "proposed"
 definition = '''

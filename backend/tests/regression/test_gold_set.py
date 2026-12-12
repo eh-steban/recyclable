@@ -138,6 +138,7 @@ def test_loader_reads_answer_and_refusal_cases(tmp_path: Path) -> None:
                                 "quote": "Rinse all containers.",
                                 "source": _URL,
                                 "key_terms": ["rinse"],
+                                "polarity": "do",
                             }
                         ],
                     },
@@ -160,6 +161,7 @@ def test_loader_reads_answer_and_refusal_cases(tmp_path: Path) -> None:
     assert answered.answer.action is not None
     assert answered.answer.action.disposition == "recycling"
     assert answered.answer.action.preparation[0].key_terms == ("rinse",)
+    assert answered.answer.action.preparation[0].polarity == "do"
     assert refused.id == "mattress-denver"
     assert refused.refusal is True
     assert refused.answer is None
@@ -387,6 +389,7 @@ def test_preparation_step_without_key_terms_names_question_id(
                         "quote": "Rinse all containers.",
                         "source": _URL,
                         "key_terms": [],
+                        "polarity": "do",
                     }
                 ],
             },
@@ -397,6 +400,84 @@ def test_preparation_step_without_key_terms_names_question_id(
 
     assert len(violations) == 1
     assert "no-terms-denver" in violations[0]
+
+
+def _step(**fields: object) -> dict[str, object]:
+    step: dict[str, object] = {
+        "quote": "Rinse all containers.",
+        "source": _URL,
+        "key_terms": ["rinse"],
+    }
+    step.update(fields)
+    return step
+
+
+def _case_with_steps(
+    case_id: str, steps: list[dict[str, object]]
+) -> dict[str, object]:
+    return _answer_case(
+        case_id,
+        answer={
+            "accepted_status": "accepted",
+            "deciding_layer": "local",
+            "layers": [_layer()],
+            "action": {"disposition": "recycling", "preparation": steps},
+        },
+    )
+
+
+def test_preparation_step_without_polarity_names_question_id(
+    tmp_path: Path,
+) -> None:
+    case = _case_with_steps("no-polarity-denver", [_step()])
+
+    violations = check_gold_answers(_load(tmp_path, [case]))
+
+    assert len(violations) == 1
+    assert "no-polarity-denver" in violations[0]
+    assert "step 1" in violations[0]
+
+
+def test_preparation_step_with_unknown_polarity_names_question_id(
+    tmp_path: Path,
+) -> None:
+    case = _case_with_steps(
+        "maybe-polarity-denver",
+        [_step(polarity="do"), _step(polarity="maybe")],
+    )
+
+    violations = check_gold_answers(_load(tmp_path, [case]))
+
+    assert len(violations) == 1
+    assert "maybe-polarity-denver" in violations[0]
+    assert "step 2" in violations[0]
+
+
+def test_preparation_steps_with_do_and_do_not_have_no_violation(
+    tmp_path: Path,
+) -> None:
+    case = _case_with_steps(
+        "both-polarities-denver",
+        [
+            _step(polarity="do"),
+            _step(
+                quote="Aluminum beverage cans",
+                key_terms=["crush"],
+                polarity="do_not",
+            ),
+        ],
+    )
+
+    assert check_gold_answers(_load(tmp_path, [case])) == []
+
+
+def test_polarity_that_is_not_a_string_names_question_id(
+    tmp_path: Path,
+) -> None:
+    case = _case_with_steps("bool-polarity-denver", [_step(polarity=True)])
+
+    with pytest.raises(GoldSetError, match="bool-polarity-denver"):
+        _load(tmp_path, [case])
 
 
 def test_conflicted_answer_with_layer_statuses_has_no_violation(

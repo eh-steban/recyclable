@@ -3,8 +3,8 @@
 Run: docker compose exec -e ANTHROPIC_API_KEY app-backend \
     pytest tests/regression/live_gold_baseline.py -s
 
-Prints the share correct, each gate's result, and the reading match. A
-missed gate is the baseline measurement, not a test failure.
+Prints the gold-set report (format_report). A missed gate is the
+baseline measurement, not a test failure.
 """
 
 import os

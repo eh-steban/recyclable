@@ -41,6 +41,7 @@ GOLD_STATUSES = frozenset({"accepted", "rejected", "conditional", "conflicted"})
 LAYER_STATUSES = frozenset({"accepted", "rejected", "conditional"})
 LAYERS = frozenset({"state", "local", "provider"})
 DATE_LABELS = frozenset({"effective", "verified_on"})
+POLARITIES = frozenset({"do", "do_not"})
 
 # The gold set's own dispositions (D31), each with the stem the scorer
 # looks for in an answer's action text.
@@ -72,6 +73,7 @@ class PreparationStep:
     quote: str
     source: str
     key_terms: tuple[str, ...]
+    polarity: str | None
 
 
 @dataclass(frozen=True)
@@ -220,6 +222,7 @@ def _parse_step(value: object, where: str, urls: set[str]) -> PreparationStep:
         quote=_str(raw, "quote", where) or "",
         source=_source_url(raw, where, urls),
         key_terms=tuple(cast(list[str], key_terms)),
+        polarity=_str(raw, "polarity", where),
     )
 
 
@@ -345,6 +348,11 @@ def _action_violations(qid: str, action: GoldAction) -> list[str]:
             violations.append(f"{qid}: preparation step {n} has no source")
         if not any(t.strip() for t in step.key_terms):
             violations.append(f"{qid}: preparation step {n} has no key term")
+        if step.polarity not in POLARITIES:
+            violations.append(
+                f"{qid}: preparation step {n} has no polarity"
+                + f" (do or do_not), got {step.polarity!r}"
+            )
     return violations
 
 

@@ -1,6 +1,8 @@
 # Source snapshots the gold quotes cite. Denver pages fetched 2026-12-02,
 # punctuation normalized to plain ASCII quotes. The state plan's tables
 # were extracted from its PDF on 2026-12-06, with ligatures replaced.
+# The 2025 Denver flyer is image-only: its text was transcribed from a
+# rendering of the PDF on 2026-12-11.
 sources:
 - url: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
   title: Accepted for Recycling - City and County of Denver
@@ -445,5 +447,36 @@ sources:
     Rigid Plastics PS Nursery Containers (e.g., pots, trays, etc.) Not Collected
 
     Rigid Plastics PVC (#3) - Rigid Items Not Collected
+
+    '
+- url: https://www.denvergov.org/files/assets/public/v/1/recycle-compost-and-trash/documents/2025-dont-waste-the-good-stuff-english.pdf
+  title: Don't Waste the Good Stuff! - City and County of Denver (2025 flyer)
+  checked_on: '2026-12-11'
+  text: 'Compost these items in your green cart. Food Scraps: Baked Goods, Coffee
+    Grounds, Dairy, Eggshells, Fruits & Vegetables, Meat & Bones, Prepared Food,
+    Spoiled or Moldy Food. Yard Debris: Branches, Brush, Flowers, Grass Clippings,
+    Leaves, Pinecones, Pine Needles, Weeds. Branches: 4 feet maximum, no larger
+    than 4 inches in diameter. Small CMA approved compostable bags accepted (3
+    gallons or less). No other packaging accepted in Denver''s green compost carts.
+
+
+    Recycle these items in your purple cart. Bottles & Cans: Aluminum & Steel
+    Cans, Glass Bottles, Plastic Bottles, Aerosol Cans. Boxes: Cardboard (flattened),
+    Food Boxes, Paper Towel Tubes, Non-Greasy Pizza Boxes. Paper: Food & Beverage
+    Cartons, Magazines, Mixed Paper, Newspaper, Paper Cups. Plastics: Containers,
+    Bottles, Tubs, Jugs, Jars. Please make sure all containers are empty, with
+    lids and caps removed.
+
+
+    NO! Bagged recyclables. NO! Clothing. NO! Compostable food serviceware or
+    packaging. NO! Construction debris. NO! Diapers. NO! Dryer lint. NO! Foil
+    bags. NO! Fuel canisters. NO! Pet waste. NO! Plastic bags. NO! Scrap metal
+    (bulky metals, cookware or hangers). NO! Styrofoam. NO! Trash. NO! Treated
+    or coated wood. NO! Tanglers (cords, hoses or chains). NO! Toys. NO! Used
+    toilet paper.
+
+
+    Questions? Scan the QR code, download the free Denver Trash and Recycling
+    App, call 311 (720-913-1311), or visit DenverGov.org/CartSmart
 
     '

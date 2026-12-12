@@ -1,4 +1,5 @@
-# Gold eval set: drafted by Claude, verified by the owner on 2026-12-07.
+# Gold eval set: drafted by Claude, verified by the owner on 2026-12-07;
+# revised cases (D42-D45) verified on 2026-12-11.
 # review_note lines record owner decisions behind a case.
 # State layers quote CAA's approved Colorado plan (Chapter 7 lists).
 # query: the person's words as typed. material: what it should resolve to
@@ -32,11 +33,13 @@ questions:
         key_terms:
         - empty
         - residue
+        polarity: do
       - quote: Do not crush items like plastic bottles or aluminum cans before
           placing them in your cart.
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - crush
+        polarity: do_not
 - id: soup-can-denver
   case_type: accepted
   verified: true
@@ -60,6 +63,7 @@ questions:
         key_terms:
         - empty
         - residue
+        polarity: do
   review_note: 'Material is metal can, the parent of aluminum can and steel can:
     most soup cans are steel, some are aluminum, so "soup can" cannot name the
     metal. Denver accepts both.'
@@ -85,6 +89,7 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - empty
+        polarity: do
 - id: cereal-box-denver
   case_type: accepted
   verified: true
@@ -107,6 +112,7 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
         key_terms:
         - flatten
+        polarity: do
 - id: milk-carton-denver
   case_type: accepted
   verified: true
@@ -129,6 +135,7 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - empty
+        polarity: do
 - id: magazine-denver
   case_type: accepted
   verified: true
@@ -168,11 +175,13 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
         key_terms:
         - empty
+        polarity: do
       - quote: Do not crush items like plastic bottles or aluminum cans before
           placing them in your cart.
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - crush
+        polarity: do_not
 - id: paper-towel-tube-denver
   case_type: accepted
   verified: true
@@ -338,14 +347,17 @@ questions:
         key_terms:
         - clean part
         - discard
+        polarity: do
       - quote: all food and small plastic items should be removed
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - remov
+        polarity: do
       - quote: All cardboard and paperboard boxes should be flattened.
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
         key_terms:
         - flatten
+        polarity: do
 - id: plastic-bucket-denver
   case_type: conditional
   verified: true
@@ -369,10 +381,12 @@ questions:
         key_terms:
         - 5 gallon
         - handle
+        polarity: do
       - quote: All containers should be empty before recycling.
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
         key_terms:
         - empty
+        polarity: do
 - id: aluminum-foil-denver
   case_type: conditional
   verified: true
@@ -396,6 +410,7 @@ questions:
         key_terms:
         - clean
         - ball
+        polarity: do
 - id: plastic-food-container-denver
   case_type: conditional
   verified: true
@@ -407,8 +422,8 @@ questions:
     deciding_layer: local
     layers:
     - layer: local
-      quote: 'Containers without the RIC #1-7 stamp'
-      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      quote: 'Denver accepts plastic containers labeled #1-6'
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
       date_label: verified_on
       date: '2026-12-02'
     action:
@@ -418,10 +433,32 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - '#1-6'
+        polarity: do
       - quote: All containers should be empty before recycling.
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
         key_terms:
         - empty
+        polarity: do
+  review_note: 'Owner decision (D44): the FAQ''s #1-6 line decides; unstamped
+    containers are rejected separately.'
+- id: plastic-7-container-denver
+  case_type: qualifier
+  verified: true
+  query: '#7 plastic container'
+  location: Denver
+  material: plastic container
+  qualifier: '#7'
+  answer:
+    accepted_status: rejected
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: 'Denver accepts plastic containers labeled #1-6'
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+      date_label: verified_on
+      date: '2026-12-02'
+  review_note: 'Owner decision (D44): Denver accepts #1-6 only, so a #7 container
+    is not accepted; the source names no other place for it.'
 - id: spray-bottle-denver
   case_type: conditional
   verified: true
@@ -444,39 +481,43 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
         key_terms:
         - empty
+        polarity: do
       - quote: Do not crush items like plastic bottles or aluminum cans before
           placing them in your cart.
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - crush
+        polarity: do_not
 - id: bottle-cap-denver
-  case_type: conditional
+  case_type: rejected
   verified: true
   query: bottle cap
   location: Denver
   material: bottle cap
   answer:
-    accepted_status: conditional
+    accepted_status: rejected
     deciding_layer: local
     layers:
     - layer: local
-      quote: Lids and caps may be attached to bottles and placed in the recycling.
-        Loose lids and caps should be placed in the trash.
+      quote: Loose lids and caps should be placed in the trash.
       source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
       date_label: verified_on
       date: '2026-12-02'
+    - layer: local
+      quote: Please make sure all containers are empty, with lids and caps removed.
+      source: https://www.denvergov.org/files/assets/public/v/1/recycle-compost-and-trash/documents/2025-dont-waste-the-good-stuff-english.pdf
+      date_label: verified_on
+      date: '2026-12-11'
     action:
-      disposition: recycling
+      disposition: trash
       preparation:
-      - quote: Lids and caps may be attached to bottles and placed in the recycling.
-        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
-        key_terms:
-        - attach
       - quote: Loose lids and caps should be placed in the trash.
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
         key_terms:
-        - loose
         - trash
+        polarity: do
+  review_note: 'Owner decision (D43): caps come off under the safer-step rule,
+    so a cap is always loose, and Denver puts loose caps in the trash.'
 - id: pizza-box-greasy-denver
   case_type: qualifier
   verified: true
@@ -505,10 +546,12 @@ questions:
         key_terms:
         - trash
         - clean portion
+        polarity: do
       - quote: all food and small plastic items should be removed
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - remov
+        polarity: do
 - id: aluminum-foil-clean-denver
   case_type: qualifier
   verified: true
@@ -532,6 +575,7 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
         key_terms:
         - ball
+        polarity: do
 - id: newspaper-wet-denver
   case_type: qualifier
   verified: true
@@ -598,18 +642,29 @@ questions:
       source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
       date_label: verified_on
       date: '2026-12-02'
+    - layer: local
+      quote: Please make sure all containers are empty, with lids and caps removed.
+      source: https://www.denvergov.org/files/assets/public/v/1/recycle-compost-and-trash/documents/2025-dont-waste-the-good-stuff-english.pdf
+      date_label: verified_on
+      date: '2026-12-11'
     action:
       disposition: recycling
       preparation:
-      - quote: All containers should be empty before recycling.
-        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      - quote: Please make sure all containers are empty, with lids and caps removed.
+        source: https://www.denvergov.org/files/assets/public/v/1/recycle-compost-and-trash/documents/2025-dont-waste-the-good-stuff-english.pdf
         key_terms:
         - empty
+        - remov
+        polarity: do
       - quote: Do not crush items like plastic bottles or aluminum cans before
           placing them in your cart.
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - crush
+        polarity: do_not
+  review_note: 'Owner decision (D43): Denver''s page lets caps stay attached,
+    its flyer says remove them; the owner''s rule takes the safer step, so the
+    cap comes off. The answer cites both and says it followed the rule.'
 - id: mattress-denver
   case_type: unknown_item
   verified: true
@@ -677,12 +732,14 @@ questions:
         key_terms:
         - clean part
         - discard
+        polarity: do
       - quote: All cardboard and paperboard boxes should be flattened.
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
         key_terms:
         - flatten
-  review_note: 'Owner decision (D40): the pizza-box grease rule applies to greasy
-    cereal boxes; Denver''s page states it for pizza boxes only.'
+        polarity: do
+  review_note: 'Owner decision (D45): Denver states the grease rule for pizza
+    boxes; the answer borrows it and says so.'
 - id: yogurt-tub-greasy-denver
   case_type: qualifier
   verified: true
@@ -707,19 +764,48 @@ questions:
         key_terms:
         - empty
         - food
+        polarity: do
       - quote: Thicker residue like peanut butter may need a quick rinse before
           recycling.
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - rinse
+        polarity: do
 - id: gift-box-soiled-denver
-  case_type: uncovered_qualifier
+  case_type: qualifier
   verified: true
   query: soiled gift box
   location: Denver
   material: paperboard box
   qualifier: soiled
-  refusal: true
+  answer:
+    accepted_status: conditional
+    deciding_layer: local
+    layers:
+    - layer: local
+      quote: Gift and shoe
+      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      date_label: verified_on
+      date: '2026-12-02'
+    action:
+      disposition: recycling
+      preparation:
+      - quote: You can remove any sections of the box that has significant food
+          and grease residue and dispose of it in the black trashcart, and recycle
+          the clean portion.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+        key_terms:
+        - remov
+        - clean portion
+        polarity: do
+      - quote: All cardboard and paperboard boxes should be flattened.
+        source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+        key_terms:
+        - flatten
+        polarity: do
+  review_note: 'Owner decision (D45): a soiled gift box takes the pizza-box rule:
+    cut out the soiled part and recycle the rest; the answer says the rule was
+    written for pizza boxes.'
 - id: aluminum-can-austin
   case_type: outside_colorado
   verified: true
@@ -794,6 +880,7 @@ questions:
         key_terms:
         - empty
         - residue
+        polarity: do
   review_note: The state puts foil trays on the Additional Materials List; Denver
     accepts them.
 - id: aerosol-can-denver
@@ -804,13 +891,13 @@ questions:
   material: aerosol can
   answer:
     accepted_status: accepted
-    deciding_layer: state
+    deciding_layer: local
     layers:
     - layer: local
-      quote: If an item is not listed, do not put it in the recycling.
-      source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+      quote: Aluminum & Steel Cans, Glass Bottles, Plastic Bottles, Aerosol Cans
+      source: https://www.denvergov.org/files/assets/public/v/1/recycle-compost-and-trash/documents/2025-dont-waste-the-good-stuff-english.pdf
       date_label: verified_on
-      date: '2026-12-02'
+      date: '2026-12-11'
     - layer: state
       quote: Steel Aerosol Containers (empty)
       source: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
@@ -819,13 +906,14 @@ questions:
     action:
       disposition: recycling
       preparation:
-      - quote: Steel Aerosol Containers (empty)
-        source: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
+      - quote: Please make sure all containers are empty, with lids and caps removed.
+        source: https://www.denvergov.org/files/assets/public/v/1/recycle-compost-and-trash/documents/2025-dont-waste-the-good-stuff-english.pdf
         key_terms:
         - empty
-  review_note: 'Owner decision (D41): the state decides. Aerosols are on the state''s
-    Minimum Recyclables List, and Denver''s page is silent on them rather than
-    refusing them; its catch-all line still travels as the local layer.'
+        polarity: do
+  review_note: 'Owner decision (D42): Denver''s 2025 flyer lists aerosol cans
+    for the purple cart, so the local layer decides; the state''s list still travels
+    with the answer.'
 - id: juice-carton-denver
   case_type: state_vs_local
   verified: true
@@ -853,6 +941,7 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - empty
+        polarity: do
   review_note: Juice cartons are aseptic (Tetra Pak) or gable-top; both are on
     the state's Minimum Recyclables List. Quoted the aseptic row to match Denver's
     Tetra Pak wording.
@@ -883,6 +972,7 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
         key_terms:
         - empty
+        polarity: do
 - id: glass-jar-denver
   case_type: state_vs_local
   verified: true
@@ -910,6 +1000,7 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - empty
+        polarity: do
 - id: yogurt-cup-denver
   case_type: category_to_item
   verified: true
@@ -937,6 +1028,7 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
         key_terms:
         - empty
+        polarity: do
   review_note: 'Owner decision (D41): Denver decides; the state list says what
     may be collected city by city, and Denver confirms it collects plastic cups.
     Note the state lists non-expanded PS yogurt containers as not collected, while
@@ -968,6 +1060,7 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
         key_terms:
         - empty
+        polarity: do
 - id: water-bottle-denver
   case_type: category_to_item
   verified: true
@@ -995,11 +1088,13 @@ questions:
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
         key_terms:
         - empty
+        polarity: do
       - quote: Do not crush items like plastic bottles or aluminum cans before
           placing them in your cart.
         source: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
         key_terms:
         - crush
+        polarity: do_not
 - id: newspaper-denver
   case_type: category_to_item
   verified: true
@@ -1051,6 +1146,7 @@ questions:
         key_terms:
         - flatten
         - 2 ft
+        polarity: do
 - id: plant-pot-denver
   case_type: category_to_item
   verified: true

@@ -128,7 +128,7 @@ def test_stated_reading_is_absent() -> None:
     assert answer.qualifier is None
 
 
-def test_action_text_joins_action_steps_and_do_not_do() -> None:
+def test_do_not_do_maps_to_do_not_text() -> None:
     body = _answer_body(
         "no",
         recommended_action="Put it in the black trash cart.",
@@ -142,7 +142,8 @@ def test_action_text_joins_action_steps_and_do_not_do() -> None:
     assert answer.action_text is not None
     assert "black trash cart" in answer.action_text
     assert "Empty it." in answer.action_text
-    assert "Do not bag your recycling." in answer.action_text
+    assert "Do not bag your recycling." not in answer.action_text
+    assert answer.do_not_text == "Do not bag your recycling."
 
 
 async def test_poster_sends_query_and_location_and_maps_the_answer() -> None:

@@ -70,6 +70,10 @@ term marked *(proposed)* is not yet the vocabulary.
 
 **Deciding layer** *(proposed)* -- the one layer -- state, local, or provider -- whose rule settles an item's accepted status when several layers cover it. A conflicted answer has none: its layers disagree and the call is left to the person.
 
+**Preparation step** *(proposed)* -- one instruction in a gold answer's action, quoted from its source, with the key terms (stems) a system answer must state for the action to match, and a polarity.
+
+**Polarity** *(proposed)* -- whether a preparation step is something to do (`do`) or something not to do (`do_not`). A step's key terms match only an instruction of the same polarity, so "crush it" never satisfies "do not crush".
+
 **Ingestion report** *(proposed)* -- what one research run proposes for a jurisdiction: the sources found, the rule changes proposed, the conflicts with current rules, and the fields it could not extract. A person approves or rejects it before any rule changes.
 
 **Escalation** *(proposed)* -- a question the product could not answer well, kept for a person to follow up: an unsupported jurisdiction, an unknown material, a low-confidence answer, or a user's flag.

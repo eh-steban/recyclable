@@ -85,8 +85,8 @@ def map_ask_response(status_code: int, body: object) -> SystemAnswer | None:
     action = [
         *_strings(wire.get("recommended_action")),
         *_strings(wire.get("preparation_steps")),
-        *_strings(wire.get("do_not_do")),
     ]
+    do_not = _strings(wire.get("do_not_do"))
     return SystemAnswer(
         refused=refused,
         accepted_status=status,
@@ -95,6 +95,7 @@ def map_ask_response(status_code: int, body: object) -> SystemAnswer | None:
         action_text=" ".join(action) if action else None,
         material=None,
         qualifier=None,
+        do_not_text=" ".join(do_not) if do_not else None,
     )
 
 
