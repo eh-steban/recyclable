@@ -1,7 +1,7 @@
 """Live baseline: today's POST /ask scored against the Colorado gold set.
 
 Run: docker compose exec -e ANTHROPIC_API_KEY app-backend \
-    pytest tests/regression/live_gold_baseline.py -s
+    pytest tests/regression/test_live_gold_baseline.py -s
 
 Prints the gold-set report (format_report). A missed gate is the
 baseline measurement, not a test failure.
@@ -17,7 +17,7 @@ from tests.regression.gold_baseline import baseline_client, post_question
 from tests.regression.gold_scoring import SystemAnswer, format_report, score_run
 from tests.regression.gold_set import load_gold_set
 
-# Not collected by a plain pytest run: name this file to run it.
+# Collected only when named on the command line (see conftest.py).
 if not os.environ.get("ANTHROPIC_API_KEY"):
     raise RuntimeError(
         "live gold baseline makes billable Sonnet + Haiku calls: "
