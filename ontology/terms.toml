@@ -319,6 +319,49 @@ binds = [
 ]
 
 [[section.term]]
+name = "Gold answer"
+status = "proposed"
+definition = '''
+the answer a gold eval question must get, verified by the owner against its source: the accepted status (or conflicted, when the layers disagree and none decides), the deciding layer, every layer that covers the item with its quote, source, and dated label, and the action when the source states one. A question that no source covers carries a gold refusal instead.
+'''
+distinct_from = [
+  { term = "Regression case", note = "a regression case pins one behavior of today's pipeline; a gold answer is the owner's verified truth the eval scores against" },
+]
+binds = [
+  { kind = "symbol", ref = "backend/tests/regression/gold_set.py:GoldAnswer" },
+]
+
+[[section.term]]
+name = "Deciding layer"
+status = "proposed"
+definition = '''
+the one layer -- state, local, or provider -- whose rule settles an item's accepted status when several layers cover it. A conflicted answer has none: its layers disagree and the call is left to the person.
+'''
+binds = [
+  { kind = "symbol", ref = "backend/tests/regression/gold_set.py:GoldAnswer" },
+]
+
+[[section.term]]
+name = "Preparation step"
+status = "proposed"
+definition = '''
+one instruction in a gold answer's action, quoted from its source, with the key terms (stems) a system answer must state for the action to match, and a polarity.
+'''
+binds = [
+  { kind = "symbol", ref = "backend/tests/regression/gold_set.py:PreparationStep" },
+]
+
+[[section.term]]
+name = "Polarity"
+status = "proposed"
+definition = '''
+whether a preparation step is something to do (`do`) or something not to do (`do_not`). A step's key terms match only an instruction of the same polarity, so "crush it" never satisfies "do not crush".
+'''
+binds = [
+  { kind = "symbol", ref = "backend/tests/regression/gold_set.py:PreparationStep" },
+]
+
+[[section.term]]
 name = "Ingestion report"
 status = "proposed"
 definition = '''

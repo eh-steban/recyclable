@@ -8,6 +8,7 @@ connectivity skips are handled by provision_test_db (root conftest).
 """
 
 from collections.abc import AsyncGenerator, Generator
+from pathlib import Path
 
 import httpx
 import pytest
@@ -64,3 +65,13 @@ async def asgi_client(
         base_url="http://testserver",
     ) as client:
         yield client
+
+
+def pytest_ignore_collect(collection_path: Path) -> bool | None:
+    """Skip the billable live baseline unless its file is named explicitly.
+
+    pytest does not consult this hook for paths given on the command line.
+    """
+    if collection_path.name == "test_live_gold_baseline.py":
+        return True
+    return None

@@ -1,0 +1,482 @@
+# Source snapshots the gold quotes cite. Denver pages fetched 2026-12-02,
+# punctuation normalized to plain ASCII quotes. The state plan's tables
+# were extracted from its PDF on 2026-12-06, with ligatures replaced.
+# The 2025 Denver flyer is image-only: its text was transcribed from a
+# rendering of the PDF on 2026-12-11.
+sources:
+- url: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+  title: Accepted for Recycling - City and County of Denver
+  checked_on: '2026-12-02'
+  text: 'NO PLASTIC BAGS of any kind allowed in the recycling. If you bag your
+    recycling, empty out all items and throw the bag away.
+
+    2 inches or larger: if an item is smaller than the palm of your hand, it''s
+    too small to recycle.
+
+    Lids and caps may be attached to bottles and placed in the recycling. Loose
+    lids and caps should be placed in the trash.
+
+    When in doubt, throw it out! If you''re not sure, check the Waste Directory
+    or the lists below. If an item is not listed, do not put it in the recycling.
+
+    Plastics. Accepted: Solid Waste accepts plastic containers, like bottles,
+    tubs, jugs, jars, and cups. All containers should be empty before recycling.
+    Containers include: Plastic cups; Bottles for milk, juice, soda, and water;
+    Shampoo and conditioner bottles; Detergent and softener containers; Buckets
+    up to 5 gallons (remove wire handle); Empty prescription bottles; Empty spray
+    bottles; Tubs for yogurt and margarine; Clear "clam-shell" containers.
+
+    Plastics. Not Accepted: Solid Waste does not accept plastic items that are
+    not containers, including: Plastic bags (grocery and trash bags); Soft plastics
+    (shrink wrap, bubble wrap, soft plastic packaging, bubble mailers); Bubble
+    wrap; Styrofoam® and packing peanuts; Wrappers, condiment packets, juice pouches,
+    and chip bags; Plastic buckets over 5 gallons (remove handle); Tangling items
+    like garden hoses and Christmas lights; Coffee pods and single-serving creamers;
+    "Compostable" packaging and containers; Containers without the RIC #1-7 stamp;
+    Plastic cutlery and straws.
+
+    Metals. Accepted: Aluminum beverage cans; Tin and steel cans, like soup, fruit,
+    vegetable, and pet food cans; Aluminum foil (clean and balled up); Aluminum
+    catering and pie trays. All items should be empty and free of food residue.
+
+    Metals. Not Accepted: Automotive parts; Scrap metal; Propane and other metal
+    tanks; Metal hangers; Pots and pans; Foil bags (ex. potato chip bags); Yogurt
+    lids.
+
+    Glass. Accepted: Beverage bottles; Glass jars.
+
+    Glass. Not Accepted: Window or automotive glass; Mirrors; Ceramics; Heat resistant
+    kitchen glass (ex. bakeware and measuring cups); Wine glasses; Light bulbs.
+
+    Cardboard & Paperboard. Accepted: All cardboard and paperboard boxes should
+    be flattened. Cereal and cracker boxes; Shipping and delivery boxes (flatten
+    and cut to no larger than 2 ft x 2 ft); Non-greasy pizza boxes (recycle the
+    clean part and discard the greasy or soiled portion); Dairy milk, nut milk,
+    and juice cartons (Tetra Pak packaging); Frozen food boxes; Gift and shoe
+    boxes; Hanging file folders; Milk cartons; Paper towel and toilet paper tubes.
+
+    Cardboard & Paperboard. Not Accepted: Foil-coated paperboard; Waxed cardboard.
+
+    Paper. Accepted: Mail: greeting cards, postcards, letters, envelopes, stationery,
+    brochures, direct mail; Office supplies: index cards, file folders, office
+    paper; School supplies: loose-leaf paper, copy and typing paper, note pads,
+    spiral notebooks (remove metal spirals); Additional materials: glossy ads,
+    phone books (remove plastic bags and non-paper inserts), magazines, newspapers,
+    coupons, coffee cups, paper bags. Stamps, staples, tape, sticky notes, and
+    plastic windows are accepted.
+
+    Paper. Not Accepted: Paper towels and napkins; Tissue paper; Bubble envelopes;
+    Shredded paper; Paper plates; Wet or greasy paper; Wrapping paper; Books;
+    Plastic or wax-line to-go containers.'
+- url: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Recycling-Service
+  title: Recycling Service - City and County of Denver
+  checked_on: '2026-12-02'
+  locator: FAQ
+  text: 'Can I recycle pizza boxes? Yes, non-greasy pizza boxes are recyclable.
+    A small amount of grease is acceptable, but all food and small plastic items
+    should be removed. You can remove any sections of the box that has significant
+    food and grease residue and dispose of it in the black trashcart, and recycle
+    the clean portion. Remember to use your best judgement, and "when in doubt,
+    throw it out!"
+
+    Do I need to look at #1-7 when recycling plastics? Maybe! Denver accepts plastic
+    containers labeled #1-6, including bottles, tubs, jugs, jars, and cups. If
+    it is not a container, it should not go in the recycling.That means that a
+    plastic fork with a #5 label is not accepted, because it''s not a container.
+
+    Should I crush plastic bottles or cans? Do not crush items like plastic bottles
+    or aluminum cans before placing them in your cart.
+
+    Why do I have to empty out bottles, cans, and jars? Recycling sorting and
+    processing cannot handle food residue and liquid. Please ensure all containers
+    are empty and free of food and liquid. Thicker residue like peanut butter
+    may need a quick rinse before recycling.'
+- url: https://circularactionalliance.org/s/CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf
+  title: Circular Action Alliance, Final Colorado Program Plan 2026-2030
+  checked_on: '2026-12-06'
+  locator: Chapter 7.2, Tables 21-23, pages 102-106
+  text: 'Table 21: Minimum Recyclables List and Collection Method
+
+    Material
+
+    Class Covered Material Category
+
+    Collection Method
+
+    Based on Solid
+
+    Waste Collection
+
+    Paper Paper for General Use (uncoated) Curbside
+
+    Paper Low grade Printing and Writing Paper (e.g., bulk mail, envelopes,
+
+    notebooks, cards)
+
+    Curbside
+
+    Paper Other Printed Paper (e.g., flyers, calendars, brochures) Curbside
+
+    Paper Newspaper, Newsprint Curbside
+
+    Paper Magazines and Other Coated Paper (e.g., catalogs) Curbside
+
+    Paper Bound Directories (e.g., telephone) Curbside
+
+    Paper Packaging Paper (e.g., brown Kraft or unprinted packaging
+
+    paper)
+
+    Curbside
+
+    Paper Corrugated Cardboard (except wax coated) Curbside
+
+    Paper Kraft Packaging (e.g., paper padded mailers, grocery bags) Curbside
+
+    Paper Paperboard Boxes and Packaging Curbside
+
+    Paper Molded Pulp Packaging excluding Food Service Ware (e.g., egg
+
+    cartons, other protective packaging)
+
+    Curbside
+
+    Paper Gable-Top Curbside
+
+    Paper Aseptic Cartons Curbside
+
+    Paper Non-Metalized Gift Wrap Curbside
+
+    Rigid
+
+    Plastics
+
+    Clear Polyethylene Terephthalate (PET) Bottles, Jars, Jugs, and
+
+    Lids (including Transparent Green or Blue)
+
+    Curbside
+
+    Rigid
+
+    Plastics
+
+    Clear PET Thermoform Containers (including Transparent
+
+    Green or Blue) (e.g., clamshell packaging for salads and other
+
+    food and non-food products. Other thermoformed PET
+
+    containers for berries and other fruits and vegetables, muffins,
+
+    egg cartons)
+
+    Curbside
+
+    Rigid
+
+    Plastics
+
+    Natural High-density Polyethylene (HDPE) Bottles, Jars, and
+
+    Jugs
+
+    Curbside
+
+    Rigid
+
+    Plastics
+
+    Colored HDPE Bottles, Jars, and Jugs Curbside
+
+    Rigid
+
+    Plastics
+
+    Other Rigid Polyethylene (PE) Packaging (e.g., ice cream /
+
+    butter containers) Except Pails and Lids and Squeezable
+
+    Curbside
+
+    Rigid
+
+    Plastics
+
+    Polypropylene (PP) Rigid Packaging Except Pails and Lids (e.g.,
+
+    deli containers, cleaning products)
+
+    Curbside
+
+    Rigid
+
+    Plastics
+
+    Large HDPE and PP Pails and Lids (e.g., cat litter) Curbside
+
+    Metal Steel Aerosol Containers (empty) Curbside or Drop-
+
+    off
+
+    Metal Steel Containers Curbside
+
+    Metal Aluminum Aerosol Containers (empty) Curbside or Drop-
+
+    off
+
+    Metal Aluminum Non-Beverage Containers Curbside
+
+    Metal Aluminum - Beverage Containers Curbside
+
+    Metal Metal – Small Format (e.g., metal closures, staples, and other
+
+    packaging elements)
+
+    Curbside
+
+    Glass Clear or Colored Glass Curbside or Drop-
+
+    off
+
+    Table 22: Additional Materials List and Solid Waste Collection Methods Based
+    on Collection of
+
+    Solid Waste in a Geographic Area
+
+    Material
+
+    Class Covered Material Category Collection Method
+
+    Paper Paper – Small Format Curbside, Drop off,
+
+    or Other Means
+
+    Paper Molded Pulp Food Service Ware (e.g., take-out “clamshells”) Curbside,
+    Drop off,
+
+    or Other Means
+
+    Paper Paper Cups, Coated and Uncoated Curbside, Drop off,
+
+    or Other Means
+
+    Paper Other Polycoated Packaging (e.g., some freezer and butter
+
+    boxes)
+
+    Curbside, Drop off,
+
+    or Other Means
+
+    Paper Paper Laminate (e.g., paper/aluminum wrappers, poly-lined deli
+
+    wrap, and other plastic-coated paper wrappers, including
+
+    burger wraps)
+
+    Curbside, Drop off,
+
+    or Other Means
+
+    Paper Paper cans (spiral-wound containers) with steel ends Curbside, Drop
+    off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    Colored Opaque PET Bottles, Jars and Jugs Curbside, Drop off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    Colored Opaque PET Thermoform Containers (e.g., blue food
+
+    tray, white yoghurt tub)
+
+    Curbside, Drop off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    PET (#1) - Other Rigid Items Curbside, Drop off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    PE Squeeze Tubes (e.g., toothpaste, lotions/sunscreens) Curbside, Drop off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    LDPE (#4) – Bottles, Jugs, and Jars Curbside, Drop off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    LDPE (#4) – Other Rigid Items Curbside, Drop off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    HDPE Colored Nursery Containers (e.g., pots, trays, etc.) Curbside, Drop off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    PP Nursery Containers (e.g., pots, trays, etc.) Curbside, Drop off,
+
+    or Other Means
+
+    Rigid
+
+    Plastics
+
+    White Expanded Polystyrene (e.g., television or electronics
+
+    packaging, takeout food containers and cups)
+
+    Drop off, or Other
+
+    Means
+
+    Flexible
+
+    Plastics
+
+    LDPE/HDPE Film (e.g., monoPE recycle compatible pouches) Curbside, Drop off,
+
+    or Other Means
+
+    Metal Other Aluminum Packaging (Foil and Foil Trays) Curbside, Drop off,
+
+    or Other Means
+
+    Metal Other Metal Packaging (e.g., clips, strapping) Curbside, Drop off,
+
+    or Other Means
+
+    Table 23: Covered Materials on Neither the MRL nor AML
+
+    Material Class Covered Material Category Collection Method
+
+    Compostable Flexible plastic (certified compostable) Not Collected
+
+    Compostable Paper (certified compostable) Not Collected
+
+    Compostable Rigid plastic (certified compostable) Not Collected
+
+    Flexible Plastics Multi-material Films, Non-mono material Pouches, Other
+
+    Flexible Packaging
+
+    Not Collected
+
+    Flexible Plastics PET Film Not Collected
+
+    Flexible Plastics PLA, PHA, PHB - Plastic Film (not-certified compostable)
+    Not Collected
+
+    Flexible Plastics PP Film (includes monoPP recycle compatible pouches) Not
+    Collected
+
+    Flexible Plastics PP Woven Film (e.g., pet food bags) Not Collected
+
+    Flexible Plastics PVC Film (e.g., linen packaging, labels) Not Collected
+
+    Glass Ceramic, Porcelain, Pyrex and Other Glass-Like Material Not Collected
+
+    Other Antifreeze Containers Not Collected
+
+    Other Motor Oil Containers Not Collected
+
+    Other Paint Containers Not Collected
+
+    Other Pesticide Containers Not Collected
+
+    Other Plastic - Small Format Not Collected
+
+    Other Pressurized Cylinders (not including aerosols) Not Collected
+
+    Other Rubber Packaging (e.g., stopper) Not Collected
+
+    Other Solvent Containers Not Collected
+
+    Other Textile Packaging (e.g., cloth bags, burlap sacks) Not Collected
+
+    Other Wood Packaging (e.g., clementine box) Not Collected
+
+    Paper Paper - Small Format Not Collected
+
+    Paper Wax Coated Corrugated Cardboard Not Collected
+
+    Rigid Plastics Colored Expanded PS (e.g., meat trays, egg cartons) Not Collected
+
+    Rigid Plastics Non-Expanded PS (e.g., egg cartons, clamshell containers,
+
+    cups/plates/bowls, yogurt containers, clear rigid trays)
+
+    Not Collected
+
+    Rigid Plastics PLA, PHA, PHB (non-certified compostable) Not Collected
+
+    Rigid Plastics PS Nursery Containers (e.g., pots, trays, etc.) Not Collected
+
+    Rigid Plastics PVC (#3) - Rigid Items Not Collected
+
+    '
+- url: https://www.denvergov.org/files/assets/public/v/1/recycle-compost-and-trash/documents/2025-dont-waste-the-good-stuff-english.pdf
+  title: Don't Waste the Good Stuff! - City and County of Denver (2025 flyer)
+  checked_on: '2026-12-11'
+  text: 'Compost these items in your green cart. Food Scraps: Baked Goods, Coffee
+    Grounds, Dairy, Eggshells, Fruits & Vegetables, Meat & Bones, Prepared Food,
+    Spoiled or Moldy Food. Yard Debris: Branches, Brush, Flowers, Grass Clippings,
+    Leaves, Pinecones, Pine Needles, Weeds. Branches: 4 feet maximum, no larger
+    than 4 inches in diameter. Small CMA approved compostable bags accepted (3
+    gallons or less). No other packaging accepted in Denver''s green compost carts.
+
+
+    Recycle these items in your purple cart. Bottles & Cans: Aluminum & Steel
+    Cans, Glass Bottles, Plastic Bottles, Aerosol Cans. Boxes: Cardboard (flattened),
+    Food Boxes, Paper Towel Tubes, Non-Greasy Pizza Boxes. Paper: Food & Beverage
+    Cartons, Magazines, Mixed Paper, Newspaper, Paper Cups. Plastics: Containers,
+    Bottles, Tubs, Jugs, Jars. Please make sure all containers are empty, with
+    lids and caps removed.
+
+
+    NO! Bagged recyclables. NO! Clothing. NO! Compostable food serviceware or
+    packaging. NO! Construction debris. NO! Diapers. NO! Dryer lint. NO! Foil
+    bags. NO! Fuel canisters. NO! Pet waste. NO! Plastic bags. NO! Scrap metal
+    (bulky metals, cookware or hangers). NO! Styrofoam. NO! Trash. NO! Treated
+    or coated wood. NO! Tanglers (cords, hoses or chains). NO! Toys. NO! Used
+    toilet paper.
+
+
+    Questions? Scan the QR code, download the free Denver Trash and Recycling
+    App, call 311 (720-913-1311), or visit DenverGov.org/CartSmart
+
+    '
