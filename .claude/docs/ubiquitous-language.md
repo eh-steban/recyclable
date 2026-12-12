@@ -66,6 +66,10 @@ term marked *(proposed)* is not yet the vocabulary.
 
 **Regression case** *(proposed)* -- a query with the answer it must produce: the expected material, accepted status, and disposition, whether it must cite a source, and whether it must be refused. The regression suite runs every case.
 
+**Gold answer** *(proposed)* -- the answer a gold eval question must get, verified by the owner against its source: the accepted status (or conflicted, when the layers disagree and none decides), the deciding layer, every layer that covers the item with its quote, source, and dated label, and the action when the source states one. A question that no source covers carries a gold refusal instead.
+
+**Deciding layer** *(proposed)* -- the one layer -- state, local, or provider -- whose rule settles an item's accepted status when several layers cover it. A conflicted answer has none: its layers disagree and the call is left to the person.
+
 **Ingestion report** *(proposed)* -- what one research run proposes for a jurisdiction: the sources found, the rule changes proposed, the conflicts with current rules, and the fields it could not extract. A person approves or rejects it before any rule changes.
 
 **Escalation** *(proposed)* -- a question the product could not answer well, kept for a person to follow up: an unsupported jurisdiction, an unknown material, a low-confidence answer, or a user's flag.
