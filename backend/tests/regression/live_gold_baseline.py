@@ -9,6 +9,7 @@ baseline measurement, not a test failure.
 
 import os
 
+import httpx
 import pytest
 
 from src.main import app
@@ -21,6 +22,24 @@ if not os.environ.get("ANTHROPIC_API_KEY"):
     raise RuntimeError(
         "live gold baseline makes billable Sonnet + Haiku calls: "
         + "set ANTHROPIC_API_KEY"
+    )
+
+# /ask turns a failed model call into an "unknown" answer, which scores as
+# a refusal, so an unreachable API would pass as a run of refusals.
+try:
+    _reply = httpx.get(
+        "https://api.anthropic.com/v1/models",
+        headers={
+            "x-api-key": os.environ["ANTHROPIC_API_KEY"],
+            "anthropic-version": "2023-06-01",
+        },
+        timeout=15,
+    )
+except httpx.TransportError as exc:
+    raise RuntimeError(f"cannot reach the Anthropic API: {exc}") from exc
+if _reply.status_code != 200:
+    raise RuntimeError(
+        f"the Anthropic API answered {_reply.status_code}: check the key"
     )
 
 
