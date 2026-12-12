@@ -57,7 +57,7 @@ binds = [
 name = "Material"
 status = "proposed"
 definition = '''
-a kind of thing a person wants to get rid of, such as a glass beverage bottle. Has one canonical name, a slug, a category, and optionally a parent material. What a person types is matched to a material through its aliases.
+a kind of thing a person wants to get rid of, such as a glass bottle or an aluminum can. It is named by what it is made of and its form, not by what it held or how it was used: those are qualifiers. Has one canonical name, a slug, a category, and optionally a parent material. What a person types is matched to a material through its aliases.
 '''
 also_called = ["item"]
 distinct_from = [
@@ -72,7 +72,7 @@ binds = [
 name = "Material alias"
 status = "proposed"
 definition = '''
-one word or phrase people use for a material ("milk jug", "bubble mailer"), with a weight: a higher weight is a stronger match. Normalization matches a query against aliases to find the material meant.
+one word or phrase people use for a material ("milk jug", "bubble mailer"), with a weight: a higher weight is a stronger match. Normalization matches a query against aliases to find the material meant. An alias may name what the item held or was used for when that never changes the answer ("milk carton" and "juice carton" for carton).
 '''
 binds = [
   { kind = "table", ref = "material_aliases" },
@@ -83,10 +83,10 @@ binds = [
 name = "Qualifier"
 status = "proposed"
 definition = '''
-a word in a query that describes the state of the material rather than naming it ("greasy", "wet", "loose", "empty"), and that may change the answer. A qualifier is recognized only when some rule's exception or condition mentions it; a word that matches no material, alias, or known qualifier is shown in the answer as unrecognized.
+a word in a query that describes the material rather than naming it: its state ("greasy", "wet", "loose", "empty") or what it held, when that may change how it is handled ("food"), and that may change the answer. A query is matched against aliases first; the words a matched alias covers are not qualifiers. A qualifier is recognized only when some rule's exception or condition mentions it; a word that matches no material, alias, or known qualifier is shown in the answer as unrecognized.
 '''
 distinct_from = [
-  { term = "Material alias", note = "an alias names the material; a qualifier describes its state" },
+  { term = "Material alias", note = "an alias names the material; a qualifier describes its state or use" },
 ]
 
 [[section.term]]
