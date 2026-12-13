@@ -1,0 +1,58 @@
+"""Fakes for the SourceFetcher and SourceReader ports."""
+
+from typing import final
+
+from src.domain.ingestion.source_fetcher import (
+    FetchError,
+    SourceFetchResult,
+    SourceReading,
+    UnreadableSourceError,
+)
+
+
+@final
+class FakeSourceFetcher:
+    """Serves a fixed body for every address, or refuses every fetch."""
+
+    def __init__(
+        self,
+        body: bytes = b"",
+        *,
+        content_type: str = "text/plain",
+        refusal: FetchError | None = None,
+    ) -> None:
+        self._body = body
+        self._content_type = content_type
+        self._refusal = refusal
+        self.fetched: list[str] = []
+
+    def fetch(self, url: str) -> SourceFetchResult:
+        self.fetched.append(url)
+        if self._refusal is not None:
+            raise self._refusal
+        return SourceFetchResult(
+            url=url, body=self._body, content_type=self._content_type
+        )
+
+
+@final
+class PlainTextReader:
+    """Reads any fetched body as UTF-8 text with a fixed title."""
+
+    def __init__(self, title: str | None = None) -> None:
+        self._title = title
+
+    def read(self, fetched: SourceFetchResult) -> SourceReading:
+        return SourceReading(title=self._title, text=fetched.body.decode())
+
+
+@final
+class RefusingReader:
+    """Refuses every fetched body, as a reader meeting a format it lacks."""
+
+    def __init__(self, refusal: UnreadableSourceError) -> None:
+        self._refusal = refusal
+
+    def read(self, fetched: SourceFetchResult) -> SourceReading:
+        _ = fetched
+        raise self._refusal

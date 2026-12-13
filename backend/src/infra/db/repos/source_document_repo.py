@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from src.domain.exceptions import SourceUrlImmutableError
 from src.domain.knowledge_base.jurisdiction import JurisdictionId
 from src.domain.knowledge_base.source import SourceDocument, SourceId
 from src.infra.db.models.source_document import SourceDocumentORM
@@ -30,7 +31,22 @@ class PgSourceDocumentRepo:
         return SourceId(uuid.uuid4())
 
     def save(self, source: SourceDocument) -> None:
+        """Insert, or update the row with this id; its address never changes.
+
+        Raises SourceUrlImmutableError when the id is stored at another
+        address (INV-DATA-003), and DuplicateAggregateError when another
+        source is stored at this address.
+        """
         logger.debug("saving source_document url=%s", source.url)
+        stored_url = self._session.execute(
+            select(SourceDocumentORM.url).where(
+                SourceDocumentORM.id == source.id.value
+            )
+        ).scalar_one_or_none()
+        if stored_url is not None and stored_url != source.url:
+            raise SourceUrlImmutableError(
+                str(source.id), stored_url, source.url
+            )
         stmt = (
             insert(SourceDocumentORM)
             .values(
@@ -48,7 +64,6 @@ class PgSourceDocumentRepo:
             .on_conflict_do_update(
                 index_elements=["id"],
                 set_={
-                    "url": source.url,
                     "title": source.title,
                     "authority_level": source.authority_level,
                     "fetched_at": source.fetched_at,
@@ -57,10 +72,13 @@ class PgSourceDocumentRepo:
                     "source_text_hash": source.source_text_hash,
                     "last_reviewed_at": source.last_reviewed_at,
                 },
-                # Only update when content hash actually changed.
+                # Only update on a new text or a new read (AC-19).
                 where=(
-                    SourceDocumentORM.source_text_hash
-                    != source.source_text_hash
+                    (
+                        SourceDocumentORM.source_text_hash
+                        != source.source_text_hash
+                    )
+                    | (SourceDocumentORM.fetched_at != source.fetched_at)
                 ),
             )
         )
@@ -73,6 +91,12 @@ class PgSourceDocumentRepo:
         if row is None:
             return None
         return self._to_domain(row)
+
+    def find_by_url(self, url: str) -> SourceDocument | None:
+        logger.debug("find_by_url url=%s", url)
+        stmt = select(SourceDocumentORM).where(SourceDocumentORM.url == url)
+        row = self._session.execute(stmt).scalar_one_or_none()
+        return None if row is None else self._to_domain(row)
 
     def find_for_jurisdiction(
         self, jurisdiction_id: JurisdictionId

@@ -3,7 +3,7 @@
 Implements both RetrievalLLM (Sonnet, user path) and
 MaterialNormalizerLLM (Haiku, normalizer fallback).
 
-INV-LLM-005: model IDs are pinned as module-level constants.
+Model IDs are pinned as module-level constants.
 No caller passes a model parameter.
 
 reportAny / reportExplicitAny are disabled here: LLM JSON responses

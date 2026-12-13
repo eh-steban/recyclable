@@ -67,11 +67,16 @@ async def asgi_client(
         yield client
 
 
+_LIVE_EVALS = frozenset(
+    {"test_live_gold_baseline.py", "test_live_extraction_eval.py"}
+)
+
+
 def pytest_ignore_collect(collection_path: Path) -> bool | None:
-    """Skip the billable live baseline unless its file is named explicitly.
+    """Skip the billable live evals unless a file is named explicitly.
 
     pytest does not consult this hook for paths given on the command line.
     """
-    if collection_path.name == "test_live_gold_baseline.py":
+    if collection_path.name in _LIVE_EVALS:
         return True
     return None

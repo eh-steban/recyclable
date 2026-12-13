@@ -299,6 +299,42 @@ def test_missing_preparation_step_is_a_wrong_field() -> None:
     assert report.wrong_fields == ("glass-jar: preparation steps",)
 
 
+def test_unscored_preparation_leaves_reworded_steps_out_of_fields_right() -> (
+    None
+):
+    output = [
+        _output("glass jar", "Glass jars", preparation=("Take the lid off",))
+    ]
+
+    report = score_extraction(_set((_JAR,)), output, score_preparation=False)
+
+    assert report.wrong_fields == ()
+    assert (report.fields_right.count, report.fields_right.total) == (2, 2)
+    assert report.preparation_scored is False
+    assert report.clears_bar
+
+
+def test_unscored_preparation_still_counts_status_and_disposition() -> None:
+    output = [_output("glass jar", "Glass jars", disposition="trash")]
+
+    report = score_extraction(_set((_JAR,)), output, score_preparation=False)
+
+    assert report.wrong_fields == ("glass-jar: disposition",)
+    assert (report.fields_right.count, report.fields_right.total) == (1, 2)
+
+
+def test_report_text_says_when_preparation_is_unscored() -> None:
+    output = [_output("glass jar", "Glass jars")]
+
+    scored = format_report(score_extraction(_set((_JAR,)), output))
+    unscored = format_report(
+        score_extraction(_set((_JAR,)), output, score_preparation=False)
+    )
+
+    assert "Preparation steps: unscored" not in scored
+    assert "Preparation steps: unscored until anchoring (Story 3)" in unscored
+
+
 def test_extra_preparation_step_is_a_wrong_field() -> None:
     output = [
         _output("glass jar", "Glass jars", preparation=("Remove lids", "Rinse"))

@@ -3,7 +3,16 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text, text
+from sqlalchemy import (
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -12,6 +21,10 @@ from src.infra.db.models.base import Base
 
 class SourceDocumentORM(Base):
     __tablename__: str = "source_documents"
+    # One stored source per address (INV-OPS-002).
+    __table_args__: tuple[Index, ...] = (
+        Index("uq_source_documents_url", "url", unique=True),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),

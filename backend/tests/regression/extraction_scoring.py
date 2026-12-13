@@ -73,6 +73,7 @@ class ExtractionReport:
     wrong_fields: tuple[str, ...]
     aliases_found_ids: tuple[str, ...]
     aliases_missed_ids: tuple[str, ...]
+    preparation_scored: bool = True
 
     @property
     def clears_bar(self) -> bool:
@@ -238,12 +239,18 @@ def _preparation_right(expected: ExpectedRule, rule: ExtractedRule) -> bool:
     )
 
 
-def _wrong_fields(expected: ExpectedRule, rule: ExtractedRule) -> list[str]:
-    checks = (
+def _wrong_fields(
+    expected: ExpectedRule,
+    rule: ExtractedRule,
+    *,
+    score_preparation: bool = True,
+) -> list[str]:
+    checks = [
         ("accepted status", expected.accepted_status == rule.accepted_status),
         ("disposition", expected.disposition == rule.disposition),
-        ("preparation steps", _preparation_right(expected, rule)),
-    )
+    ]
+    if score_preparation:
+        checks.append(("preparation steps", _preparation_right(expected, rule)))
     return [f"{expected.id}: {name}" for name, right in checks if not right]
 
 
@@ -263,7 +270,13 @@ def score_extraction(
     extraction_set: ExtractionSet,
     rules: Sequence[ExtractedRule],
     aliases: Sequence[ExtractedAlias] = (),
+    *,
+    score_preparation: bool = True,
 ) -> ExtractionReport:
+    """Scores an output; `score_preparation=False` leaves steps out of
+    fields right, for model output whose steps are reworded until
+    anchoring (Story 3) finds their passages.
+    """
     pairs, invented = _match_rules(extraction_set.rules, rules)
     matched_ids = {expected.id for expected, _ in pairs}
     unanchored = tuple(
@@ -274,8 +287,11 @@ def score_extraction(
     wrong = tuple(
         field
         for expected, rule in pairs
-        for field in _wrong_fields(expected, rule)
+        for field in _wrong_fields(
+            expected, rule, score_preparation=score_preparation
+        )
     )
+    fields_per_pair = 3 if score_preparation else 2
     found_aliases = {
         expected.id
         for expected in extraction_set.aliases
@@ -289,7 +305,10 @@ def score_extraction(
         unanchored=unanchored,
         anchored=Share(len(rules) - len(unanchored), len(rules)),
         found=Share(len(pairs), len(extraction_set.rules)),
-        fields_right=Share(3 * len(pairs) - len(wrong), 3 * len(pairs)),
+        fields_right=Share(
+            fields_per_pair * len(pairs) - len(wrong),
+            fields_per_pair * len(pairs),
+        ),
         wrong_fields=wrong,
         aliases_found_ids=tuple(
             a.id for a in extraction_set.aliases if a.id in found_aliases
@@ -297,6 +316,7 @@ def score_extraction(
         aliases_missed_ids=tuple(
             a.id for a in extraction_set.aliases if a.id not in found_aliases
         ),
+        preparation_scored=score_preparation,
     )
 
 
@@ -329,6 +349,11 @@ def _share(name: str, share: Share, threshold: float) -> str:
 def format_report(report: ExtractionReport) -> str:
     aliases_found = len(report.aliases_found_ids)
     aliases_missed = len(report.aliases_missed_ids)
+    unscored = (
+        []
+        if report.preparation_scored
+        else ["Preparation steps: unscored until anchoring (Story 3)"]
+    )
     return "\n".join(
         [
             f"Invented rules: {len(report.invented)}"
@@ -339,6 +364,7 @@ def format_report(report: ExtractionReport) -> str:
             f"Unanchored: {_rules(report.unanchored)}",
             _share("Fields right", report.fields_right, MIN_FIELDS_RIGHT_SHARE),
             f"Wrong fields: {_listed(report.wrong_fields)}",
+            *unscored,
             f"Aliases (beside the bar): {aliases_found} found,"
             + f" {aliases_missed} missed: {_listed(report.aliases_missed_ids)}",
             f"Bar: {'PASS' if report.clears_bar else 'FAIL'}",

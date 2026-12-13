@@ -21,3 +21,6 @@ class MemSourceRepo(InMemoryRepo[SourceDocument, SourceId]):
             for s in self._store.values()
             if s.jurisdiction_id == jurisdiction_id
         ]
+
+    def find_by_url(self, url: str) -> SourceDocument | None:
+        return next((s for s in self._store.values() if s.url == url), None)

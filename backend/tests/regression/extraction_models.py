@@ -1,0 +1,137 @@
+"""Scoring one model's extraction, and the per-model report it feeds.
+
+The report file is what `model_choice.models_clearing_bar` reads: its
+`models` entries carry `model_id`, `clears_bar` and `preparation_scored`.
+`clears_bar` is D6's full bar, so it is false while preparation steps go
+unscored; `clears_bar_without_preparation` keeps the two-field result as
+a diagnostic.
+"""
+
+import json
+from dataclasses import dataclass
+from datetime import date
+
+from src.domain.ingestion.extraction_llm import DISPOSITION_WORDS, Extraction
+from tests.regression.extraction_scoring import (
+    ExtractedAlias as ScoredAlias,
+)
+from tests.regression.extraction_scoring import (
+    ExtractedRule as ScoredRule,
+)
+from tests.regression.extraction_scoring import (
+    ExtractionReport,
+    Share,
+    score_extraction,
+)
+from tests.regression.extraction_set import ExtractionSet
+
+_WORDS = {disposition: word for word, disposition in DISPOSITION_WORDS.items()}
+
+
+def scored_output(
+    extraction: Extraction, source_url: str
+) -> tuple[list[ScoredRule], list[ScoredAlias]]:
+    """An extraction as the scorer reads it.
+
+    Until anchoring (Story 3) finds each rule's passage, the model's
+    source wording stands in for the quote: the stated support is
+    reworded, so it would never lie in the source.
+    """
+    rules = [
+        ScoredRule(
+            source=source_url,
+            material=rule.material,
+            quote=rule.source_wording,
+            accepted_status=rule.accepted_status.value,
+            disposition=_WORDS[rule.disposition],
+            preparation=rule.steps,
+            effective_from=rule.effective_from,
+            qualifier=rule.qualifier,
+        )
+        for rule in extraction.rules
+    ]
+    children = {parent.name: parent.children for parent in extraction.parents}
+    aliases = [
+        ScoredAlias(
+            source=source_url,
+            alias=alias.alias,
+            material=alias.material,
+            children=children.get(alias.material, ()),
+        )
+        for alias in extraction.aliases
+    ]
+    return rules, aliases
+
+
+def score_model_output(
+    extraction_set: ExtractionSet, extraction: Extraction, source_url: str
+) -> ExtractionReport:
+    """One model's extraction scored, its reworded steps left unscored."""
+    rules, aliases = scored_output(extraction, source_url)
+    return score_extraction(
+        extraction_set, rules, aliases, score_preparation=False
+    )
+
+
+def for_source(extraction_set: ExtractionSet, url: str) -> ExtractionSet:
+    """The eval set narrowed to the cases of one source."""
+    return ExtractionSet(
+        rules=tuple(r for r in extraction_set.rules if r.source == url),
+        aliases=tuple(a for a in extraction_set.aliases if a.source == url),
+        catch_alls=tuple(
+            c for c in extraction_set.catch_alls if c.source == url
+        ),
+        sources=tuple(s for s in extraction_set.sources if s.url == url),
+    )
+
+
+def _share(share: Share) -> dict[str, int]:
+    return {"count": share.count, "total": share.total}
+
+
+@dataclass(frozen=True)
+class ModelResult:
+    model_id: str
+    report: ExtractionReport | None
+    error: str | None = None
+
+    def entry(self) -> dict[str, object]:
+        if self.report is None:
+            return {
+                "model_id": self.model_id,
+                "clears_bar": False,
+                "error": self.error,
+            }
+        return {
+            "model_id": self.model_id,
+            "clears_bar": (
+                self.report.clears_bar and self.report.preparation_scored
+            ),
+            "clears_bar_without_preparation": self.report.clears_bar,
+            "invented": len(self.report.invented),
+            "missed": list(self.report.missed_ids),
+            "found": _share(self.report.found),
+            "anchored": _share(self.report.anchored),
+            "fields_right": _share(self.report.fields_right),
+            "preparation_scored": self.report.preparation_scored,
+            "aliases_found": len(self.report.aliases_found_ids),
+            "aliases_missed": list(self.report.aliases_missed_ids),
+        }
+
+
+def model_report(
+    results: list[ModelResult],
+    *,
+    source_url: str,
+    prompt_version: str,
+    scored_on: date,
+) -> str:
+    return json.dumps(
+        {
+            "source": source_url,
+            "prompt_version": prompt_version,
+            "scored_on": scored_on.isoformat(),
+            "models": [result.entry() for result in results],
+        },
+        indent=2,
+    )

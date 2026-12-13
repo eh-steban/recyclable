@@ -1,0 +1,200 @@
+"""Run ingestion on a registered source and print its pending batch.
+
+Usage::
+
+    python -m src.cli ingest --source <url>
+
+Fetches the registered address (INV-LLM-006), reads it into text, asks
+the extraction model, and commits a pending batch of proposals; nothing
+it writes is a rule (INV-LLM-003). The model is the cheapest one the
+stored eval report (eval/extraction-models.json) shows clearing the bar,
+else Opus. Needs ANTHROPIC_API_KEY.
+"""
+
+import argparse
+import logging
+import sys
+from pathlib import Path
+from typing import Final, NoReturn, cast
+
+from sqlalchemy import Engine
+from sqlalchemy.orm import Session
+
+from src.application.ingest_source import IngestionRunFailedError, IngestSource
+from src.config import settings
+from src.domain.exceptions import (
+    CitedSourceTextChangeError,
+    EntityNotFoundError,
+    SourceDocumentPlaceConflictError,
+)
+from src.domain.ingestion.extraction_llm import (
+    DISPOSITION_WORDS,
+    ExtractionLLM,
+)
+from src.domain.ingestion.model_choice import (
+    ModelReportError,
+    choose_extraction_model,
+    models_clearing_bar,
+)
+from src.domain.ingestion.proposals import IngestionBatch, RuleProposal
+from src.domain.ingestion.source_fetcher import (
+    FetchError,
+    SourceFetcher,
+    SourceReader,
+    UnreadableSourceError,
+)
+from src.infra.db.repos.ingestion_repo import PgIngestionRepo
+from src.infra.db.repos.jurisdiction_repo import PgJurisdictionRepo
+from src.infra.db.repos.rule_repo import PgRuleRepo
+from src.infra.db.repos.source_document_repo import PgSourceDocumentRepo
+from src.infra.db.session import get_engine
+from src.infra.external.extraction_client import AnthropicExtractionClient
+from src.infra.external.source_fetcher import HttpSourceFetcher
+from src.infra.external.source_reader import HtmlSourceReader
+
+logger = logging.getLogger(__name__)
+
+MODEL_REPORT_PATH: Final = (
+    Path(__file__).resolve().parents[2] / "eval" / "extraction-models.json"
+)
+_WORDS: Final = {
+    disposition: word for word, disposition in DISPOSITION_WORDS.items()
+}
+
+
+def _fail(message: str) -> NoReturn:
+    print(f"Error: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def _format_rule(rule: RuleProposal) -> list[str]:
+    qualified = f" ({rule.qualifier})" if rule.qualifier else ""
+    lines = [
+        f"- {rule.material}{qualified}"
+        + f" [{rule.accepted_status}, {_WORDS[rule.disposition]}]",
+        f"  Source wording: {rule.source_wording}",
+        f"  Support: {rule.stated_support}",
+    ]
+    lines.extend(f"  Step: {step.stated_support}" for step in rule.steps)
+    if rule.effective_from is not None:
+        lines.append(f"  Effective from: {rule.effective_from.isoformat()}")
+    return lines
+
+
+def format_batch(batch: IngestionBatch, source_url: str) -> str:
+    lines = [
+        f"Batch {batch.id}: {batch.state}, run {batch.run_state}",
+        f"Source: {source_url}",
+        f"Model: {batch.model_id} (prompt {batch.prompt_version})",
+        "",
+        f"Rules ({len(batch.rules)}):",
+    ]
+    for rule in batch.rules:
+        lines.extend(_format_rule(rule))
+    lines.append(f"Aliases ({len(batch.aliases)}):")
+    lines.extend(
+        f"- {a.alias} -> {a.material}: {a.reason}" for a in batch.aliases
+    )
+    lines.append(f"Parent materials ({len(batch.parents)}):")
+    lines.extend(f"- {p.name}: {', '.join(p.children)}" for p in batch.parents)
+    lines.append("Catch-all:")
+    lines.extend(f"- {c.stated_support}" for c in batch.catch_alls)
+    if not batch.catch_alls:
+        lines.append("- none")
+    return "\n".join(lines)
+
+
+def ingest_and_report(
+    url: str,
+    engine: Engine,
+    *,
+    fetcher: SourceFetcher,
+    reader: SourceReader,
+    llm: ExtractionLLM,
+) -> str:
+    """Run, commit and print the batch; exit 1 on a refusal or failure.
+
+    A failed extraction is committed as a failed run, so the run status
+    shows it; a refusal before extraction commits nothing.
+    """
+    with Session(engine) as session:
+        use_case = IngestSource(
+            ingestion_repo=PgIngestionRepo(session),
+            jurisdiction_repo=PgJurisdictionRepo(session),
+            source_repo=PgSourceDocumentRepo(session),
+            rule_repo=PgRuleRepo(session),
+            fetcher=fetcher,
+            reader=reader,
+            llm=llm,
+        )
+        try:
+            batch = use_case.execute(url)
+        except IngestionRunFailedError as exc:
+            session.commit()
+            _fail(str(exc))
+        except EntityNotFoundError:
+            session.rollback()
+            _fail(
+                f"{url} is not registered; register it first with"
+                + " `python -m src.cli sources register`"
+            )
+        except (FetchError, UnreadableSourceError) as exc:
+            session.rollback()
+            _fail(f"could not read {url}: {exc}")
+        except (
+            SourceDocumentPlaceConflictError,
+            CitedSourceTextChangeError,
+        ) as exc:
+            session.rollback()
+            _fail(str(exc))
+        except Exception:
+            session.rollback()
+            raise
+        session.commit()
+    report = format_batch(batch, url)
+    print(report)
+    return report
+
+
+def _choose_model() -> str:
+    if not MODEL_REPORT_PATH.exists():
+        return choose_extraction_model(frozenset())
+    try:
+        cleared = models_clearing_bar(
+            MODEL_REPORT_PATH.read_text(encoding="utf-8")
+        )
+    except ModelReportError as exc:
+        _fail(f"{MODEL_REPORT_PATH}: {exc}")
+    return choose_extraction_model(cleared)
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        prog="python -m src.cli ingest",
+        description="Extract a registered source into a pending batch.",
+    )
+    _ = parser.add_argument(
+        "--source",
+        required=True,
+        metavar="URL",
+        help="A registered address (python -m src.cli sources register).",
+    )
+    args = parser.parse_args(argv)
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(name)s %(levelname)s %(message)s",
+    )
+    if not settings.anthropic_api_key:
+        _fail("ANTHROPIC_API_KEY is not set; extraction needs it")
+
+    model_id = _choose_model()
+    logger.info("ingest: extracting with model=%s", model_id)
+    _ = ingest_and_report(
+        cast(str, args.source),
+        get_engine(),
+        fetcher=HttpSourceFetcher(),
+        reader=HtmlSourceReader(),
+        llm=AnthropicExtractionClient.for_api(
+            api_key=settings.anthropic_api_key, model_id=model_id
+        ),
+    )

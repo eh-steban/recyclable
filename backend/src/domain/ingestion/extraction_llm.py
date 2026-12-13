@@ -1,0 +1,122 @@
+"""ExtractionLLM port: a source's text in, proposed rules and aliases out.
+
+INV-LLM-008: a request names the place by its display name and carries no
+identifier. INV-LLM-003: an extraction is only ever turned into proposals.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Final, Protocol
+
+from src.domain.exceptions import DomainError
+from src.domain.ingestion.registered_source import SourceLayer
+from src.domain.knowledge_base.rule import AcceptedStatus, Disposition
+
+# D5's six words, and D42's `unknown`, as the code's dispositions.
+DISPOSITION_WORDS: Final[Mapping[str, Disposition]] = {
+    "recycling": Disposition.CURBSIDE_RECYCLE,
+    "compost": Disposition.COMPOST,
+    "trash": Disposition.LANDFILL,
+    "drop-off": Disposition.DROPOFF,
+    "hazardous waste": Disposition.HAZARDOUS_WASTE,
+    "donation": Disposition.DONATE,
+    "unknown": Disposition.UNKNOWN,
+}
+
+
+def disposition_from_word(word: str) -> Disposition:
+    try:
+        return DISPOSITION_WORDS[word]
+    except KeyError:
+        raise ValueError(f"unknown disposition word: {word!r}") from None
+
+
+def place_display_name(place_name: str, region: str) -> str:
+    return f"{place_name}, {region}"
+
+
+class ExtractionError(DomainError):
+    """The model's reply could not be turned into an extraction."""
+
+
+@dataclass(frozen=True, slots=True)
+class ExtractionRequest:
+    place: str
+    layer: SourceLayer
+    source_text: str
+
+
+def _require(value: str, name: str) -> None:
+    if not value.strip():
+        raise ValueError(f"{name} must be non-empty")
+
+
+@dataclass(frozen=True, slots=True)
+class ExtractedRule:
+    """One rule as the model read it, before anchoring finds its quote.
+
+    `source_wording` is the source's own line; `stated_support` is the
+    model's statement of what in the source supports the rule, and each
+    step is likewise the model's statement of that step's support.
+    """
+
+    material: str
+    source_wording: str
+    stated_support: str
+    accepted_status: AcceptedStatus
+    disposition: Disposition
+    steps: tuple[str, ...] = field(default_factory=tuple)
+    effective_from: date | None = None
+    qualifier: str | None = None
+
+    def __post_init__(self) -> None:
+        _require(self.material, "material")
+        _require(self.source_wording, "source_wording")
+        _require(self.stated_support, "stated_support")
+
+
+@dataclass(frozen=True, slots=True)
+class ExtractedAlias:
+    material: str
+    alias: str
+    reason: str
+
+    def __post_init__(self) -> None:
+        _require(self.material, "material")
+        _require(self.alias, "alias")
+        _require(self.reason, "reason")
+
+
+@dataclass(frozen=True, slots=True)
+class ExtractedParent:
+    """A parent material and the materials an ambiguous alias spans (D29)."""
+
+    name: str
+    children: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        _require(self.name, "name")
+        if not self.children:
+            raise ValueError(f"parent {self.name!r} must name its children")
+
+
+@dataclass(frozen=True, slots=True)
+class Extraction:
+    rules: tuple[ExtractedRule, ...]
+    aliases: tuple[ExtractedAlias, ...]
+    parents: tuple[ExtractedParent, ...]
+    # The stated support for the source's catch-all line (D31), if any.
+    catch_all: str | None
+
+
+class ExtractionLLM(Protocol):
+    @property
+    def model_id(self) -> str: ...
+
+    @property
+    def prompt_version(self) -> str: ...
+
+    def extract(self, request: ExtractionRequest) -> Extraction:
+        """Raises ExtractionError when the model's reply is unusable."""
+        ...

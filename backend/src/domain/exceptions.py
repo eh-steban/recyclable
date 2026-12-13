@@ -83,3 +83,46 @@ class AnswerAuditRecordValidationError(DomainError):
         self.violations = violations
         detail = "; ".join(violations)
         super().__init__(f"AnswerAuditRecord grounding violation(s): {detail}")
+
+
+class SourceUrlImmutableError(DomainError):
+    """A save would change the address of a stored source (INV-DATA-003)."""
+
+    def __init__(self, source_id: str, stored_url: str, new_url: str) -> None:
+        super().__init__(
+            f"source {source_id} is at {stored_url!r}; its address cannot"
+            + f" change to {new_url!r}: register the new address as a new"
+            + " source"
+        )
+
+
+class SourceDocumentPlaceConflictError(DomainError):
+    """An address's source document belongs to a different place.
+
+    Proposals read for one place must never cite a document another place
+    owns, so the address is refused rather than moved between places.
+    """
+
+    def __init__(
+        self, url: str, stored_place: str, requested_place: str
+    ) -> None:
+        super().__init__(
+            f"{url} already has a source document under {stored_place};"
+            + f" it cannot be read for {requested_place}"
+        )
+
+
+class CitedSourceTextChangeError(DomainError):
+    """A new reading drops text an approved current rule quotes.
+
+    Refused until re-ingestion versions source text (plan Task 4.4,
+    TR-25).
+    """
+
+    def __init__(self, url: str, quotes: list[str]) -> None:
+        listed = "; ".join(repr(quote[:60]) for quote in quotes)
+        super().__init__(
+            f"the new reading of {url} no longer holds what"
+            + f" {len(quotes)} approved rule(s) quote, so its stored text"
+            + f" is kept: {listed}"
+        )

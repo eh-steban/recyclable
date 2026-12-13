@@ -5,19 +5,29 @@ Verifies:
 - Exact-tuple match: unseeded material -> []; seeded material in second
   jurisdiction (no rule) -> [].
 - Partial unique index enforces at-most-one active rule per tuple.
+- A pending batch, or a run that failed, leaves find_for() on the rules
+  approved before it (AC-07, AC-08; INV-OPS-001, INV-LLM-003).
 """
 
 import hashlib
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from src.domain.ingestion.extraction_llm import ExtractedRule, Extraction
+from src.domain.ingestion.proposals import IngestionBatch
+from src.domain.ingestion.registered_source import (
+    RegisteredSource,
+    SourceLayer,
+)
 from src.domain.knowledge_base.jurisdiction import JurisdictionId
 from src.domain.knowledge_base.material import MaterialId
+from src.domain.knowledge_base.rule import AcceptedStatus, Disposition
+from src.infra.db.repos.ingestion_repo import PgIngestionRepo
 from src.infra.db.repos.rule_repo import PgRuleRepo
 
 # ---------------------------------------------------------------------------
@@ -183,3 +193,80 @@ def test_partial_unique_index_rejects_two_active_rules(
     with pytest.raises(IntegrityError):
         _insert_rule(db_session, jid, mid, sid)
         db_session.flush()
+
+
+def _start_batch(
+    session: Session, jid: uuid.UUID, material_slug: str
+) -> tuple[IngestionBatch, Extraction]:
+    """A run on a Denver source whose extraction changes the rule."""
+    repo = PgIngestionRepo(session)
+    source = RegisteredSource(
+        id=repo.next_registered_source_id(),
+        url=f"https://example.gov/{uuid.uuid4()}",
+        jurisdiction_id=JurisdictionId(jid),
+        layer=SourceLayer.LOCAL,
+        region="Colorado",
+    )
+    repo.save_registered_source(source)
+    batch = IngestionBatch.start_from_source(
+        id=repo.next_batch_id(),
+        registered_source_id=source.id,
+        model_id="claude-opus-5-5",
+        prompt_version="extract_rules_v1",
+        started_at=datetime(2026, 12, 13, 9, 0, tzinfo=UTC),
+    )
+    extraction = Extraction(
+        rules=(
+            ExtractedRule(
+                material=material_slug,
+                source_wording="Cardboard goes in the trash now.",
+                stated_support="Cardboard is no longer accepted.",
+                accepted_status=AcceptedStatus.REJECTED,
+                disposition=Disposition.LANDFILL,
+            ),
+        ),
+        aliases=(),
+        parents=(),
+        catch_all=None,
+    )
+    return batch, extraction
+
+
+def test_a_pending_batch_leaves_find_for_on_the_approved_rule(
+    db_session: Session,
+) -> None:
+    jid = _insert_jurisdiction(db_session, f"denver-{uuid.uuid4()}")
+    slug = f"cardboard-{uuid.uuid4()}"
+    mid = _insert_material(db_session, slug)
+    sid = _insert_source(db_session, jid)
+    approved = _insert_rule(db_session, jid, mid, sid)
+    batch, extraction = _start_batch(db_session, jid, slug)
+    finished = batch.finish(extraction, datetime.now(tz=UTC))
+    PgIngestionRepo(db_session).save_batch(finished)
+    db_session.flush()
+
+    results = PgRuleRepo(db_session).find_for(
+        JurisdictionId(jid), MaterialId(mid)
+    )
+
+    assert [rule.id.value for rule in results] == [approved]
+    assert results[0].accepted_status is AcceptedStatus.ACCEPTED
+
+
+def test_a_failed_run_leaves_find_for_on_the_approved_rule(
+    db_session: Session,
+) -> None:
+    jid = _insert_jurisdiction(db_session, f"denver-{uuid.uuid4()}")
+    slug = f"cardboard-{uuid.uuid4()}"
+    mid = _insert_material(db_session, slug)
+    sid = _insert_source(db_session, jid)
+    approved = _insert_rule(db_session, jid, mid, sid)
+    batch, _ = _start_batch(db_session, jid, slug)
+    PgIngestionRepo(db_session).save_batch(batch.fail(datetime.now(tz=UTC)))
+    db_session.flush()
+
+    results = PgRuleRepo(db_session).find_for(
+        JurisdictionId(jid), MaterialId(mid)
+    )
+
+    assert [rule.id.value for rule in results] == [approved]

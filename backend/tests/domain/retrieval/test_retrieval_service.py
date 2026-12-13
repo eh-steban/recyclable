@@ -86,6 +86,9 @@ class MemSourceRepo:
     def find_by_id(self, source_id: SourceId) -> SourceDocument | None:
         return self._docs.get(source_id)
 
+    def find_by_url(self, url: str) -> SourceDocument | None:
+        return next((d for d in self._docs.values() if d.url == url), None)
+
     def find_for_jurisdiction(
         self,
         jurisdiction_id: JurisdictionId,
