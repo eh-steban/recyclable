@@ -68,6 +68,108 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/batches": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Batches */
+    get: operations["list_batches_admin_batches_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/batches/{batch_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Batch */
+    get: operations["get_batch_admin_batches__batch_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/batches/{batch_id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve Batch */
+    post: operations["approve_batch_admin_batches__batch_id__approve_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/batches/{batch_id}/rules/{rule_id}/reject": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Reject Rule */
+    post: operations["reject_rule_admin_batches__batch_id__rules__rule_id__reject_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/batches/{batch_id}/aliases/{alias_id}/reject": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Reject Alias */
+    post: operations["reject_alias_admin_batches__batch_id__aliases__alias_id__reject_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/batches/{batch_id}/aliases/{alias_id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve Alias */
+    post: operations["approve_alias_admin_batches__batch_id__aliases__alias_id__approve_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/health": {
     parameters: {
       query?: never;
@@ -89,6 +191,38 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /**
+     * AdminErrorWire
+     * @description `{"error": code}`; `detail` names the conflicting key.
+     */
+    AdminErrorWire: {
+      /**
+       * Error
+       * @enum {string}
+       */
+      error:
+        | "not_found"
+        | "batch_wrong_state"
+        | "run_not_finished"
+        | "alias_not_rejected"
+        | "approval_conflict";
+      /** Detail */
+      detail?: string | null;
+    };
+    /** AliasProposalWire */
+    AliasProposalWire: {
+      /** Id */
+      id: string;
+      /** Alias */
+      alias: string;
+      /** Material */
+      material: string;
+      /** Reason */
+      reason: string;
+      /** State */
+      state: string;
+      jev_read: components["schemas"]["JevReadWire"] | null;
+    };
     /**
      * Answer
      * @description POST /ask response body per answer.md § Response.
@@ -133,6 +267,101 @@ export interface components {
        * @description City name, 'Denver, CO', or ZIP
        */
       location: string;
+    };
+    /** BatchCountsWire */
+    BatchCountsWire: {
+      /** Rules */
+      rules: number;
+      /** Failed */
+      failed: number;
+      /** Dropped */
+      dropped: number;
+      /** Aliases */
+      aliases: number;
+      /** Parents */
+      parents: number;
+      /** Catch Alls */
+      catch_alls: number;
+    };
+    /** BatchDetailWire */
+    BatchDetailWire: {
+      /** Id */
+      id: string;
+      /** Origin */
+      origin: string;
+      source: components["schemas"]["BatchSourceWire"] | null;
+      /** State */
+      state: string;
+      /** Run State */
+      run_state: string;
+      /** Model Id */
+      model_id: string;
+      /** Prompt Version */
+      prompt_version: string;
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string;
+      /** Finished At */
+      finished_at: string | null;
+      /** Rules */
+      rules: components["schemas"]["RuleProposalWire"][];
+      /** Dropped */
+      dropped: components["schemas"]["RuleProposalWire"][];
+      /** Aliases */
+      aliases: components["schemas"]["AliasProposalWire"][];
+      /** Parents */
+      parents: components["schemas"]["ParentProposalWire"][];
+      /** Catch Alls */
+      catch_alls: components["schemas"]["CatchAllProposalWire"][];
+      /** Replaced Rule Ids */
+      replaced_rule_ids: string[];
+    };
+    /** BatchListWire */
+    BatchListWire: {
+      /** Batches */
+      batches: components["schemas"]["BatchSummaryWire"][];
+    };
+    /** BatchSourceWire */
+    BatchSourceWire: {
+      /** Url */
+      url: string;
+      /** Place */
+      place: string;
+    };
+    /** BatchSummaryWire */
+    BatchSummaryWire: {
+      /** Id */
+      id: string;
+      /** Origin */
+      origin: string;
+      source: components["schemas"]["BatchSourceWire"] | null;
+      /** State */
+      state: string;
+      /** Run State */
+      run_state: string;
+      /** Model Id */
+      model_id: string;
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string;
+      /** Finished At */
+      finished_at: string | null;
+      counts: components["schemas"]["BatchCountsWire"];
+    };
+    /** CatchAllProposalWire */
+    CatchAllProposalWire: {
+      /** Id */
+      id: string;
+      /** Quote */
+      quote: string | null;
+      /** Source Url */
+      source_url: string | null;
+      /** State */
+      state: string;
     };
     /**
      * CitationWire
@@ -184,6 +413,22 @@ export interface components {
     HTTPValidationError: {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][];
+    };
+    /** JevAnswerWire */
+    JevAnswerWire: {
+      /** Question */
+      question: string;
+      /** Choice */
+      choice: string;
+      /** Probability */
+      probability: number;
+    };
+    /** JevReadWire */
+    JevReadWire: {
+      /** Model */
+      model: string;
+      /** Answers */
+      answers: components["schemas"]["JevAnswerWire"][];
     };
     /**
      * JurisdictionPageWire
@@ -259,6 +504,49 @@ export interface components {
       needs_preparation: boolean;
       citation: components["schemas"]["CitationWire"];
     };
+    /** ParentProposalWire */
+    ParentProposalWire: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Children */
+      children: string[];
+      /** State */
+      state: string;
+    };
+    /** RuleProposalWire */
+    RuleProposalWire: {
+      /** Id */
+      id: string;
+      /** Material */
+      material: string;
+      /** Material Slug */
+      material_slug: string | null;
+      /** Qualifier */
+      qualifier: string | null;
+      /** Source Wording */
+      source_wording: string;
+      /** Quote */
+      quote: string | null;
+      /** Source Url */
+      source_url: string | null;
+      /** Accepted Status */
+      accepted_status: string;
+      /** Disposition */
+      disposition: string;
+      /** Steps */
+      steps: components["schemas"]["StepWire"][];
+      /** Effective From */
+      effective_from: string | null;
+      /** State */
+      state: string;
+      jev_read: components["schemas"]["JevReadWire"] | null;
+      /** Jev Failures */
+      jev_failures: number;
+      /** Replaces Rule Id */
+      replaces_rule_id: string | null;
+    };
     /**
      * RuleWire
      * @description Rule block for the material page.
@@ -276,6 +564,13 @@ export interface components {
       exceptions: string[];
       /** Warnings */
       warnings: string[];
+    };
+    /** StepWire */
+    StepWire: {
+      /** Stated Support */
+      stated_support: string;
+      /** Quote */
+      quote: string | null;
     };
     /** ValidationError */
     ValidationError: {
@@ -409,6 +704,274 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_batches_admin_batches_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchListWire"];
+        };
+      };
+    };
+  };
+  get_batch_admin_batches__batch_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchDetailWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  approve_batch_admin_batches__batch_id__approve_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchDetailWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  reject_rule_admin_batches__batch_id__rules__rule_id__reject_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+        rule_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchDetailWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  reject_alias_admin_batches__batch_id__aliases__alias_id__reject_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+        alias_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchDetailWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  approve_alias_admin_batches__batch_id__aliases__alias_id__approve_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+        alias_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchDetailWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
       /** @description Validation Error */

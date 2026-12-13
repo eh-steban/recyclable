@@ -49,7 +49,9 @@ services:
       - /app/node_modules
       - /app/.next
     ports:
-      - "${FRONTEND_HOST_PORT:-3000}:3000"
+      # Loopback only: the admin pages forward writes to the /admin routes,
+      # which have no authentication (INV-AUTH-003, D16).
+      - "127.0.0.1:${FRONTEND_HOST_PORT:-3000}:3000"
     depends_on:
       app-db:
         condition: service_healthy

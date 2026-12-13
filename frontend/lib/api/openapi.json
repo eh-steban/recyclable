@@ -163,6 +163,372 @@
         }
       }
     },
+    "/admin/batches": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List Batches",
+        "operationId": "list_batches_admin_batches_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchListWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/batches/{batch_id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Get Batch",
+        "operationId": "get_batch_admin_batches__batch_id__get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetailWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/batches/{batch_id}/approve": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Approve Batch",
+        "operationId": "approve_batch_admin_batches__batch_id__approve_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetailWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/batches/{batch_id}/rules/{rule_id}/reject": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Reject Rule",
+        "operationId": "reject_rule_admin_batches__batch_id__rules__rule_id__reject_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetailWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/batches/{batch_id}/aliases/{alias_id}/reject": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Reject Alias",
+        "operationId": "reject_alias_admin_batches__batch_id__aliases__alias_id__reject_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "alias_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alias Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetailWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/batches/{batch_id}/aliases/{alias_id}/approve": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Approve Alias",
+        "operationId": "approve_alias_admin_batches__batch_id__aliases__alias_id__approve_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "alias_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alias Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetailWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -188,6 +554,82 @@
   },
   "components": {
     "schemas": {
+      "AdminErrorWire": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "not_found",
+              "batch_wrong_state",
+              "run_not_finished",
+              "alias_not_rejected",
+              "approval_conflict"
+            ],
+            "title": "Error"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "AdminErrorWire",
+        "description": "`{\"error\": code}`; `detail` names the conflicting key."
+      },
+      "AliasProposalWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "alias": {
+            "type": "string",
+            "title": "Alias"
+          },
+          "material": {
+            "type": "string",
+            "title": "Material"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "jev_read": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JevReadWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "alias",
+          "material",
+          "reason",
+          "state",
+          "jev_read"
+        ],
+        "title": "AliasProposalWire"
+      },
       "Answer": {
         "properties": {
           "audit_record_id": {
@@ -298,6 +740,303 @@
         "title": "AskRequest",
         "description": "POST /ask request body per answer.md § Request."
       },
+      "BatchCountsWire": {
+        "properties": {
+          "rules": {
+            "type": "integer",
+            "title": "Rules"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "dropped": {
+            "type": "integer",
+            "title": "Dropped"
+          },
+          "aliases": {
+            "type": "integer",
+            "title": "Aliases"
+          },
+          "parents": {
+            "type": "integer",
+            "title": "Parents"
+          },
+          "catch_alls": {
+            "type": "integer",
+            "title": "Catch Alls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rules",
+          "failed",
+          "dropped",
+          "aliases",
+          "parents",
+          "catch_alls"
+        ],
+        "title": "BatchCountsWire"
+      },
+      "BatchDetailWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatchSourceWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "run_state": {
+            "type": "string",
+            "title": "Run State"
+          },
+          "model_id": {
+            "type": "string",
+            "title": "Model Id"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleProposalWire"
+            },
+            "type": "array",
+            "title": "Rules"
+          },
+          "dropped": {
+            "items": {
+              "$ref": "#/components/schemas/RuleProposalWire"
+            },
+            "type": "array",
+            "title": "Dropped"
+          },
+          "aliases": {
+            "items": {
+              "$ref": "#/components/schemas/AliasProposalWire"
+            },
+            "type": "array",
+            "title": "Aliases"
+          },
+          "parents": {
+            "items": {
+              "$ref": "#/components/schemas/ParentProposalWire"
+            },
+            "type": "array",
+            "title": "Parents"
+          },
+          "catch_alls": {
+            "items": {
+              "$ref": "#/components/schemas/CatchAllProposalWire"
+            },
+            "type": "array",
+            "title": "Catch Alls"
+          },
+          "replaced_rule_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Replaced Rule Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "origin",
+          "source",
+          "state",
+          "run_state",
+          "model_id",
+          "prompt_version",
+          "started_at",
+          "finished_at",
+          "rules",
+          "dropped",
+          "aliases",
+          "parents",
+          "catch_alls",
+          "replaced_rule_ids"
+        ],
+        "title": "BatchDetailWire"
+      },
+      "BatchListWire": {
+        "properties": {
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/BatchSummaryWire"
+            },
+            "type": "array",
+            "title": "Batches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "batches"
+        ],
+        "title": "BatchListWire"
+      },
+      "BatchSourceWire": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "place": {
+            "type": "string",
+            "title": "Place"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "place"
+        ],
+        "title": "BatchSourceWire"
+      },
+      "BatchSummaryWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatchSourceWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "run_state": {
+            "type": "string",
+            "title": "Run State"
+          },
+          "model_id": {
+            "type": "string",
+            "title": "Model Id"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BatchCountsWire"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "origin",
+          "source",
+          "state",
+          "run_state",
+          "model_id",
+          "started_at",
+          "finished_at",
+          "counts"
+        ],
+        "title": "BatchSummaryWire"
+      },
+      "CatchAllProposalWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "quote",
+          "source_url",
+          "state"
+        ],
+        "title": "CatchAllProposalWire"
+      },
       "CitationWire": {
         "properties": {
           "title": {
@@ -378,6 +1117,50 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "JevAnswerWire": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "choice": {
+            "type": "string",
+            "title": "Choice"
+          },
+          "probability": {
+            "type": "number",
+            "title": "Probability"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "choice",
+          "probability"
+        ],
+        "title": "JevAnswerWire"
+      },
+      "JevReadWire": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/JevAnswerWire"
+            },
+            "type": "array",
+            "title": "Answers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "answers"
+        ],
+        "title": "JevReadWire"
       },
       "JurisdictionPageWire": {
         "properties": {
@@ -541,6 +1324,172 @@
         "title": "MaterialSummaryWire",
         "description": "List element in JurisdictionPage.materials."
       },
+      "ParentProposalWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "children": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Children"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "children",
+          "state"
+        ],
+        "title": "ParentProposalWire"
+      },
+      "RuleProposalWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "material": {
+            "type": "string",
+            "title": "Material"
+          },
+          "material_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Slug"
+          },
+          "qualifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualifier"
+          },
+          "source_wording": {
+            "type": "string",
+            "title": "Source Wording"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "accepted_status": {
+            "type": "string",
+            "title": "Accepted Status"
+          },
+          "disposition": {
+            "type": "string",
+            "title": "Disposition"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepWire"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "effective_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective From"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "jev_read": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JevReadWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "jev_failures": {
+            "type": "integer",
+            "title": "Jev Failures"
+          },
+          "replaces_rule_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces Rule Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "material",
+          "material_slug",
+          "qualifier",
+          "source_wording",
+          "quote",
+          "source_url",
+          "accepted_status",
+          "disposition",
+          "steps",
+          "effective_from",
+          "state",
+          "jev_read",
+          "jev_failures",
+          "replaces_rule_id"
+        ],
+        "title": "RuleProposalWire"
+      },
       "RuleWire": {
         "properties": {
           "disposition": {
@@ -583,6 +1532,31 @@
         ],
         "title": "RuleWire",
         "description": "Rule block for the material page.\n\nShaped to the page's use case, not to the full rules row."
+      },
+      "StepWire": {
+        "properties": {
+          "stated_support": {
+            "type": "string",
+            "title": "Stated Support"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stated_support",
+          "quote"
+        ],
+        "title": "StepWire"
       },
       "ValidationError": {
         "properties": {

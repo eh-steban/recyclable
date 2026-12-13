@@ -1,0 +1,466 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { BatchReview } from "@/components/batch-review";
+import {
+  BATCH_ID,
+  SOURCE_URL,
+  makeAliasProposal,
+  makeBatchReview,
+  makeCatchAllProposal,
+  makeParentProposal,
+  makeRuleProposal,
+} from "@/tests/fixtures/batches";
+
+vi.mock("@/app/admin/ingestion/actions", () => ({
+  approveBatch: vi.fn(),
+  rejectRule: vi.fn(),
+  rejectAlias: vi.fn(),
+  approveAlias: vi.fn(),
+}));
+
+import {
+  approveAlias,
+  approveBatch,
+  rejectAlias,
+  rejectRule,
+} from "@/app/admin/ingestion/actions";
+
+beforeEach(() => {
+  vi.mocked(approveBatch).mockReset();
+  vi.mocked(approveBatch).mockResolvedValue({ ok: true });
+  vi.mocked(rejectRule).mockReset();
+  vi.mocked(rejectRule).mockResolvedValue({ ok: true });
+  vi.mocked(rejectAlias).mockReset();
+  vi.mocked(rejectAlias).mockResolvedValue({ ok: true });
+  vi.mocked(approveAlias).mockReset();
+  vi.mocked(approveAlias).mockResolvedValue({ ok: true });
+});
+
+function section(name: string): HTMLElement {
+  return screen.getByRole("region", { name });
+}
+
+describe("BatchReview -- header and approval", () => {
+  it("names the batch's source place and links its page", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          source: { url: SOURCE_URL, place: "City and County of Denver" },
+        })}
+      />,
+    );
+
+    expect(
+      screen.getByRole("heading", { name: /City and County of Denver/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: SOURCE_URL })).toHaveAttribute(
+      "href",
+      SOURCE_URL,
+    );
+  });
+
+  it("names a demand batch, which has no source, by its origin", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({ origin: "demand", source: null })}
+      />,
+    );
+
+    expect(
+      screen.getByRole("heading", { name: /demand batch/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("approves a pending batch", async () => {
+    const user = userEvent.setup();
+    render(<BatchReview batch={makeBatchReview({ state: "pending" })} />);
+
+    await user.click(screen.getByRole("button", { name: "Approve batch" }));
+
+    expect(approveBatch).toHaveBeenCalledWith(BATCH_ID);
+  });
+
+  it("offers no approval on an approved batch", () => {
+    render(<BatchReview batch={makeBatchReview({ state: "approved" })} />);
+
+    expect(
+      screen.queryByRole("button", { name: "Approve batch" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/approved/)).toBeInTheDocument();
+  });
+});
+
+describe("BatchReview -- rules", () => {
+  it("lists failed rules before the rest", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          rules: [
+            makeRuleProposal({ id: "r-ok", material: "glass bottle" }),
+            makeRuleProposal({
+              id: "r-failed",
+              material: "plastic bag",
+              state: "failed",
+              jevFailures: 3,
+            }),
+          ],
+        })}
+      />,
+    );
+
+    const failed = section("Failed rules");
+    const rules = section("Rules");
+    expect(within(failed).getByText("plastic bag")).toBeInTheDocument();
+    expect(within(failed).queryByText("glass bottle")).not.toBeInTheDocument();
+    expect(within(rules).getByText("glass bottle")).toBeInTheDocument();
+    expect(
+      failed.compareDocumentPosition(rules) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("shows a rule's qualifier", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          rules: [
+            makeRuleProposal({ material: "pizza box", qualifier: "greasy" }),
+          ],
+        })}
+      />,
+    );
+
+    expect(within(section("Rules")).getByText(/greasy/)).toBeInTheDocument();
+  });
+
+  it("shows a rule's quote, source and Jev's read", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          rules: [
+            makeRuleProposal({
+              quote: "Rinse all cans before recycling",
+              sourceUrl: "https://example.org/cans",
+              jevRead: {
+                model: "jev-1.13.0",
+                answers: [
+                  {
+                    question: "same_meaning",
+                    choice: "yes",
+                    probability: 0.93,
+                  },
+                ],
+              },
+            }),
+          ],
+        })}
+      />,
+    );
+
+    const rules = section("Rules");
+    expect(
+      within(rules).getByText("Rinse all cans before recycling"),
+    ).toBeInTheDocument();
+    expect(
+      within(rules).getByRole("link", { name: "https://example.org/cans" }),
+    ).toBeInTheDocument();
+    expect(within(rules).getByText(/same_meaning/)).toHaveTextContent(
+      /yes.*0\.93/,
+    );
+  });
+
+  it("marks a rule that replaces a current rule", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          rules: [
+            makeRuleProposal({
+              replacesRuleId: "00000000-0000-0000-0000-00000000aaaa",
+            }),
+          ],
+        })}
+      />,
+    );
+
+    expect(
+      within(section("Rules")).getByText(/replaces a current rule/i),
+    ).toBeInTheDocument();
+  });
+
+  it("rejects a pending rule", async () => {
+    const user = userEvent.setup();
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          rules: [makeRuleProposal({ id: "rule-7", state: "pending" })],
+        })}
+      />,
+    );
+
+    await user.click(
+      within(section("Rules")).getByRole("button", { name: "Reject rule" }),
+    );
+
+    expect(rejectRule).toHaveBeenCalledWith(BATCH_ID, "rule-7");
+  });
+
+  it("offers no reject on a rule already rejected", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          rules: [makeRuleProposal({ state: "rejected" })],
+        })}
+      />,
+    );
+
+    expect(
+      within(section("Rules")).queryByRole("button", { name: "Reject rule" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers no reject once the batch is approved", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          state: "approved",
+          rules: [makeRuleProposal({ state: "approved" })],
+        })}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Reject rule" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("BatchReview -- dropped rules", () => {
+  it("lists dropped rules in their own section with no controls", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          dropped: [
+            makeRuleProposal({
+              material: "styrofoam",
+              sourceWording: "Foam cups",
+              state: "dropped",
+              quote: null,
+            }),
+          ],
+        })}
+      />,
+    );
+
+    const dropped = section("Dropped rules");
+    expect(within(dropped).getByText("styrofoam")).toBeInTheDocument();
+    expect(within(dropped).getByText(/Foam cups/)).toBeInTheDocument();
+    expect(within(dropped).queryByRole("button")).not.toBeInTheDocument();
+    expect(
+      within(section("Rules")).queryByText("styrofoam"),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("BatchReview -- aliases", () => {
+  it("marks an alias Jev rejected and shows Jev's read", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          aliases: [
+            makeAliasProposal({
+              alias: "tin foil",
+              state: "jev_rejected",
+              jevRead: {
+                model: "jev-1.13.0",
+                answers: [
+                  { question: "same_thing", choice: "no", probability: 0.81 },
+                ],
+              },
+            }),
+          ],
+        })}
+      />,
+    );
+
+    const aliases = section("Aliases");
+    expect(within(aliases).getByText(/rejected by Jev/i)).toBeInTheDocument();
+    expect(within(aliases).getByText(/same_thing/)).toHaveTextContent(
+      /no.*0\.81/,
+    );
+  });
+
+  it("approves an alias Jev rejected by itself", async () => {
+    const user = userEvent.setup();
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          state: "approved",
+          aliases: [
+            makeAliasProposal({ id: "alias-3", state: "jev_rejected" }),
+          ],
+        })}
+      />,
+    );
+
+    await user.click(
+      within(section("Aliases")).getByRole("button", {
+        name: "Approve alias alone",
+      }),
+    );
+
+    expect(approveAlias).toHaveBeenCalledWith(BATCH_ID, "alias-3");
+  });
+
+  it("offers no approve-alone on a pending batch", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          aliases: [makeAliasProposal({ state: "jev_rejected" })],
+        })}
+      />,
+    );
+
+    const aliases = section("Aliases");
+    expect(within(aliases).getByText(/rejected by Jev/i)).toBeInTheDocument();
+    expect(
+      within(aliases).getByRole("button", { name: "Reject alias" }),
+    ).toBeInTheDocument();
+    expect(
+      within(aliases).queryByRole("button", { name: "Approve alias alone" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers approve-alone once the batch is approved", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          state: "approved",
+          aliases: [makeAliasProposal({ state: "jev_rejected" })],
+        })}
+      />,
+    );
+
+    const aliases = section("Aliases");
+    expect(
+      within(aliases).getByRole("button", { name: "Approve alias alone" }),
+    ).toBeInTheDocument();
+    expect(
+      within(aliases).queryByRole("button", { name: "Reject alias" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("rejects a pending alias and offers it no approve-alone", async () => {
+    const user = userEvent.setup();
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          aliases: [
+            makeAliasProposal({
+              id: "alias-4",
+              alias: "pop can",
+              state: "pending",
+            }),
+          ],
+        })}
+      />,
+    );
+
+    const aliases = section("Aliases");
+    expect(
+      within(aliases).queryByRole("button", { name: "Approve alias alone" }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      within(aliases).getByRole("button", { name: "Reject alias" }),
+    );
+
+    expect(rejectAlias).toHaveBeenCalledWith(BATCH_ID, "alias-4");
+  });
+
+  it("shows the alias's material and reason", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          aliases: [
+            makeAliasProposal({
+              alias: "pop can",
+              material: "aluminum can",
+              reason: "regional word for a soda can",
+            }),
+          ],
+        })}
+      />,
+    );
+
+    const aliases = section("Aliases");
+    expect(within(aliases).getByText("pop can")).toBeInTheDocument();
+    expect(within(aliases).getByText(/aluminum can/)).toBeInTheDocument();
+    expect(
+      within(aliases).getByText(/regional word for a soda can/),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("BatchReview -- parents and catch-all", () => {
+  it("shows each parent with its children", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          parents: [
+            makeParentProposal({
+              name: "metal can",
+              children: ["aluminum can", "steel can"],
+            }),
+          ],
+        })}
+      />,
+    );
+
+    const parents = section("Parents");
+    expect(within(parents).getByText("metal can")).toBeInTheDocument();
+    expect(within(parents).getByText("aluminum can")).toBeInTheDocument();
+    expect(within(parents).getByText("steel can")).toBeInTheDocument();
+  });
+
+  it("shows the catch-all's quote and source", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          catchAlls: [
+            makeCatchAllProposal({
+              quote: "Everything else goes in the trash.",
+              sourceUrl: "https://example.org/trash",
+            }),
+          ],
+        })}
+      />,
+    );
+
+    const catchAll = section("Catch-all");
+    expect(
+      within(catchAll).getByText("Everything else goes in the trash."),
+    ).toBeInTheDocument();
+    expect(
+      within(catchAll).getByRole("link", { name: "https://example.org/trash" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says a catch-all no passage anchors will not be written", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          catchAlls: [makeCatchAllProposal({ quote: null })],
+        })}
+      />,
+    );
+
+    expect(
+      within(section("Catch-all")).getByText(/no passage.*not be written/i),
+    ).toBeInTheDocument();
+  });
+
+  it("says None for an empty section", () => {
+    render(<BatchReview batch={makeBatchReview({ parents: [] })} />);
+
+    expect(within(section("Parents")).getByText("None.")).toBeInTheDocument();
+  });
+});

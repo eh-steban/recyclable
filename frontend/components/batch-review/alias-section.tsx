@@ -1,0 +1,59 @@
+import type { AliasProposal } from "@/lib/api";
+import { approveAlias, rejectAlias } from "@/app/admin/ingestion/actions";
+import { JevRead } from "./jev-read";
+import { ReviewButton } from "./review-button";
+import { Section } from "./section";
+
+const REJECTABLE = new Set(["pending", "jev_rejected"]);
+
+interface AliasSectionProps {
+  batchId: string;
+  batchState: string;
+  aliases: AliasProposal[];
+}
+
+/** A Jev-rejected alias is marked; once the batch is approved it can be approved alone (AC-72, AC-77, D33). */
+export function AliasSection({
+  batchId,
+  batchState,
+  aliases,
+}: AliasSectionProps) {
+  const canApproveAlone = batchState === "approved";
+  return (
+    <Section title="Aliases" isEmpty={aliases.length === 0}>
+      <ul>
+        {aliases.map((alias) => (
+          <li key={alias.id} className="border-b border-gray-200 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">{alias.alias}</span>
+              <span className="text-sm">for {alias.material}</span>
+              {alias.state === "jev_rejected" ? (
+                <span className="rounded-sm bg-red-100 px-1 text-sm text-red-800">
+                  rejected by Jev
+                </span>
+              ) : (
+                <span className="text-sm text-gray-500">
+                  state: {alias.state}
+                </span>
+              )}
+              {batchState === "pending" && REJECTABLE.has(alias.state) && (
+                <ReviewButton
+                  label="Reject alias"
+                  step={rejectAlias.bind(null, batchId, alias.id)}
+                />
+              )}
+              {canApproveAlone && alias.state === "jev_rejected" && (
+                <ReviewButton
+                  label="Approve alias alone"
+                  step={approveAlias.bind(null, batchId, alias.id)}
+                />
+              )}
+            </div>
+            <p className="text-sm text-gray-600">Reason: {alias.reason}</p>
+            <JevRead read={alias.jevRead} />
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}

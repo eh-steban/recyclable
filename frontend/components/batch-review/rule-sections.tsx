@@ -1,0 +1,125 @@
+import type { RuleProposal } from "@/lib/api";
+import { rejectRule } from "@/app/admin/ingestion/actions";
+import { JevRead } from "./jev-read";
+import { ReviewButton } from "./review-button";
+import { Section, SourceLink } from "./section";
+
+const REJECTABLE = new Set(["pending", "failed"]);
+
+interface RuleSectionsProps {
+  batchId: string;
+  batchPending: boolean;
+  rules: RuleProposal[];
+  dropped: RuleProposal[];
+}
+
+/** Failed rules first, then the rest, then the dropped ones (AC-55, AC-56). */
+export function RuleSections({
+  batchId,
+  batchPending,
+  rules,
+  dropped,
+}: RuleSectionsProps) {
+  const failed = rules.filter((r) => r.state === "failed");
+  const rest = rules.filter((r) => r.state !== "failed");
+  const reject = (rule: RuleProposal) =>
+    batchPending && REJECTABLE.has(rule.state) ? (
+      <ReviewButton
+        label="Reject rule"
+        step={rejectRule.bind(null, batchId, rule.id)}
+      />
+    ) : null;
+
+  return (
+    <>
+      <Section title="Failed rules" isEmpty={failed.length === 0}>
+        <ul>
+          {failed.map((rule) => (
+            <RuleItem key={rule.id} rule={rule} control={reject(rule)} />
+          ))}
+        </ul>
+      </Section>
+      <Section title="Rules" isEmpty={rest.length === 0}>
+        <ul>
+          {rest.map((rule) => (
+            <RuleItem key={rule.id} rule={rule} control={reject(rule)} />
+          ))}
+        </ul>
+      </Section>
+      <Section title="Dropped rules" isEmpty={dropped.length === 0}>
+        <p className="mb-2 text-sm text-gray-600">
+          Close to no passage of the source; these never become current.
+        </p>
+        <ul>
+          {dropped.map((rule) => (
+            <RuleItem key={rule.id} rule={rule} control={null} />
+          ))}
+        </ul>
+      </Section>
+    </>
+  );
+}
+
+function RuleItem({
+  rule,
+  control,
+}: {
+  rule: RuleProposal;
+  control: React.ReactNode;
+}) {
+  return (
+    <li className="border-b border-gray-200 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{rule.material}</span>
+        {rule.qualifier && (
+          <span className="text-sm text-gray-700">
+            qualifier: {rule.qualifier}
+          </span>
+        )}
+        <span className="text-sm text-gray-500">
+          {rule.materialSlug
+            ? `linked to ${rule.materialSlug}`
+            : "new material"}
+        </span>
+        <span className="text-sm">
+          {rule.acceptedStatus}, {rule.disposition}
+        </span>
+        <span className="text-sm text-gray-500">state: {rule.state}</span>
+        {control}
+      </div>
+      <p className="text-sm text-gray-600">
+        Source wording: {rule.sourceWording}
+      </p>
+      {rule.quote && (
+        <blockquote className="my-1 border-l-2 border-gray-300 pl-2 text-sm">
+          {rule.quote}
+        </blockquote>
+      )}
+      <SourceLink url={rule.sourceUrl} />
+      {rule.effectiveFrom && (
+        <p className="text-sm">Effective from {rule.effectiveFrom}</p>
+      )}
+      {rule.replacesRuleId && (
+        <p className="text-sm text-amber-800">
+          Replaces a current rule ({rule.replacesRuleId})
+        </p>
+      )}
+      {rule.steps.length > 0 && (
+        <ol className="ml-5 list-decimal text-sm">
+          {rule.steps.map((step, i) => (
+            <li key={i}>
+              {step.statedSupport}
+              {step.quote && <q className="ml-1 text-gray-600">{step.quote}</q>}
+            </li>
+          ))}
+        </ol>
+      )}
+      {rule.state !== "dropped" && <JevRead read={rule.jevRead} />}
+      {rule.jevFailures > 0 && (
+        <p className="text-sm text-red-700">
+          Jev failed it {rule.jevFailures} time(s)
+        </p>
+      )}
+    </li>
+  );
+}

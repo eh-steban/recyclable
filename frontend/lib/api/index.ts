@@ -21,3 +21,15 @@ export type {
   UnresolvedJurisdiction,
 } from "./ask";
 export { fetchAsk } from "./ask";
+
+export type {
+  AliasProposal,
+  BatchReview,
+  BatchSummary,
+  CatchAllProposal,
+  JevRead,
+  ParentProposal,
+  ReviewResult,
+  RuleProposal,
+} from "./admin";
+export { fetchBatch, fetchBatches } from "./admin";
