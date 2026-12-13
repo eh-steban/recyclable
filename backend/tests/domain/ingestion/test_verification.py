@@ -1,0 +1,601 @@
+"""The verification loop: anchoring, Jev's reads, retries and outages."""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from src.domain.ingestion.extraction_llm import (
+    ExtractedAlias,
+    ExtractedParent,
+    ExtractedRule,
+    Extraction,
+)
+from src.domain.ingestion.jev import JEV_THRESHOLD, JevAnswer, JevUnavailable
+from src.domain.ingestion.proposals import (
+    AliasProposalState,
+    BatchProposals,
+    RuleProposal,
+    RuleProposalState,
+)
+from src.domain.ingestion.verification import (
+    ALIAS_QUESTIONS,
+    MAX_JEV_FAILURES,
+    RULE_QUESTIONS,
+    JevOutageError,
+    VerificationLoop,
+)
+from src.domain.knowledge_base.rule import AcceptedStatus, Disposition
+from tests.utils.fakes.jev_judge import JEV_TEST_MODEL, FakeJevJudge, no, yes
+
+_GLASS = "Glass. Accepted: Beverage bottles; Glass jars."
+_METALS = (
+    "Metals. Accepted: Aluminum beverage cans; Tin and steel cans, like"
+    + " soup, fruit, vegetable, and pet food cans; Aluminum foil (clean and"
+    + " balled up). All items should be empty and free of food residue."
+)
+_PAPER = "Paper. Accepted: greeting cards, postcards, letters."
+_PAGE = "\n".join(
+    [
+        "NO PLASTIC BAGS of any kind allowed in the recycling.",
+        _GLASS,
+        _METALS,
+        _PAPER,
+        "If an item is not listed, do not put it in the recycling.",
+    ]
+)
+_TIN_LINE = "Tin and steel cans, like soup, fruit, vegetable, and pet food cans"
+_NOTE = "All items should be empty and free of food residue."
+
+
+_TIN_SUPPORT = (
+    "tin and steel cans like soup, fruit, vegetable and pet food cans"
+)
+
+
+def _steel_can(support: str = _TIN_SUPPORT) -> ExtractedRule:
+    return ExtractedRule(
+        material="steel can",
+        source_wording=_TIN_LINE,
+        stated_support=support,
+        accepted_status=AcceptedStatus.ACCEPTED,
+        disposition=Disposition.CURBSIDE_RECYCLE,
+        steps=("all items should be empty and free of food residue",),
+    )
+
+
+def _invented() -> ExtractedRule:
+    return ExtractedRule(
+        material="lithium battery",
+        source_wording="Lithium batteries",
+        stated_support="Lithium batteries go in the blue cart.",
+        accepted_status=AcceptedStatus.ACCEPTED,
+        disposition=Disposition.CURBSIDE_RECYCLE,
+    )
+
+
+def _extraction(
+    *rules: ExtractedRule,
+    aliases: tuple[ExtractedAlias, ...] = (),
+    catch_all: str | None = None,
+) -> Extraction:
+    return Extraction(
+        rules=rules,
+        aliases=aliases,
+        parents=(ExtractedParent("metal can", ("aluminum can", "steel can")),),
+        catch_all=catch_all,
+    )
+
+
+_START = datetime(2026, 12, 13, 9, 0, tzinfo=UTC)
+
+
+@dataclass
+class _Run:
+    """A clock that sleeping moves, and the run's events in order."""
+
+    now: datetime = _START
+    events: list[str] = field(default_factory=list)
+    reextractions: list[Extraction] = field(default_factory=list)
+
+    def clock(self) -> datetime:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.events.append(f"sleep {seconds:g}")
+        self.now += timedelta(seconds=seconds)
+
+    def on_wait(self) -> None:
+        self.events.append("wait")
+
+    def on_resume(self) -> None:
+        self.events.append("resume")
+
+    def reextract(self) -> Extraction:
+        if not self.reextractions:
+            raise AssertionError("no re-extraction was expected")
+        return self.reextractions.pop(0)
+
+    def verify(
+        self, judge: FakeJevJudge, extraction: Extraction
+    ) -> BatchProposals:
+        loop = VerificationLoop(judge=judge, sleep=self.sleep, clock=self.clock)
+        return loop.run(
+            extraction,
+            _PAGE,
+            reextract=self.reextract,
+            on_wait=self.on_wait,
+            on_resume=self.on_resume,
+        )
+
+
+def _only(rules: tuple[RuleProposal, ...]) -> RuleProposal:
+    [rule] = rules
+    return rule
+
+
+# -- anchoring (AC-37, AC-38, AC-48, AC-05) ----------------------------------
+
+
+def test_a_rule_is_quoted_with_the_passage_its_support_rewords() -> None:
+    proposals = _Run().verify(FakeJevJudge(), _extraction(_steel_can()))
+
+    rule = _only(proposals.rules)
+    assert rule.quote == _TIN_LINE
+    assert rule.quote in _PAGE
+    assert rule.state is RuleProposalState.PENDING
+
+
+def test_a_rule_close_to_no_passage_is_dropped_outside_the_rules() -> None:
+    judge = FakeJevJudge()
+
+    proposals = _Run().verify(judge, _extraction(_steel_can(), _invented()))
+
+    assert [r.material for r in proposals.rules] == ["steel can"]
+    dropped = _only(proposals.dropped)
+    assert dropped.material == "lithium battery"
+    assert dropped.state is RuleProposalState.DROPPED
+    assert dropped.stated_support == "Lithium batteries go in the blue cart."
+    assert dropped.quote is None
+    assert len(judge.calls) == 1
+
+
+def test_a_copied_note_is_anchored_to_the_notes_own_passage() -> None:
+    proposals = _Run().verify(FakeJevJudge(), _extraction(_steel_can()))
+
+    [step] = _only(proposals.rules).steps
+    assert step.quote == _NOTE
+
+
+# -- Jev's read (AC-06, AC-39, AC-40) -----------------------------------------
+
+
+def test_jev_is_asked_exactly_the_four_rule_questions() -> None:
+    judge = FakeJevJudge()
+
+    proposals = _Run().verify(judge, _extraction(_steel_can()))
+
+    assert set(RULE_QUESTIONS) == {
+        "same_meaning",
+        "accepted_status",
+        "disposition",
+        "preparation",
+    }
+    [call] = judge.calls
+    assert call.questions == tuple(RULE_QUESTIONS)
+    read = _only(proposals.rules).jev_read
+    assert read is not None
+    assert read.model == JEV_TEST_MODEL
+    assert set(read.answers) == set(RULE_QUESTIONS)
+    assert all(a.choice == "yes" for a in read.answers.values())
+    assert all(a.probability == 0.95 for a in read.answers.values())
+
+
+def test_jevs_input_holds_the_passage_window_and_no_other_source_text() -> None:
+    judge = FakeJevJudge()
+
+    _ = _Run().verify(judge, _extraction(_steel_can()))
+
+    [call] = judge.calls
+    source_text = {
+        key: value for key, value in call.state.items() if key != "rule"
+    }
+    assert source_text["passage"] == "\n".join([_GLASS, _METALS, _PAPER])
+    assert source_text["quote"] == _TIN_LINE
+    assert source_text["notes"] == _NOTE
+    window = "\n".join([_GLASS, _METALS, _PAPER])
+    assert all(value in window for value in source_text.values())
+    assert "NO PLASTIC BAGS" not in "".join(call.state.values())
+    assert "If an item is not listed" not in "".join(call.state.values())
+
+
+def test_the_rule_jev_reads_is_the_models_version() -> None:
+    judge = FakeJevJudge()
+
+    _ = _Run().verify(judge, _extraction(_steel_can()))
+
+    [call] = judge.calls
+    rule = call.state["rule"]
+    assert "steel can" in rule
+    assert "accepted" in rule
+    assert "recycling" in rule
+    assert "all items should be empty and free of food residue" in rule
+
+
+# -- retries (AC-41, AC-42) ---------------------------------------------------
+
+
+def test_a_rejected_rule_is_extracted_again_and_kept_once_jev_agrees() -> None:
+    verdicts = iter([no] * len(RULE_QUESTIONS) + [yes] * len(RULE_QUESTIONS))
+
+    def no_then_yes(state: Mapping[str, str], key: str) -> JevAnswer:
+        return next(verdicts)(state, key)
+
+    judge = FakeJevJudge(no_then_yes)
+    run = _Run()
+    reworded = _steel_can(
+        "tin and steel cans, like soup, fruit, vegetable, and pet food cans"
+    )
+    run.reextractions.append(_extraction(reworded))
+
+    proposals = run.verify(judge, _extraction(_steel_can()))
+
+    rule = _only(proposals.rules)
+    assert rule.state is RuleProposalState.PENDING
+    assert rule.stated_support == reworded.stated_support
+    assert rule.jev_failures == 1
+    assert rule.jev_read is not None
+    assert rule.jev_read.answers["same_meaning"].choice == "yes"
+    assert len(judge.calls) == 2
+    assert run.reextractions == []
+
+
+def test_a_rule_jev_rejects_three_times_is_kept_as_failed_with_its_read() -> (
+    None
+):
+    judge = FakeJevJudge(no)
+    run = _Run()
+    run.reextractions.extend(
+        [_extraction(_steel_can()), _extraction(_steel_can())]
+    )
+
+    proposals = run.verify(judge, _extraction(_steel_can()))
+
+    rule = _only(proposals.rules)
+    assert MAX_JEV_FAILURES == 3
+    assert rule.state is RuleProposalState.FAILED
+    assert rule.jev_failures == 3
+    assert rule.jev_read is not None
+    assert rule.jev_read.answers["same_meaning"].choice == "no"
+    assert len(judge.calls) == 3
+    assert run.reextractions == []
+
+
+def test_an_answer_below_the_threshold_is_a_rejection() -> None:
+    def unsure(_state: Mapping[str, str], _key: str) -> JevAnswer:
+        return JevAnswer("yes", 0.79, {"yes": 0.79, "no": 0.21})
+
+    judge = FakeJevJudge(unsure)
+    run = _Run()
+    run.reextractions.extend(
+        [_extraction(_steel_can()), _extraction(_steel_can())]
+    )
+
+    proposals = run.verify(judge, _extraction(_steel_can()))
+
+    assert _only(proposals.rules).state is RuleProposalState.FAILED
+
+
+def test_a_yes_at_exactly_the_threshold_keeps_the_rule() -> None:
+    def sure_enough(_state: Mapping[str, str], _key: str) -> JevAnswer:
+        return JevAnswer(
+            "yes", JEV_THRESHOLD, {"yes": JEV_THRESHOLD, "no": 0.2}
+        )
+
+    judge = FakeJevJudge(sure_enough)
+
+    proposals = _Run().verify(judge, _extraction(_steel_can()))
+
+    rule = _only(proposals.rules)
+    assert rule.state is RuleProposalState.PENDING
+    assert rule.jev_failures == 0
+    assert len(judge.calls) == 1
+
+
+def test_a_choice_outside_the_options_is_a_rejection() -> None:
+    def off_script(_state: Mapping[str, str], _key: str) -> JevAnswer:
+        return JevAnswer("Yes", 0.95, {"Yes": 0.95, "no": 0.05})
+
+    judge = FakeJevJudge(off_script)
+    run = _Run()
+    run.reextractions.extend(
+        [_extraction(_steel_can()), _extraction(_steel_can())]
+    )
+
+    proposals = run.verify(judge, _extraction(_steel_can()))
+
+    assert _only(proposals.rules).state is RuleProposalState.FAILED
+
+
+def test_an_alias_answered_outside_the_options_is_rejected() -> None:
+    def off_script(_state: Mapping[str, str], _key: str) -> JevAnswer:
+        return JevAnswer("maybe", 0.95, {"maybe": 0.95})
+
+    judge = FakeJevJudge(off_script)
+
+    proposals = _Run().verify(judge, _extraction(aliases=(_SOUP_CAN,)))
+
+    [alias] = proposals.aliases
+    assert alias.state is AliasProposalState.JEV_REJECTED
+
+
+def _no_to(rejected_key: str) -> Callable[[Mapping[str, str], str], JevAnswer]:
+    def decide(state: Mapping[str, str], key: str) -> JevAnswer:
+        return no(state, key) if key == rejected_key else yes(state, key)
+
+    return decide
+
+
+def test_one_no_among_the_rule_answers_rejects_the_rule() -> None:
+    judge = FakeJevJudge(_no_to("disposition"))
+    run = _Run()
+    run.reextractions.extend(
+        [_extraction(_steel_can()), _extraction(_steel_can())]
+    )
+
+    proposals = run.verify(judge, _extraction(_steel_can()))
+
+    rule = _only(proposals.rules)
+    assert rule.state is RuleProposalState.FAILED
+    assert rule.jev_failures == 3
+    assert rule.jev_read is not None
+    assert rule.jev_read.answers["same_meaning"].choice == "yes"
+    assert rule.jev_read.answers["disposition"].choice == "no"
+    assert len(judge.calls) == 3
+
+
+def test_one_unsure_yes_among_the_rule_answers_rejects_the_rule() -> None:
+    def unsure_of_disposition(state: Mapping[str, str], key: str) -> JevAnswer:
+        if key == "disposition":
+            return JevAnswer("yes", 0.79, {"yes": 0.79, "no": 0.21})
+        return yes(state, key)
+
+    judge = FakeJevJudge(unsure_of_disposition)
+    run = _Run()
+    run.reextractions.extend(
+        [_extraction(_steel_can()), _extraction(_steel_can())]
+    )
+
+    proposals = run.verify(judge, _extraction(_steel_can()))
+
+    rule = _only(proposals.rules)
+    assert rule.state is RuleProposalState.FAILED
+    assert rule.jev_failures == 3
+
+
+def test_a_rule_missing_from_the_re_extraction_is_asked_about_again() -> None:
+    judge = FakeJevJudge(no)
+    run = _Run()
+    run.reextractions.extend([_extraction(), _extraction()])
+
+    proposals = run.verify(judge, _extraction(_steel_can()))
+
+    rule = _only(proposals.rules)
+    assert rule.state is RuleProposalState.FAILED
+    assert rule.quote == _TIN_LINE
+    assert len(judge.calls) == 3
+
+
+def test_a_re_extracted_version_close_to_no_passage_is_dropped() -> None:
+    judge = FakeJevJudge(no)
+    run = _Run()
+    run.reextractions.append(
+        _extraction(_steel_can("Steel cans go to the scrap yard on Fridays."))
+    )
+
+    proposals = run.verify(judge, _extraction(_steel_can()))
+
+    assert proposals.rules == ()
+    assert _only(proposals.dropped).state is RuleProposalState.DROPPED
+
+
+# -- aliases (AC-47, AC-49, AC-50, AC-51) -------------------------------------
+
+_SOUP_CAN = ExtractedAlias("steel can", "soup can", "Soup cans are steel.")
+
+
+def test_jev_is_asked_exactly_the_two_alias_questions() -> None:
+    judge = FakeJevJudge()
+
+    proposals = _Run().verify(judge, _extraction(aliases=(_SOUP_CAN,)))
+
+    assert set(ALIAS_QUESTIONS) == {"names_material", "means_this_material"}
+    [call] = judge.calls
+    assert call.questions == tuple(ALIAS_QUESTIONS)
+    assert "soup can" in call.state["alias"]
+    assert "steel can" in call.state["material"]
+    assert "aluminum can" in call.state["siblings"]
+    [alias] = proposals.aliases
+    assert alias.state is AliasProposalState.PENDING
+    assert alias.jev_read is not None
+    assert set(alias.jev_read.answers) == set(ALIAS_QUESTIONS)
+
+
+def test_a_rejected_alias_is_kept_once_marked_rejected_with_its_read() -> None:
+    judge = FakeJevJudge(no)
+    run = _Run()
+    run.reextractions.extend(
+        [
+            _extraction(_steel_can(), aliases=(_SOUP_CAN,)),
+            _extraction(_steel_can(), aliases=(_SOUP_CAN,)),
+        ]
+    )
+
+    proposals = run.verify(
+        judge, _extraction(_steel_can(), aliases=(_SOUP_CAN,))
+    )
+
+    [alias] = proposals.aliases
+    assert alias.state is AliasProposalState.JEV_REJECTED
+    assert alias.jev_read is not None
+    assert alias.jev_read.answers["means_this_material"].choice == "no"
+    alias_calls = [c for c in judge.calls if "alias" in c.state]
+    assert len(alias_calls) == 1
+
+
+def test_one_no_among_the_alias_answers_rejects_the_alias() -> None:
+    judge = FakeJevJudge(_no_to("means_this_material"))
+
+    proposals = _Run().verify(judge, _extraction(aliases=(_SOUP_CAN,)))
+
+    [alias] = proposals.aliases
+    assert alias.state is AliasProposalState.JEV_REJECTED
+    assert alias.jev_read is not None
+    assert alias.jev_read.answers["names_material"].choice == "yes"
+    assert alias.jev_read.answers["means_this_material"].choice == "no"
+
+
+# -- the catch-all (AC-52, AC-53) ---------------------------------------------
+
+
+def test_the_catch_all_is_quoted_from_the_source_and_never_sent_to_jev() -> (
+    None
+):
+    judge = FakeJevJudge()
+
+    proposals = _Run().verify(
+        judge,
+        _extraction(catch_all="if an item isn't listed, don't recycle it"),
+    )
+
+    [catch_all] = proposals.catch_alls
+    assert catch_all.quote == (
+        "If an item is not listed, do not put it in the recycling."
+    )
+    assert judge.calls == []
+
+
+# -- outages (AC-43, AC-44, AC-45, TR-08) ------------------------------------
+
+
+def test_an_outage_waits_before_sleeping_and_resumes_the_same_rule() -> None:
+    judge = FakeJevJudge(outages=3)
+    run = _Run()
+
+    proposals = run.verify(judge, _extraction(_steel_can()))
+
+    assert run.events == ["wait", "sleep 2", "sleep 4", "sleep 8", "resume"]
+    rule = _only(proposals.rules)
+    assert rule.state is RuleProposalState.PENDING
+    assert rule.jev_failures == 0
+    assert rule.jev_read is not None
+
+
+def test_the_wait_between_tries_doubles_to_at_most_five_minutes() -> None:
+    judge = FakeJevJudge(outages=12)
+    run = _Run()
+
+    _ = run.verify(judge, _extraction(_steel_can()))
+
+    sleeps = [e for e in run.events if e.startswith("sleep")]
+    assert sleeps == [
+        "sleep 2",
+        "sleep 4",
+        "sleep 8",
+        "sleep 16",
+        "sleep 32",
+        "sleep 64",
+        "sleep 128",
+        "sleep 256",
+        "sleep 300",
+        "sleep 300",
+        "sleep 300",
+        "sleep 300",
+    ]
+
+
+def test_a_run_that_has_waited_24_hours_fails_on_its_next_try() -> None:
+    judge = FakeJevJudge(outages=1_000_000)
+    run = _Run()
+
+    with pytest.raises(JevOutageError):
+        _ = run.verify(judge, _extraction(_steel_can()))
+
+    assert run.now - _START >= timedelta(hours=24)
+    assert run.now - _START < timedelta(hours=24, seconds=300)
+    assert run.events.count("wait") == 1
+    assert "resume" not in run.events
+    assert judge.calls == []
+
+
+def test_the_24_hours_count_across_proposals_while_jev_flaps() -> None:
+    run = _Run()
+    answered: list[datetime] = []
+
+    def answer(state: Mapping[str, str], key: str) -> JevAnswer:
+        answered.append(run.now)
+        return yes(state, key)
+
+    def down() -> bool:
+        last = answered[-1] if answered else _START
+        return run.now - last < timedelta(hours=23)
+
+    judge = FakeJevJudge(answer, down=down)
+
+    with pytest.raises(JevOutageError):
+        _ = run.verify(judge, _extraction(_steel_can(), aliases=(_SOUP_CAN,)))
+
+    assert len(judge.calls) == 1
+    assert run.now - _START >= timedelta(hours=24)
+    assert run.now - _START < timedelta(hours=24, seconds=300)
+    assert [e for e in run.events if not e.startswith("sleep")] == [
+        "wait",
+        "resume",
+        "wait",
+    ]
+
+
+def test_an_outage_ends_once_jev_answers_a_first_try() -> None:
+    run = _Run()
+    answered: list[datetime] = []
+
+    def answer(state: Mapping[str, str], key: str) -> JevAnswer:
+        answered.append(run.now)
+        return yes(state, key)
+
+    def down() -> bool:
+        match len(judge.calls):
+            case 0:
+                return run.now < _START + timedelta(hours=1)
+            case 2:
+                return run.now < answered[-1] + timedelta(hours=23.5)
+            case _:
+                return False
+
+    judge = FakeJevJudge(answer, down=down)
+    pop_can = ExtractedAlias("aluminum can", "pop can", "Pop is in aluminum.")
+
+    proposals = run.verify(
+        judge, _extraction(_steel_can(), aliases=(_SOUP_CAN, pop_can))
+    )
+
+    assert run.now - _START > timedelta(hours=24)
+    assert len(judge.calls) == 3
+    assert _only(proposals.rules).state is RuleProposalState.PENDING
+    assert [e for e in run.events if not e.startswith("sleep")] == [
+        "wait",
+        "resume",
+        "wait",
+        "resume",
+    ]
+
+
+def test_a_lasting_failure_fails_the_run_at_once() -> None:
+    judge = FakeJevJudge(outages=1, failure=JevUnavailable("HTTP 401: bad key"))
+    run = _Run()
+
+    with pytest.raises(JevUnavailable, match="HTTP 401"):
+        _ = run.verify(judge, _extraction(_steel_can()))
+
+    assert run.events == []

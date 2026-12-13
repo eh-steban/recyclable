@@ -2,13 +2,16 @@
 
 Matching and field rules are the plan's "Rule matching in the scorer"
 (private/plans/implementation/03-ingestion.md, Reference data). Alias
-results are reported beside the bar and never change it.
+results are reported beside the bar and never change it. The calibration
+report (Task 3.5) sets Jev's threshold and the anchoring cut-off from an
+eval run's Jev reads and anchor similarities.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
+from src.domain.ingestion.jev import JevRead
 from src.domain.quote_normalize import normalize
 from tests.regression.extraction_set import (
     EvalSource,
@@ -24,6 +27,10 @@ MAX_INVENTED_RULES = 0
 MIN_ANCHORED_SHARE = 1.0
 MIN_FOUND_SHARE = 0.85
 MIN_FIELDS_RIGHT_SHARE = 0.9
+
+# Task 3.5: the thresholds tried, 0.50 to 0.99, and the cut-offs tried.
+THRESHOLDS = tuple(round(0.5 + n / 100, 2) for n in range(50))
+ANCHOR_CUT_OFFS = tuple(round(n / 100, 2) for n in range(101))
 
 
 @dataclass(frozen=True)
@@ -405,3 +412,115 @@ def render_expected_output(
         for alias in extraction_set.aliases
     ]
     return rules, aliases
+
+
+# -- calibration -------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class JudgedRule:
+    """An output rule, its best passage's similarity, and Jev's read.
+
+    `read` is None for a rule that did not anchor, which Jev never reads.
+    """
+
+    rule: ExtractedRule
+    anchor_ratio: float
+    read: JevRead | None
+
+
+@dataclass(frozen=True)
+class Calibration:
+    threshold: float | None
+    agreement: Share
+    table_agreement: Share
+    anchor_min_ratio: float | None
+    lowest_expected_ratio: float | None
+    highest_invented_ratio: float | None
+
+
+def _agreement(
+    judged: Sequence[tuple[JevRead, bool]], threshold: float
+) -> Share:
+    """Rules where Jev rejecting matches the owner's "not right"."""
+    agreed = sum(read.rejects(threshold) != right for read, right in judged)
+    return Share(agreed, len(judged))
+
+
+def _cut_off(
+    expected: Sequence[float], invented: Sequence[float]
+) -> float | None:
+    """The lowest cut-off every expected rule meets and no invented one."""
+    if not expected:
+        return None
+    lowest = min(expected)
+    highest = max(invented, default=-1.0)
+    return next((r for r in ANCHOR_CUT_OFFS if highest < r <= lowest), None)
+
+
+def calibrate(
+    extraction_set: ExtractionSet, judged: Sequence[JudgedRule]
+) -> Calibration:
+    """AC-46: Jev's threshold and the anchoring cut-off from one run.
+
+    The owner's judgment of a rule is "right" when it matches an expected
+    rule with every field right. Ties go to the lowest threshold.
+    """
+    pairs, _ = _match_rules(extraction_set.rules, [j.rule for j in judged])
+    partner = {id(rule): expected for expected, rule in pairs}
+
+    def right(entry: JudgedRule) -> bool:
+        expected = partner.get(id(entry.rule))
+        return expected is not None and not _wrong_fields(expected, entry.rule)
+
+    def is_table(entry: JudgedRule) -> bool:
+        expected = partner.get(id(entry.rule))
+        return expected is not None and "state_table" in expected.case_types
+
+    read = [(j, j.read) for j in judged if j.read is not None]
+    owner = [(r, right(j)) for j, r in read]
+    table = [(r, right(j)) for j, r in read if is_table(j)]
+    threshold = (
+        max(
+            THRESHOLDS,
+            key=lambda t: (_agreement(owner, t).count, -t),
+        )
+        if owner
+        else None
+    )
+    expected = [j.anchor_ratio for j in judged if id(j.rule) in partner]
+    invented = [j.anchor_ratio for j in judged if id(j.rule) not in partner]
+    at = threshold if threshold is not None else THRESHOLDS[0]
+    return Calibration(
+        threshold=threshold,
+        agreement=_agreement(owner, at),
+        table_agreement=_agreement(table, at),
+        anchor_min_ratio=_cut_off(expected, invented),
+        lowest_expected_ratio=min(expected, default=None),
+        highest_invented_ratio=max(invented, default=None),
+    )
+
+
+def _ratio(value: float | None) -> str:
+    return "none" if value is None else f"{value:.2f}"
+
+
+def _agreed(share: Share) -> str:
+    value = share.value
+    shown = "n/a" if value is None else f"{value:.0%}"
+    return f"{shown} ({share.count}/{share.total})"
+
+
+def format_calibration(calibration: Calibration) -> str:
+    agreement = calibration.agreement
+    return "\n".join(
+        [
+            f"Jev threshold: {_ratio(calibration.threshold)}"
+            + f" (agrees on {agreement.count}/{agreement.total} rules)",
+            f"Jev on table cases: {_agreed(calibration.table_agreement)}",
+            f"Anchor cut-off: {_ratio(calibration.anchor_min_ratio)}"
+            + f" (lowest expected {_ratio(calibration.lowest_expected_ratio)},"
+            + " highest invented"
+            + f" {_ratio(calibration.highest_invented_ratio)})",
+        ]
+    )

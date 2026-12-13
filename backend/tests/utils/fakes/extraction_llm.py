@@ -3,7 +3,9 @@
 `denver_page_extraction` renders the extraction eval set's cases for
 Denver's accepted-items page as the model's output would carry them:
 each expected quote is the rule's source wording, and its stated
-support is a rewording, as a model's would be.
+support is that quote lower-cased with its closing stop toggled: a
+rewording, as a model's would be, close enough that anchoring finds the
+quote again.
 """
 
 from typing import final
@@ -30,13 +32,17 @@ DENVER_PAGE = (
 )
 
 
+def _reworded(quote: str) -> str:
+    lowered = quote.lower()
+    return lowered[:-1] if lowered.endswith(".") else f"{lowered}."
+
+
 def _rule(expected: ExpectedRule) -> ExtractedRule:
     quote = expected.quote or ""
     return ExtractedRule(
         material=expected.material or "",
         source_wording=quote,
-        stated_support=f"The source says {expected.material} is"
-        + f" {expected.accepted_status}.",
+        stated_support=_reworded(quote),
         accepted_status=AcceptedStatus(expected.accepted_status or "unknown"),
         disposition=disposition_from_word(expected.disposition or "unknown"),
         steps=expected.preparation,

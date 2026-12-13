@@ -1,0 +1,394 @@
+"""The verification loop between extraction and the batch (D5, D21, D26).
+
+Each rule is anchored to its source, then read by Jev; a rule Jev
+rejects is extracted again, and after its third rejection it is kept,
+flagged failed. Each alias is read once. The catch-all is anchored and
+never sent to Jev. While Jev is unreachable the run waits and retries the
+same proposal; the outage window and its 24-hour cap follow D41.
+"""
+
+import dataclasses
+import logging
+from collections.abc import Callable, Iterable, Mapping
+from datetime import datetime, timedelta
+from typing import Final
+
+from src.domain.exceptions import DomainError
+from src.domain.ingestion.anchoring import (
+    ANCHOR_MIN_RATIO,
+    Passage,
+    SourcePassages,
+)
+from src.domain.ingestion.extraction_llm import DISPOSITION_WORDS, Extraction
+from src.domain.ingestion.jev import (
+    JEV_THRESHOLD,
+    NO,
+    YES,
+    JevJudge,
+    JevQuestion,
+    JevRead,
+    JevUnavailable,
+)
+from src.domain.ingestion.proposals import (
+    AliasProposal,
+    AliasProposalState,
+    BatchProposals,
+    CatchAllProposal,
+    ParentMaterialProposal,
+    RuleProposal,
+    RuleProposalState,
+)
+
+logger = logging.getLogger(__name__)
+
+MAX_JEV_FAILURES: Final = 3
+# TODO: verify -- the backoff values are a plan choice, not measured.
+FIRST_WAIT_S: Final = 2.0
+MAX_WAIT_S: Final = 300.0
+MAX_JEV_OUTAGE: Final = timedelta(hours=24)
+
+_WORDS: Final = {d: word for word, d in DISPOSITION_WORDS.items()}
+
+
+def _yes_no(task: str, yes: str, no: str, guidance: str) -> JevQuestion:
+    return JevQuestion(task=task, options={YES: yes, NO: no}, guidance=guidance)
+
+
+_PASSAGE_ONLY: Final = (
+    "Judge only by the passage and the notes, not by what you know of"
+    + " recycling elsewhere."
+)
+
+# D5: what Jev judges about a rule; never the container it goes in.
+RULE_QUESTIONS: Final[Mapping[str, JevQuestion]] = {
+    "same_meaning": _yes_no(
+        "Does the passage say the same as the model's version of the rule?",
+        "the passage states what the model's version says",
+        "the passage says something different, or does not say it",
+        _PASSAGE_ONLY,
+    ),
+    "accepted_status": _yes_no(
+        "Does the passage support the rule's accepted status for the item?",
+        "the passage supports that status",
+        "the passage gives another status, or none",
+        _PASSAGE_ONLY,
+    ),
+    "disposition": _yes_no(
+        "Does the passage support where the rule says the item goes?",
+        "the passage supports that destination",
+        "the passage names another destination, or none",
+        _PASSAGE_ONLY
+        + " Judge where the item goes, never the cart, bin or dumpster.",
+    ),
+    "preparation": _yes_no(
+        "Do the passage and the notes support exactly the rule's"
+        + " preparation steps?",
+        "they state those steps, or none when the rule lists none",
+        "a step is unsupported, or a stated step is missing",
+        _PASSAGE_ONLY,
+    ),
+}
+
+# D26: what Jev judges about an alias.
+ALIAS_QUESTIONS: Final[Mapping[str, JevQuestion]] = {
+    "names_material": _yes_no(
+        "Does the alias name the material?",
+        "people use the alias for this material",
+        "the alias names something else",
+        "Judge the words people would type.",
+    ),
+    "means_this_material": _yes_no(
+        "Would someone searching the alias mean this material rather than"
+        + " one of its siblings?",
+        "the alias means this material and no sibling",
+        "the alias could as well mean a sibling",
+        "A soup can may be steel or aluminum, so 'soup can' does not mean"
+        + " 'steel can'.",
+    ),
+}
+
+
+class JevOutageError(DomainError):
+    """Jev stayed unreachable for MAX_JEV_OUTAGE; the run fails (D41)."""
+
+
+def _rule_text(rule: RuleProposal) -> str:
+    qualified = f" ({rule.qualifier})" if rule.qualifier else ""
+    steps = "; ".join(step.stated_support for step in rule.steps) or "none"
+    return "\n".join(
+        [
+            f"Material: {rule.material}{qualified}",
+            f"Accepted status: {rule.accepted_status}",
+            f"Goes to: {_WORDS[rule.disposition]}",
+            f"Preparation steps: {steps}",
+            f"Support: {rule.stated_support}",
+        ]
+    )
+
+
+def _siblings(
+    alias: AliasProposal, parents: Iterable[ParentMaterialProposal]
+) -> list[str]:
+    return sorted(
+        {
+            child
+            for parent in parents
+            if alias.material in parent.children
+            for child in parent.children
+            if child != alias.material
+        }
+    )
+
+
+def _same_rule(a: RuleProposal, b: RuleProposal) -> bool:
+    def key(rule: RuleProposal) -> tuple[str, str]:
+        return rule.material.casefold(), (rule.qualifier or "").casefold()
+
+    return key(a) == key(b)
+
+
+def _quote(
+    passages: SourcePassages, support: str, min_ratio: float
+) -> str | None:
+    passage = passages.anchor(support, min_ratio)
+    return None if passage is None else passage.text
+
+
+def anchor_rule(
+    passages: SourcePassages,
+    rule: RuleProposal,
+    min_ratio: float = ANCHOR_MIN_RATIO,
+) -> tuple[RuleProposal, Passage] | None:
+    """The rule quoted from its passage, steps too, or None if invented."""
+    passage = passages.anchor(rule.stated_support, min_ratio)
+    if passage is None:
+        return None
+    steps = tuple(
+        dataclasses.replace(
+            step, quote=_quote(passages, step.stated_support, min_ratio)
+        )
+        for step in rule.steps
+    )
+    anchored = dataclasses.replace(rule, quote=passage.text, steps=steps)
+    return anchored, passage
+
+
+def rule_state(
+    passages: SourcePassages, passage: Passage, rule: RuleProposal
+) -> dict[str, str]:
+    """Jev's state: the passage window, the quote, notes, the model's rule.
+
+    D13: never the whole page. Notes are the steps' own passages, so Jev
+    can judge a note copied from elsewhere on the page (AC-48).
+    """
+    notes = [step.quote for step in rule.steps if step.quote is not None]
+    state = {"passage": passages.window(passage), "quote": passage.text}
+    if notes:
+        state["notes"] = "\n".join(dict.fromkeys(notes))
+    state["rule"] = _rule_text(rule)
+    return state
+
+
+class VerificationLoop:
+    _judge: JevJudge
+    _sleep: Callable[[float], None]
+    _clock: Callable[[], datetime]
+    _threshold: float
+    _anchor_min_ratio: float
+    _outage_since: datetime | None
+
+    def __init__(
+        self,
+        *,
+        judge: JevJudge,
+        sleep: Callable[[float], None],
+        clock: Callable[[], datetime],
+        threshold: float = JEV_THRESHOLD,
+        anchor_min_ratio: float = ANCHOR_MIN_RATIO,
+    ) -> None:
+        self._judge = judge
+        self._sleep = sleep
+        self._clock = clock
+        self._threshold = threshold
+        self._anchor_min_ratio = anchor_min_ratio
+        self._outage_since = None
+
+    def run(
+        self,
+        extraction: Extraction,
+        source_text: str,
+        *,
+        reextract: Callable[[], Extraction],
+        on_wait: Callable[[], None],
+        on_resume: Callable[[], None],
+    ) -> BatchProposals:
+        """Raises JevOutageError, or JevUnavailable when it will not clear.
+
+        `on_wait` runs before the run first sleeps on a proposal (TR-08);
+        `on_resume` once Jev answers it.
+        """
+        self._outage_since = None
+        proposed = BatchProposals.from_extraction(extraction)
+        passages = SourcePassages(source_text)
+        order = {rule.id: n for n, rule in enumerate(proposed.rules)}
+        kept: list[RuleProposal] = []
+        dropped: list[RuleProposal] = []
+        queue = list(proposed.rules)
+        while queue:
+            rejected: list[RuleProposal] = []
+            for rule in queue:
+                anchored = anchor_rule(passages, rule, self._anchor_min_ratio)
+                if anchored is None:
+                    dropped.append(
+                        dataclasses.replace(
+                            rule, quote=None, state=RuleProposalState.DROPPED
+                        )
+                    )
+                    continue
+                rule, passage = anchored
+                state = rule_state(passages, passage, rule)
+                read = self._ask(state, RULE_QUESTIONS, on_wait, on_resume)
+                judged = dataclasses.replace(rule, jev_read=read)
+                if not read.rejects(self._threshold):
+                    kept.append(judged)
+                    continue
+                judged = dataclasses.replace(
+                    judged, jev_failures=judged.jev_failures + 1
+                )
+                if judged.jev_failures >= MAX_JEV_FAILURES:
+                    logger.info(
+                        "verification: rule failed material=%r",
+                        judged.material,
+                    )
+                    kept.append(
+                        dataclasses.replace(
+                            judged, state=RuleProposalState.FAILED
+                        )
+                    )
+                else:
+                    rejected.append(judged)
+            queue = self._extracted_again(rejected, reextract)
+
+        aliases = tuple(
+            self._read_alias(alias, proposed.parents, on_wait, on_resume)
+            for alias in proposed.aliases
+        )
+        return dataclasses.replace(
+            proposed,
+            rules=tuple(sorted(kept, key=lambda r: order[r.id])),
+            dropped=tuple(sorted(dropped, key=lambda r: order[r.id])),
+            aliases=aliases,
+            catch_alls=tuple(
+                self._anchor_catch_all(passages, c) for c in proposed.catch_alls
+            ),
+        )
+
+    def _anchor_catch_all(
+        self, passages: SourcePassages, catch_all: CatchAllProposal
+    ) -> CatchAllProposal:
+        quote = _quote(
+            passages, catch_all.stated_support, self._anchor_min_ratio
+        )
+        return dataclasses.replace(catch_all, quote=quote)
+
+    def _extracted_again(
+        self,
+        rejected: list[RuleProposal],
+        reextract: Callable[[], Extraction],
+    ) -> list[RuleProposal]:
+        """Each rejected rule's new version, or the rule itself if absent."""
+        if not rejected:
+            return []
+        fresh = list(BatchProposals.from_extraction(reextract()).rules)
+        again: list[RuleProposal] = []
+        for rule in rejected:
+            match = next((f for f in fresh if _same_rule(f, rule)), None)
+            if match is None:
+                again.append(rule)
+                continue
+            fresh.remove(match)
+            again.append(
+                dataclasses.replace(
+                    match, id=rule.id, jev_failures=rule.jev_failures
+                )
+            )
+        logger.info(
+            "verification: extracted again rules=%d found=%d",
+            len(rejected),
+            sum(a is not r for a, r in zip(again, rejected, strict=True)),
+        )
+        return again
+
+    def _read_alias(
+        self,
+        alias: AliasProposal,
+        parents: Iterable[ParentMaterialProposal],
+        on_wait: Callable[[], None],
+        on_resume: Callable[[], None],
+    ) -> AliasProposal:
+        state = {
+            "alias": alias.alias,
+            "material": alias.material,
+            "reason": alias.reason,
+            "siblings": ", ".join(_siblings(alias, parents)) or "none",
+        }
+        read = self._ask(state, ALIAS_QUESTIONS, on_wait, on_resume)
+        rejected = read.rejects(self._threshold)
+        return dataclasses.replace(
+            alias,
+            jev_read=read,
+            state=(
+                AliasProposalState.JEV_REJECTED
+                if rejected
+                else AliasProposalState.PENDING
+            ),
+        )
+
+    def _ask(
+        self,
+        state: Mapping[str, str],
+        questions: Mapping[str, JevQuestion],
+        on_wait: Callable[[], None],
+        on_resume: Callable[[], None],
+    ) -> JevRead:
+        """Jev's read, waiting out a temporary outage for up to a day."""
+        waited = False
+        delay = FIRST_WAIT_S
+        while True:
+            try:
+                answers = self._judge.ask(state, questions)
+            except JevUnavailable as exc:
+                if not exc.transient:
+                    logger.error("verification: Jev refused: %s", exc)
+                    raise
+                self._check_outage(exc)
+                if not waited:
+                    waited = True
+                    on_wait()
+                logger.warning(
+                    "verification: Jev unreachable, retrying in %gs: %s",
+                    delay,
+                    exc,
+                )
+                self._sleep(delay)
+                delay = min(delay * 2, MAX_WAIT_S)
+                continue
+            if waited:
+                on_resume()
+            else:
+                self._outage_since = None
+            return JevRead(model=self._judge.model, answers=dict(answers))
+
+    def _check_outage(self, exc: JevUnavailable) -> None:
+        """Start the outage, or raise JevOutageError once it is a day old."""
+        now = self._clock()
+        if self._outage_since is None:
+            self._outage_since = now
+        elif now - self._outage_since >= MAX_JEV_OUTAGE:
+            since = self._outage_since.isoformat()
+            logger.error(
+                "verification: Jev unreachable since %s; failing", since
+            )
+            raise JevOutageError(
+                f"Jev has been unreachable since {since}: {exc}"
+            ) from exc

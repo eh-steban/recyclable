@@ -2,12 +2,14 @@
 
 import logging
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Final, cast
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from src.domain.ingestion.jev import JevAnswer, JevRead
 from src.domain.ingestion.proposals import (
     AliasProposal,
     AliasProposalState,
@@ -69,6 +71,46 @@ def _steps_from_json(
         )
         for step in steps
     )
+
+
+def _read_to_json(read: JevRead | None) -> dict[str, object] | None:
+    if read is None:
+        return None
+    return {
+        "model": read.model,
+        "answers": {
+            key: {
+                "choice": answer.choice,
+                "probability": answer.probability,
+                "distribution": dict(answer.distribution),
+            }
+            for key, answer in read.answers.items()
+        },
+    }
+
+
+def _read_from_json(raw: Mapping[str, object] | None) -> JevRead | None:
+    if raw is None:
+        return None
+    answers = cast(Mapping[str, Mapping[str, object]], raw["answers"])
+    return JevRead(
+        model=str(raw["model"]),
+        answers={
+            key: JevAnswer(
+                choice=str(answer["choice"]),
+                probability=float(cast(float, answer["probability"])),
+                distribution=dict(
+                    cast(Mapping[str, float], answer["distribution"])
+                ),
+            )
+            for key, answer in answers.items()
+        },
+    )
+
+
+_UNFINISHED: Final = IngestionBatchORM.run_state.in_(
+    (RunState.RUNNING.value, RunState.WAITING.value)
+)
 
 
 class PgIngestionRepo:
@@ -191,6 +233,7 @@ class PgIngestionRepo:
                 "steps": _steps_to_json(rule.steps),
                 "effective_from": rule.effective_from,
                 "state": rule.state.value,
+                "jev_read": _read_to_json(rule.jev_read),
                 "jev_failures": rule.jev_failures,
                 "replaces_rule_id": (
                     rule.replaces_rule_id.value
@@ -198,12 +241,13 @@ class PgIngestionRepo:
                     else None
                 ),
             }
-            for position, rule in enumerate(batch.rules)
+            # Dropped rules follow the batch's rules, in their own order.
+            for position, rule in enumerate((*batch.rules, *batch.dropped))
         ]
         self._upsert(
             RuleProposalORM,
             rows,
-            ("quote", "steps", "state", "jev_failures"),
+            ("quote", "steps", "state", "jev_read", "jev_failures"),
         )
 
     def _save_aliases(self, batch: IngestionBatch) -> None:
@@ -216,10 +260,11 @@ class PgIngestionRepo:
                 "alias": alias.alias,
                 "reason": alias.reason,
                 "state": alias.state.value,
+                "jev_read": _read_to_json(alias.jev_read),
             }
             for position, alias in enumerate(batch.aliases)
         ]
-        self._upsert(AliasProposalORM, rows, ("state",))
+        self._upsert(AliasProposalORM, rows, ("state", "jev_read"))
 
     def _save_parents(self, batch: IngestionBatch) -> None:
         rows: list[dict[str, object]] = [
@@ -266,6 +311,30 @@ class PgIngestionRepo:
         ).scalars()
         return [self._to_domain(row) for row in rows]
 
+    def find_sources_with_unfinished_runs(self) -> list[RegisteredSourceId]:
+        ids = self._session.execute(
+            select(IngestionBatchORM.registered_source_id)
+            .where(
+                _UNFINISHED,
+                IngestionBatchORM.registered_source_id.is_not(None),
+            )
+            .distinct()
+        ).scalars()
+        return [RegisteredSourceId(i) for i in ids if i is not None]
+
+    def find_unfinished_batches(
+        self, source_id: RegisteredSourceId
+    ) -> list[IngestionBatch]:
+        rows = self._session.execute(
+            select(IngestionBatchORM)
+            .where(
+                IngestionBatchORM.registered_source_id == source_id.value,
+                _UNFINISHED,
+            )
+            .order_by(IngestionBatchORM.started_at)
+        ).scalars()
+        return [self._to_domain(row) for row in rows]
+
     # -- mapping ------------------------------------------------------------
 
     def _proposals[T: _ProposalORM](
@@ -292,6 +361,7 @@ class PgIngestionRepo:
                 steps=_steps_from_json(r.steps),
                 effective_from=r.effective_from,
                 state=RuleProposalState(r.state),
+                jev_read=_read_from_json(r.jev_read),
                 jev_failures=r.jev_failures,
                 replaces_rule_id=(
                     RuleId(r.replaces_rule_id)
@@ -308,6 +378,7 @@ class PgIngestionRepo:
                 alias=a.alias,
                 reason=a.reason,
                 state=AliasProposalState(a.state),
+                jev_read=_read_from_json(a.jev_read),
             )
             for a in self._proposals(AliasProposalORM, row.id)
         ]
@@ -343,7 +414,12 @@ class PgIngestionRepo:
             state=BatchState(row.state),
             run_state=RunState(row.run_state),
             finished_at=row.finished_at,
-            rules=tuple(rules),
+            rules=tuple(
+                r for r in rules if r.state is not RuleProposalState.DROPPED
+            ),
+            dropped=tuple(
+                r for r in rules if r.state is RuleProposalState.DROPPED
+            ),
             aliases=tuple(aliases),
             parents=tuple(parents),
             catch_alls=tuple(catch_alls),

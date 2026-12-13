@@ -9,6 +9,7 @@ from datetime import date
 
 import pytest
 
+from src.domain.ingestion.jev import JevAnswer, JevRead
 from tests.regression.extraction_scoring import (
     MAX_INVENTED_RULES,
     MIN_ANCHORED_SHARE,
@@ -16,6 +17,9 @@ from tests.regression.extraction_scoring import (
     MIN_FOUND_SHARE,
     ExtractedAlias,
     ExtractedRule,
+    JudgedRule,
+    calibrate,
+    format_calibration,
     format_report,
     render_expected_output,
     score_extraction,
@@ -829,3 +833,116 @@ def test_rendered_rule_keeps_a_missing_disposition_as_missing() -> None:
 
     assert rules[0].disposition is None
     assert report.wrong_fields == ()
+
+
+# -- calibration (AC-46) -------------------------------------------------------
+
+
+def _read(choice: str, probability: float) -> JevRead:
+    answer = JevAnswer(choice, probability, {choice: probability})
+    return JevRead(
+        model="jev-1.13.0",
+        answers={"same_meaning": answer, "disposition": answer},
+    )
+
+
+def _judged(
+    rule: ExtractedRule, ratio: float, read: JevRead | None
+) -> JudgedRule:
+    return JudgedRule(rule=rule, anchor_ratio=ratio, read=read)
+
+
+def _calibration_run() -> list[JudgedRule]:
+    """Two right rules, one wrong one, one invented, one unanchored."""
+    return [
+        _judged(
+            _output("aluminum can", "Aluminum beverage cans"),
+            0.9,
+            _read("yes", 0.9),
+        ),
+        _judged(
+            _output("glass jar", "Glass jars", preparation=("Remove lids",)),
+            0.72,
+            _read("yes", 0.85),
+        ),
+        _judged(
+            _output(
+                "plastic bag",
+                "Plastic bags are not accepted",
+                accepted_status="accepted",
+                disposition="trash",
+            ),
+            0.8,
+            _read("yes", 0.7),
+        ),
+        _judged(_output("lithium battery", None), 0.55, None),
+    ]
+
+
+def test_calibration_names_the_threshold_that_best_matches_the_owner() -> None:
+    calibration = calibrate(_set((_ALUMINUM, _JAR, _BAG)), _calibration_run())
+
+    assert calibration.threshold == 0.71
+    assert calibration.agreement.count == 3
+    assert calibration.agreement.total == 3
+
+
+def test_a_no_is_a_rejection_whatever_its_probability() -> None:
+    judged = [
+        _judged(
+            _output("aluminum can", "Aluminum beverage cans"),
+            0.9,
+            _read("no", 0.99),
+        ),
+    ]
+
+    calibration = calibrate(_set((_ALUMINUM,)), judged)
+
+    assert calibration.agreement.count == 0
+    assert calibration.agreement.total == 1
+    assert calibration.threshold == 0.5
+
+
+def test_calibration_names_the_lowest_cut_off_parting_the_invented() -> None:
+    calibration = calibrate(_set((_ALUMINUM, _JAR, _BAG)), _calibration_run())
+
+    assert calibration.lowest_expected_ratio == 0.72
+    assert calibration.highest_invented_ratio == 0.55
+    assert calibration.anchor_min_ratio == 0.56
+
+
+def test_no_cut_off_is_named_when_an_invented_rule_scores_higher() -> None:
+    judged = [
+        _judged(
+            _output("aluminum can", "Aluminum beverage cans"),
+            0.7,
+            _read("yes", 0.9),
+        ),
+        _judged(_output("lithium battery", "Glass jars"), 0.8, None),
+    ]
+
+    calibration = calibrate(_set((_ALUMINUM,)), judged)
+
+    assert calibration.anchor_min_ratio is None
+
+
+def test_table_agreement_counts_only_state_table_cases() -> None:
+    table_jar = replace(_JAR, case_types=("state_table",))
+
+    calibration = calibrate(
+        _set((_ALUMINUM, table_jar, _BAG)), _calibration_run()
+    )
+
+    assert calibration.table_agreement.count == 1
+    assert calibration.table_agreement.total == 1
+
+
+def test_calibration_report_names_both_values() -> None:
+    calibration = calibrate(_set((_ALUMINUM, _JAR, _BAG)), _calibration_run())
+
+    report = format_calibration(calibration)
+
+    assert "Jev threshold: 0.71 (agrees on 3/3 rules)" in report
+    assert "Jev on table cases: n/a (0/0)" in report
+    assert "Anchor cut-off: 0.56" in report
+    assert "lowest expected 0.72, highest invented 0.55" in report

@@ -5,8 +5,9 @@ Verifies:
 - Exact-tuple match: unseeded material -> []; seeded material in second
   jurisdiction (no rule) -> [].
 - Partial unique index enforces at-most-one active rule per tuple.
-- A pending batch, or a run that failed, leaves find_for() on the rules
-  approved before it (AC-07, AC-08; INV-OPS-001, INV-LLM-003).
+- A pending batch, a run that failed, or a run waiting on Jev leaves
+  find_for() on the rules approved before it (AC-07, AC-08; INV-OPS-001,
+  INV-LLM-003).
 """
 
 import hashlib
@@ -19,7 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.domain.ingestion.extraction_llm import ExtractedRule, Extraction
-from src.domain.ingestion.proposals import IngestionBatch
+from src.domain.ingestion.proposals import BatchProposals, IngestionBatch
 from src.domain.ingestion.registered_source import (
     RegisteredSource,
     SourceLayer,
@@ -241,7 +242,9 @@ def test_a_pending_batch_leaves_find_for_on_the_approved_rule(
     sid = _insert_source(db_session, jid)
     approved = _insert_rule(db_session, jid, mid, sid)
     batch, extraction = _start_batch(db_session, jid, slug)
-    finished = batch.finish(extraction, datetime.now(tz=UTC))
+    finished = batch.finish(
+        BatchProposals.from_extraction(extraction), datetime.now(tz=UTC)
+    )
     PgIngestionRepo(db_session).save_batch(finished)
     db_session.flush()
 
@@ -270,3 +273,23 @@ def test_a_failed_run_leaves_find_for_on_the_approved_rule(
     )
 
     assert [rule.id.value for rule in results] == [approved]
+
+
+def test_a_run_waiting_on_jev_leaves_find_for_on_the_approved_rule(
+    db_session: Session,
+) -> None:
+    jid = _insert_jurisdiction(db_session, f"denver-{uuid.uuid4()}")
+    slug = f"cardboard-{uuid.uuid4()}"
+    mid = _insert_material(db_session, slug)
+    sid = _insert_source(db_session, jid)
+    approved = _insert_rule(db_session, jid, mid, sid)
+    batch, _ = _start_batch(db_session, jid, slug)
+    PgIngestionRepo(db_session).save_batch(batch.wait())
+    db_session.flush()
+
+    results = PgRuleRepo(db_session).find_for(
+        JurisdictionId(jid), MaterialId(mid)
+    )
+
+    assert [rule.id.value for rule in results] == [approved]
+    assert results[0].accepted_status is AcceptedStatus.ACCEPTED

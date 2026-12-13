@@ -37,3 +37,13 @@ class IngestionRepo(Protocol):
     def find_pending_batches(
         self, source_id: RegisteredSourceId
     ) -> list[IngestionBatch]: ...
+
+    def find_sources_with_unfinished_runs(self) -> list[RegisteredSourceId]:
+        """Each source with a batch whose run is waiting or running."""
+        ...
+
+    def find_unfinished_batches(
+        self, source_id: RegisteredSourceId
+    ) -> list[IngestionBatch]:
+        """The source's batches whose run is waiting or running."""
+        ...

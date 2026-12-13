@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     database_url: str = ""
     log_level: str = "INFO"
     anthropic_api_key: str = ""
+    typesafe_api_key: str = ""
 
 
 settings = Settings()

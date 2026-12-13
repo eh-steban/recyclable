@@ -103,7 +103,7 @@ class IngestionBatchORM(Base):
             name="ck_ingestion_batches_state",
         ),
         CheckConstraint(
-            _one_of("run_state", ("running", "finished", "failed")),
+            _one_of("run_state", ("running", "waiting", "finished", "failed")),
             name="ck_ingestion_batches_run_state",
         ),
         Index(

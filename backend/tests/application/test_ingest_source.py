@@ -1,14 +1,15 @@
 """IngestSource: one run on a registered source builds a pending batch.
 
 The fake extraction LLM returns the extraction eval set's expected output
-for Denver's accepted-items page, so these tests pin what the run does
-with a model's output: the batch it builds, the source it records, and
-what it refuses to write.
+for Denver's accepted-items page, read from the eval set's snapshot of
+that page, so these tests pin what the run does with a model's output:
+the batch it builds, the source it records, what it refuses to write,
+and how it waits on Jev.
 """
 
 import hashlib
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
 from typing import final
 
@@ -25,10 +26,13 @@ from src.domain.ingestion.extraction_llm import (
     Extraction,
     ExtractionError,
 )
+from src.domain.ingestion.jev import JevAnswer, JevUnavailable
 from src.domain.ingestion.proposals import (
+    AliasProposalState,
     BatchState,
     IngestionBatch,
     RuleProposal,
+    RuleProposalState,
     RunState,
 )
 from src.domain.ingestion.registered_source import (
@@ -36,12 +40,14 @@ from src.domain.ingestion.registered_source import (
     RegisteredSourceId,
     SourceLayer,
 )
+from src.domain.ingestion.run_lock import IngestionRunInProgressError
 from src.domain.ingestion.source_fetcher import (
     FetchError,
     SourceReader,
     UnreadableSourceError,
 )
 from src.domain.knowledge_base.rule import AcceptedStatus, Disposition, RuleId
+from tests.regression.extraction_set import load_extraction_set
 from tests.utils.builders.knowledge_base import (
     make_jurisdiction,
     make_rule,
@@ -53,8 +59,10 @@ from tests.utils.fakes.extraction_llm import (
     denver_page_extraction,
 )
 from tests.utils.fakes.ingestion_repo import MemIngestionRepo
+from tests.utils.fakes.jev_judge import FakeJevJudge, no, yes
 from tests.utils.fakes.jurisdiction_repo import MemJurisdictionRepo
 from tests.utils.fakes.rule_repo import MemRuleRepo
+from tests.utils.fakes.run_lock import FakeSourceRunLock
 from tests.utils.fakes.source_fetcher import (
     FakeSourceFetcher,
     PlainTextReader,
@@ -62,21 +70,18 @@ from tests.utils.fakes.source_fetcher import (
 )
 from tests.utils.fakes.source_repo import MemSourceRepo
 
-_PAGE_TEXT = (
-    "Metals. Accepted: Aluminum beverage cans; Tin and steel cans, like soup,"
-    + " fruit, vegetable, and pet food cans."
-)
+
+def _page_text() -> str:
+    source = load_extraction_set().source(DENVER_PAGE)
+    assert source is not None
+    return source.text
+
+
+_PAGE_TEXT = _page_text()
 _TIN_LINE = "Tin and steel cans, like soup, fruit, vegetable, and pet food cans"
 _CATCH_ALL = "If an item is not listed, do not put it in the recycling."
 _METALS_NOTE = "All items should be empty and free of food residue."
 _RUN_AT = datetime(2026, 12, 13, 9, 0, tzinfo=UTC)
-
-
-def _clock() -> Callable[[], datetime]:
-    ticks: Iterator[datetime] = (
-        _RUN_AT + timedelta(minutes=n) for n in range(1000)
-    )
-    return lambda: next(ticks)
 
 
 @final
@@ -100,13 +105,53 @@ class _Run:
             region="Colorado",
         )
         self.ingestion.save_registered_source(self.registered)
-        self.clock: Callable[[], datetime] = _clock()
+        self.lock = FakeSourceRunLock()
+        self.now = _RUN_AT
+        # What each progress commit saw: the batch's run state and rules.
+        self.commits: list[tuple[RunState, int]] = []
+        self.events: list[str] = []
+        # Every batch as of the last progress commit: what a crash leaves.
+        self.committed: dict[uuid.UUID, IngestionBatch] = {}
+        self.crash_on_sleep: BaseException | None = None
+        self.commit_error: Exception | None = None
+        # Whether the run held its source at each progress commit.
+        self.held_at_commits: list[bool] = []
+
+    def clock(self) -> datetime:
+        """The time, a minute on at each reading; sleeping moves it too."""
+        now = self.now
+        self.now += timedelta(minutes=1)
+        return now
+
+    def sleep(self, seconds: float) -> None:
+        if self.crash_on_sleep is not None:
+            raise self.crash_on_sleep
+        self.events.append("sleep")
+        self.now += timedelta(seconds=seconds)
+
+    def commit_progress(self) -> None:
+        self.held_at_commits.append(self.registered.id in self.lock.holding)
+        active = [
+            b
+            for b in self.ingestion.batches.values()
+            if b.run_state in (RunState.RUNNING, RunState.WAITING)
+        ]
+        if not active and self.commit_error is not None:
+            raise self.commit_error
+        self.committed = dict(self.ingestion.batches)
+        if not active:
+            self.events.append("commit")
+            return
+        [running] = active
+        self.commits.append((running.run_state, len(running.rules)))
+        self.events.append(f"commit {running.run_state}")
 
     def ingest(
         self,
         llm: FakeExtractionLLM,
         fetcher: FakeSourceFetcher | None = None,
         reader: SourceReader | None = None,
+        judge: FakeJevJudge | None = None,
     ) -> IngestionBatch:
         use_case = IngestSource(
             ingestion_repo=self.ingestion,
@@ -116,6 +161,10 @@ class _Run:
             fetcher=fetcher or FakeSourceFetcher(_PAGE_TEXT.encode()),
             reader=reader or PlainTextReader(title="Accepted for Recycling"),
             llm=llm,
+            judge=judge or FakeJevJudge(),
+            run_lock=self.lock,
+            sleep=self.sleep,
+            commit_progress=self.commit_progress,
             clock=self.clock,
         )
         return use_case.execute(DENVER_PAGE)
@@ -172,7 +221,7 @@ def test_a_rule_carries_its_status_disposition_and_steps() -> None:
     assert rule.accepted_status is AcceptedStatus.ACCEPTED
     assert rule.disposition is Disposition.CURBSIDE_RECYCLE
     assert rule.source_wording == _TIN_LINE
-    assert rule.stated_support == "The source says steel can is accepted."
+    assert rule.stated_support == f"{_TIN_LINE.lower()}."
     assert len(rule.steps) == 3
 
 
@@ -189,7 +238,9 @@ def test_a_rule_carries_the_effective_date_its_source_states() -> None:
         rules=(dated,), aliases=(), parents=(), catch_all=None
     )
 
-    batch = _Run().ingest(FakeExtractionLLM(extraction))
+    page = FakeSourceFetcher(b"Glass bottles are collected from 1 July 2027.")
+
+    batch = _Run().ingest(FakeExtractionLLM(extraction), fetcher=page)
 
     assert _rule(batch, "glass bottle").effective_from == date(2027, 7, 1)
 
@@ -289,6 +340,10 @@ def test_an_unregistered_address_is_refused_before_any_fetch() -> None:
         fetcher=fetcher,
         reader=PlainTextReader(),
         llm=FakeExtractionLLM(denver_page_extraction()),
+        judge=FakeJevJudge(),
+        run_lock=run.lock,
+        sleep=run.sleep,
+        commit_progress=run.commit_progress,
         clock=run.clock,
     )
 
@@ -539,3 +594,224 @@ def test_no_rule_is_made_from_the_catch_all_line() -> None:
         _CATCH_ALL not in (rule.source_wording, rule.stated_support)
         for rule in batch.rules
     )
+
+
+# -- anchoring and Jev (AC-05, AC-06, AC-38, AC-47) --------------------------
+
+
+def test_every_rule_is_quoted_from_its_source_with_jevs_read() -> None:
+    batch = _denver_batch()
+
+    assert batch.rules
+    for rule in batch.rules:
+        assert rule.quote is not None, rule.material
+        assert rule.quote in _PAGE_TEXT, rule.material
+        assert rule.jev_read is not None, rule.material
+        assert len(rule.jev_read.answers) == 4, rule.material
+    assert all(alias.jev_read is not None for alias in batch.aliases)
+    [catch_all] = batch.catch_alls
+    assert catch_all.quote is not None
+    assert catch_all.quote in _PAGE_TEXT
+
+
+def test_the_tin_and_steel_rule_is_quoted_as_the_page_words_it() -> None:
+    rule = _rule(_denver_batch(), "steel can")
+
+    assert rule.quote == _TIN_LINE
+    assert rule.quote != rule.stated_support
+
+
+def test_a_rule_close_to_no_passage_is_recorded_as_dropped() -> None:
+    invented = ExtractedRule(
+        material="lithium battery",
+        source_wording="Lithium batteries",
+        stated_support="Lithium batteries go in the blue cart on Fridays.",
+        accepted_status=AcceptedStatus.ACCEPTED,
+        disposition=Disposition.CURBSIDE_RECYCLE,
+    )
+    extraction = denver_page_extraction()
+    extraction = Extraction(
+        rules=(*extraction.rules, invented),
+        aliases=extraction.aliases,
+        parents=extraction.parents,
+        catch_all=extraction.catch_all,
+    )
+    run = _Run()
+
+    batch = run.ingest(FakeExtractionLLM(extraction))
+
+    assert "lithium battery" not in {r.material for r in batch.rules}
+    [dropped] = batch.dropped
+    assert dropped.material == "lithium battery"
+    assert dropped.state is RuleProposalState.DROPPED
+    assert run.ingestion.find_batch(batch.id) == batch
+
+
+def test_an_alias_jev_rejects_is_in_the_batch_marked_rejected() -> None:
+    def no_to_aliases(state: Mapping[str, str], key: str) -> JevAnswer:
+        return no(state, key) if "alias" in state else yes(state, key)
+
+    batch = _Run().ingest(
+        FakeExtractionLLM(denver_page_extraction()),
+        judge=FakeJevJudge(no_to_aliases),
+    )
+
+    assert batch.aliases
+    assert all(
+        a.state is AliasProposalState.JEV_REJECTED for a in batch.aliases
+    )
+    assert all(r.state is RuleProposalState.PENDING for r in batch.rules)
+
+
+# -- waiting on Jev (AC-43, AC-44, AC-45, TR-08, AC-08) ----------------------
+
+
+def test_a_run_saves_itself_waiting_before_it_sleeps_then_finishes() -> None:
+    run = _Run()
+
+    batch = run.ingest(
+        FakeExtractionLLM(denver_page_extraction()),
+        judge=FakeJevJudge(outages=2),
+    )
+
+    assert run.events[:3] == ["commit waiting", "sleep", "sleep"]
+    assert run.events[3] == "commit running"
+    assert run.commits[0] == (RunState.WAITING, 0)
+    assert batch.run_state is RunState.FINISHED
+    assert batch.rules
+    assert run.ingestion.find_batch(batch.id) == batch
+
+
+def test_a_run_interrupted_while_waiting_is_committed_as_failed() -> None:
+    run = _Run()
+    run.crash_on_sleep = KeyboardInterrupt()
+
+    with pytest.raises(KeyboardInterrupt):
+        _ = run.ingest(
+            FakeExtractionLLM(denver_page_extraction()),
+            judge=FakeJevJudge(outages=3),
+        )
+
+    [committed] = run.committed.values()
+    assert committed.run_state is RunState.FAILED
+    assert committed.finished_at is not None
+    assert committed.rules == ()
+
+
+def test_a_failure_that_cannot_be_committed_still_raises_the_crash() -> None:
+    run = _Run()
+    run.crash_on_sleep = KeyboardInterrupt()
+    run.commit_error = RuntimeError("the database went away")
+
+    with pytest.raises(KeyboardInterrupt):
+        _ = run.ingest(
+            FakeExtractionLLM(denver_page_extraction()),
+            judge=FakeJevJudge(outages=3),
+        )
+
+    [committed] = run.committed.values()
+    assert committed.run_state is RunState.WAITING
+
+
+def test_a_run_on_a_source_another_run_holds_is_refused_before_any_write() -> (
+    None
+):
+    run = _Run()
+    run.lock.elsewhere.add(run.registered.id)
+    fetcher = FakeSourceFetcher(_PAGE_TEXT.encode())
+
+    with pytest.raises(IngestionRunInProgressError):
+        _ = run.ingest(FakeExtractionLLM(denver_page_extraction()), fetcher)
+
+    assert fetcher.fetched == []
+    assert run.ingestion.batches == {}
+    assert run.sources.find_by_url(DENVER_PAGE) is None
+
+
+def test_a_run_holds_its_source_from_its_first_commit_to_its_end() -> None:
+    run = _Run()
+
+    _ = run.ingest(
+        FakeExtractionLLM(denver_page_extraction()),
+        judge=FakeJevJudge(outages=1),
+    )
+
+    assert run.held_at_commits
+    assert all(run.held_at_commits)
+    assert run.lock.held == [run.registered.id]
+    assert run.lock.holding == set()
+
+
+def test_a_failed_run_lets_go_of_its_source() -> None:
+    run = _Run()
+
+    with pytest.raises(IngestionRunFailedError):
+        _ = run.ingest(
+            FakeExtractionLLM(denver_page_extraction()),
+            judge=FakeJevJudge(
+                outages=1, failure=JevUnavailable("HTTP 401: bad key")
+            ),
+        )
+
+    assert run.lock.held == [run.registered.id]
+    assert run.lock.holding == set()
+
+
+def test_a_run_that_waited_after_a_pending_batch_retires_only_that_one() -> (
+    None
+):
+    run = _Run()
+    first = run.ingest(FakeExtractionLLM(denver_page_extraction()))
+
+    second = run.ingest(
+        FakeExtractionLLM(denver_page_extraction()),
+        judge=FakeJevJudge(outages=1),
+    )
+
+    stored_first = run.ingestion.find_batch(first.id)
+    assert stored_first is not None
+    assert stored_first.state is BatchState.RETIRED
+    assert second.state is BatchState.PENDING
+    assert run.ingestion.find_pending_batches(run.registered.id) == [second]
+
+
+def test_a_run_waiting_24_hours_fails_and_keeps_the_pending_batch() -> None:
+    run = _Run()
+    pending = run.ingest(FakeExtractionLLM(denver_page_extraction()))
+    started = run.now
+
+    with pytest.raises(IngestionRunFailedError, match="unreachable"):
+        _ = run.ingest(
+            FakeExtractionLLM(denver_page_extraction()),
+            judge=FakeJevJudge(outages=1_000_000),
+        )
+
+    assert run.now - started >= timedelta(hours=24)
+    [failed] = [
+        b
+        for b in run.ingestion.batches.values()
+        if b.run_state is RunState.FAILED
+    ]
+    assert failed.rules == ()
+    assert failed.dropped == ()
+    stored = run.ingestion.find_batch(pending.id)
+    assert stored is not None
+    assert stored.state is BatchState.PENDING
+    assert run.rules.find_for_jurisdiction(run.denver.id) == []
+
+
+def test_a_lasting_jev_failure_fails_the_run_at_once() -> None:
+    run = _Run()
+
+    with pytest.raises(IngestionRunFailedError, match="HTTP 401"):
+        _ = run.ingest(
+            FakeExtractionLLM(denver_page_extraction()),
+            judge=FakeJevJudge(
+                outages=1, failure=JevUnavailable("HTTP 401: bad key")
+            ),
+        )
+
+    [failed] = list(run.ingestion.batches.values())
+    assert failed.run_state is RunState.FAILED
+    assert failed.rules == ()
+    assert "sleep" not in run.events

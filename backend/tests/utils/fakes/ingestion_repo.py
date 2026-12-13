@@ -6,6 +6,7 @@ from src.domain.ingestion.proposals import (
     BatchState,
     IngestionBatch,
     IngestionBatchId,
+    RunState,
 )
 from src.domain.ingestion.registered_source import (
     RegisteredSource,
@@ -47,3 +48,25 @@ class MemIngestionRepo:
             if b.registered_source_id == source_id
             and b.state is BatchState.PENDING
         ]
+
+    def find_sources_with_unfinished_runs(self) -> list[RegisteredSourceId]:
+        return list(
+            dict.fromkeys(
+                b.registered_source_id
+                for b in self.batches.values()
+                if b.registered_source_id is not None and _unfinished(b)
+            )
+        )
+
+    def find_unfinished_batches(
+        self, source_id: RegisteredSourceId
+    ) -> list[IngestionBatch]:
+        return [
+            b
+            for b in self.batches.values()
+            if b.registered_source_id == source_id and _unfinished(b)
+        ]
+
+
+def _unfinished(batch: IngestionBatch) -> bool:
+    return batch.run_state in (RunState.RUNNING, RunState.WAITING)

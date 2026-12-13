@@ -3,7 +3,9 @@
 Each rule, alias, parent-material and catch-all proposal keeps its own
 state (D21, D27, D33). INV-LLM-003: proposals are never rules; only
 approval makes a rule current. INV-OPS-002: a run that extracts retires
-the source's pending batch; a failed run leaves it pending.
+the source's pending batch; a failed run leaves it pending. A rule close
+to no passage of its source is dropped: kept with the run, outside its
+rules, so approval never reads it (D21).
 """
 
 import dataclasses
@@ -15,6 +17,7 @@ from typing import Self, override
 
 from src.domain.exceptions import DomainError
 from src.domain.ingestion.extraction_llm import ExtractedRule, Extraction
+from src.domain.ingestion.jev import JevRead
 from src.domain.ingestion.registered_source import RegisteredSourceId
 from src.domain.knowledge_base.rule import AcceptedStatus, Disposition, RuleId
 
@@ -33,6 +36,8 @@ class BatchState(StrEnum):
 
 class RunState(StrEnum):
     RUNNING = "running"
+    # Jev is unreachable; the run sleeps and tries again (D5, D41).
+    WAITING = "waiting"
     FINISHED = "finished"
     FAILED = "failed"
 
@@ -84,6 +89,7 @@ class RuleProposal:
     # The source passage anchoring finds for the rule; None until then.
     quote: str | None = None
     state: RuleProposalState = RuleProposalState.PENDING
+    jev_read: JevRead | None = None
     jev_failures: int = 0
     replaces_rule_id: RuleId | None = None
     id: uuid.UUID = field(default_factory=uuid.uuid4)
@@ -108,6 +114,7 @@ class AliasProposal:
     alias: str
     reason: str
     state: AliasProposalState = AliasProposalState.PENDING
+    jev_read: JevRead | None = None
     id: uuid.UUID = field(default_factory=uuid.uuid4)
 
 
@@ -125,6 +132,39 @@ class CatchAllProposal:
     quote: str | None = None
     state: ProposalState = ProposalState.PENDING
     id: uuid.UUID = field(default_factory=uuid.uuid4)
+
+
+@dataclass(frozen=True, slots=True)
+class BatchProposals:
+    """What a run proposes, before or after verification."""
+
+    rules: tuple[RuleProposal, ...] = ()
+    dropped: tuple[RuleProposal, ...] = ()
+    aliases: tuple[AliasProposal, ...] = ()
+    parents: tuple[ParentMaterialProposal, ...] = ()
+    catch_alls: tuple[CatchAllProposal, ...] = ()
+
+    @classmethod
+    def from_extraction(cls, extraction: Extraction) -> Self:
+        catch_alls = (
+            (CatchAllProposal(extraction.catch_all),)
+            if extraction.catch_all is not None
+            else ()
+        )
+        return cls(
+            rules=tuple(
+                RuleProposal.from_extracted(rule) for rule in extraction.rules
+            ),
+            aliases=tuple(
+                AliasProposal(a.material, a.alias, a.reason)
+                for a in extraction.aliases
+            ),
+            parents=tuple(
+                ParentMaterialProposal(p.name, p.children)
+                for p in extraction.parents
+            ),
+            catch_alls=catch_alls,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,6 +194,7 @@ class IngestionBatch:
     run_state: RunState = RunState.RUNNING
     finished_at: datetime | None = None
     rules: tuple[RuleProposal, ...] = ()
+    dropped: tuple[RuleProposal, ...] = ()
     aliases: tuple[AliasProposal, ...] = ()
     parents: tuple[ParentMaterialProposal, ...] = ()
     catch_alls: tuple[CatchAllProposal, ...] = ()
@@ -185,39 +226,35 @@ class IngestionBatch:
             started_at=started_at,
         )
 
-    def _require_running(self) -> None:
-        if self.run_state is not RunState.RUNNING:
+    def _require(self, *states: RunState, to: str) -> None:
+        if self.run_state not in states:
             raise BatchStateError(
-                f"batch {self.id} has already {self.run_state}"
+                f"batch {self.id} cannot {to}: its run is {self.run_state}"
             )
 
-    def finish(self, extraction: Extraction, at: datetime) -> Self:
-        self._require_running()
-        catch_alls = (
-            (CatchAllProposal(extraction.catch_all),)
-            if extraction.catch_all is not None
-            else ()
-        )
+    def wait(self) -> Self:
+        self._require(RunState.RUNNING, to="wait")
+        return dataclasses.replace(self, run_state=RunState.WAITING)
+
+    def resume(self) -> Self:
+        self._require(RunState.WAITING, to="resume")
+        return dataclasses.replace(self, run_state=RunState.RUNNING)
+
+    def finish(self, proposals: BatchProposals, at: datetime) -> Self:
+        self._require(RunState.RUNNING, to="finish")
         return dataclasses.replace(
             self,
             run_state=RunState.FINISHED,
             finished_at=at,
-            rules=tuple(
-                RuleProposal.from_extracted(rule) for rule in extraction.rules
-            ),
-            aliases=tuple(
-                AliasProposal(a.material, a.alias, a.reason)
-                for a in extraction.aliases
-            ),
-            parents=tuple(
-                ParentMaterialProposal(p.name, p.children)
-                for p in extraction.parents
-            ),
-            catch_alls=catch_alls,
+            rules=proposals.rules,
+            dropped=proposals.dropped,
+            aliases=proposals.aliases,
+            parents=proposals.parents,
+            catch_alls=proposals.catch_alls,
         )
 
     def fail(self, at: datetime) -> Self:
-        self._require_running()
+        self._require(RunState.RUNNING, RunState.WAITING, to="fail")
         return dataclasses.replace(
             self, run_state=RunState.FAILED, finished_at=at
         )

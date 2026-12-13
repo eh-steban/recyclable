@@ -1,5 +1,6 @@
 """IngestionBatch: a run's proposals, each with its own state."""
 
+import dataclasses
 import uuid
 from datetime import UTC, datetime
 
@@ -14,6 +15,7 @@ from src.domain.ingestion.extraction_llm import (
 from src.domain.ingestion.proposals import (
     AliasProposalState,
     BatchOrigin,
+    BatchProposals,
     BatchState,
     BatchStateError,
     IngestionBatch,
@@ -82,7 +84,9 @@ def test_a_started_batch_is_pending_and_running_with_no_proposals() -> None:
 
 
 def test_a_finished_run_holds_every_proposal_as_pending() -> None:
-    batch = _started_batch().finish(_steel_can_extraction(), _FINISHED)
+    batch = _started_batch().finish(
+        BatchProposals.from_extraction(_steel_can_extraction()), _FINISHED
+    )
 
     assert batch.run_state is RunState.FINISHED
     assert batch.finished_at == _FINISHED
@@ -113,7 +117,9 @@ def test_a_finished_run_holds_every_proposal_as_pending() -> None:
 def test_a_source_with_no_catch_all_line_proposes_none() -> None:
     extraction = Extraction(rules=(), aliases=(), parents=(), catch_all=None)
 
-    batch = _started_batch().finish(extraction, _FINISHED)
+    batch = _started_batch().finish(
+        BatchProposals.from_extraction(extraction), _FINISHED
+    )
 
     assert batch.catch_alls == ()
 
@@ -127,16 +133,67 @@ def test_a_failed_run_holds_no_proposals() -> None:
 
 
 def test_only_a_running_batch_can_finish() -> None:
-    finished = _started_batch().finish(_steel_can_extraction(), _FINISHED)
+    finished = _started_batch().finish(
+        BatchProposals.from_extraction(_steel_can_extraction()), _FINISHED
+    )
 
     with pytest.raises(BatchStateError):
-        _ = finished.finish(_steel_can_extraction(), _FINISHED)
+        _ = finished.finish(BatchProposals(), _FINISHED)
     with pytest.raises(BatchStateError):
         _ = finished.fail(_FINISHED)
 
 
+def test_a_waiting_run_resumes_and_then_finishes() -> None:
+    waiting = _started_batch().wait()
+
+    assert waiting.run_state is RunState.WAITING
+    resumed = waiting.resume()
+    assert resumed.run_state is RunState.RUNNING
+    finished = resumed.finish(BatchProposals(), _FINISHED)
+    assert finished.run_state is RunState.FINISHED
+
+
+def test_a_waiting_run_cannot_finish_until_it_resumes() -> None:
+    waiting = _started_batch().wait()
+
+    with pytest.raises(BatchStateError):
+        _ = waiting.finish(BatchProposals(), _FINISHED)
+    with pytest.raises(BatchStateError):
+        _ = waiting.wait()
+
+
+def test_a_waiting_run_can_fail_with_no_proposals() -> None:
+    failed = _started_batch().wait().fail(_FINISHED)
+
+    assert failed.run_state is RunState.FAILED
+    assert failed.finished_at == _FINISHED
+    assert failed.rules == ()
+    assert failed.dropped == ()
+
+
+def test_only_a_waiting_run_resumes() -> None:
+    with pytest.raises(BatchStateError):
+        _ = _started_batch().resume()
+
+
+def test_dropped_rules_are_kept_apart_from_the_batchs_rules() -> None:
+    proposals = BatchProposals.from_extraction(_steel_can_extraction())
+    [rule] = proposals.rules
+    dropped = dataclasses.replace(rule, state=RuleProposalState.DROPPED)
+
+    batch = _started_batch().finish(
+        dataclasses.replace(proposals, rules=(), dropped=(dropped,)),
+        _FINISHED,
+    )
+
+    assert batch.rules == ()
+    assert batch.dropped == (dropped,)
+
+
 def test_a_pending_batch_retires() -> None:
-    batch = _started_batch().finish(_steel_can_extraction(), _FINISHED)
+    batch = _started_batch().finish(
+        BatchProposals.from_extraction(_steel_can_extraction()), _FINISHED
+    )
 
     assert batch.retire().state is BatchState.RETIRED
 

@@ -81,6 +81,12 @@ synchronously. The worker calls Opus for the agentic research loop.
   `Query.__post_init__` (`query.py:24`), `QUERY_MAX_LENGTH = 150`
   (INV-LLM-004).
 
+- **Source run lock (D46).** A session-level Postgres advisory lock held
+  on its own AUTOCOMMIT connection, so a run never sits idle in a
+  transaction through a day-long Jev wait. Postgres frees the lock when
+  the connection dies, which is how FailStalledRuns tells a killed run
+  from a live one.
+
 ## Alembic and SQLAlchemy conventions
 
 **Adding a PostgreSQL ENUM column in Alembic.** Create the type before

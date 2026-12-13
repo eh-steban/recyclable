@@ -1,14 +1,18 @@
 """IngestSource: one run on a registered source, ending in a pending batch.
 
 The run reads the source, records what it read on the source document,
-asks the model, and saves the batch. Only a run that extracted retires
-the source's pending batch (TR-04, INV-OPS-002); a failed run records
-itself and leaves it pending. A refused fetch, an unreadable or empty
-reading, a document under another place, or a reading that drops what an
-approved rule quotes raises before anything is written (TR-02).
-Proposals are all it writes; `rules` is never touched (INV-LLM-003), so
-the request path stays on the approved rules whatever the run does
-(INV-OPS-001).
+asks the model, verifies its proposals (anchoring and Jev), and saves the
+batch. A second run on the source is refused, and a run that dies is
+failed (D46, D41). While Jev is unreachable the run is saved, and
+committed, as waiting (TR-08); a day of waiting, or a Jev error that will
+not clear, fails the run (D41). Only a
+run that extracted retires the source's pending batch (TR-04,
+INV-OPS-002); a failed run records itself and leaves it pending. A
+refused fetch, an unreadable or empty reading, a document under another
+place, or a reading that drops what an approved rule quotes raises
+before anything is written (TR-02). Proposals are all it writes; `rules`
+is never touched (INV-LLM-003), so the request path stays on the
+approved rules whatever the run does (INV-OPS-001).
 """
 
 import dataclasses
@@ -32,13 +36,24 @@ from src.domain.ingestion.extraction_llm import (
     place_display_name,
 )
 from src.domain.ingestion.ingestion_repo import IngestionRepo
-from src.domain.ingestion.proposals import IngestionBatch, IngestionBatchId
+from src.domain.ingestion.jev import JevJudge, JevUnavailable
+from src.domain.ingestion.proposals import (
+    BatchProposals,
+    IngestionBatch,
+    IngestionBatchId,
+    RuleProposalState,
+)
 from src.domain.ingestion.registered_source import RegisteredSource
+from src.domain.ingestion.run_lock import SourceRunLock
 from src.domain.ingestion.source_fetcher import (
     SourceFetcher,
     SourceReader,
     SourceReading,
     UnreadableSourceError,
+)
+from src.domain.ingestion.verification import (
+    JevOutageError,
+    VerificationLoop,
 )
 from src.domain.knowledge_base.jurisdiction import Jurisdiction
 from src.domain.knowledge_base.jurisdiction_repo import JurisdictionRepo
@@ -54,7 +69,7 @@ REGISTERED_SOURCE_AUTHORITY: Final = 1
 
 
 class IngestionRunFailedError(DomainError):
-    """The run's extraction failed; the batch is saved as a failed run."""
+    """The run's extraction or verification failed; it is saved failed."""
 
     batch_id: IngestionBatchId
 
@@ -75,6 +90,10 @@ class IngestSource:
     _fetcher: SourceFetcher
     _reader: SourceReader
     _llm: ExtractionLLM
+    _judge: JevJudge
+    _run_lock: SourceRunLock
+    _sleep: Callable[[float], None]
+    _commit_progress: Callable[[], None]
     _clock: Callable[[], datetime]
 
     def __init__(
@@ -87,8 +106,15 @@ class IngestSource:
         fetcher: SourceFetcher,
         reader: SourceReader,
         llm: ExtractionLLM,
+        judge: JevJudge,
+        run_lock: SourceRunLock,
+        commit_progress: Callable[[], None],
+        sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], datetime] = _now,
     ) -> None:
+        """`commit_progress` makes what the run saved so far durable, so
+        a waiting run shows as waiting while it sleeps, and the run's end
+        is committed while it still holds its source."""
         self._ingestion_repo = ingestion_repo
         self._jurisdiction_repo = jurisdiction_repo
         self._source_repo = source_repo
@@ -96,6 +122,10 @@ class IngestSource:
         self._fetcher = fetcher
         self._reader = reader
         self._llm = llm
+        self._judge = judge
+        self._run_lock = run_lock
+        self._commit_progress = commit_progress
+        self._sleep = sleep
         self._clock = clock
 
     def execute(self, url: str) -> IngestionBatch:
@@ -108,6 +138,12 @@ class IngestSource:
                 "Jurisdiction", str(registered.jurisdiction_id)
             )
 
+        with self._run_lock.hold(registered.id):
+            return self._run(registered, place, url)
+
+    def _run(
+        self, registered: RegisteredSource, place: Jurisdiction, url: str
+    ) -> IngestionBatch:
         started = time.monotonic()
         reading = self._reader.read(self._fetcher.fetch(registered.url))
         if not reading.text.strip():
@@ -130,28 +166,49 @@ class IngestSource:
             layer=registered.layer,
             source_text=reading.text,
         )
-        try:
-            extraction = self._llm.extract(request)
-        except ExtractionError as exc:
-            self._ingestion_repo.save_batch(batch.fail(self._clock()))
-            logger.error(
-                "ingest_source: run failed batch=%s url=%s reason=%s",
-                batch.id,
-                url,
-                exc,
-            )
-            raise IngestionRunFailedError(batch.id, str(exc)) from exc
+        current = batch
+        committed = False
 
-        for pending in self._ingestion_repo.find_pending_batches(registered.id):
-            self._ingestion_repo.save_batch(pending.retire())
-            logger.info(
-                "ingest_source: retired batch=%s url=%s", pending.id, url
-            )
-        finished = batch.finish(extraction, self._clock())
-        self._ingestion_repo.save_batch(finished)
+        def save(changed: IngestionBatch) -> None:
+            nonlocal current, committed
+            current = changed
+            self._ingestion_repo.save_batch(current)
+            self._commit_progress()
+            committed = True
+
+        loop = VerificationLoop(
+            judge=self._judge, sleep=self._sleep, clock=self._clock
+        )
+        try:
+            try:
+                proposals = loop.run(
+                    self._llm.extract(request),
+                    reading.text,
+                    reextract=lambda: self._llm.extract(request),
+                    on_wait=lambda: save(current.wait()),
+                    on_resume=lambda: save(current.resume()),
+                )
+            except (ExtractionError, JevOutageError, JevUnavailable) as exc:
+                self._ingestion_repo.save_batch(current.fail(self._clock()))
+                self._commit_progress()
+                logger.error(
+                    "ingest_source: run failed batch=%s url=%s reason=%s",
+                    batch.id,
+                    url,
+                    exc,
+                )
+                raise IngestionRunFailedError(batch.id, str(exc)) from exc
+            finished = self._finish(registered, current, proposals, url)
+        except IngestionRunFailedError:
+            raise
+        except BaseException as exc:
+            if committed:
+                self._fail_committed(current, url, exc)
+            raise
         logger.info(
             "ingest_source: batch=%s url=%s model=%s rules=%d aliases=%d"
-            + " parents=%d catch_alls=%d duration_s=%.1f",
+            + " parents=%d catch_alls=%d dropped=%d failed=%d"
+            + " duration_s=%.1f",
             finished.id,
             url,
             finished.model_id,
@@ -159,9 +216,54 @@ class IngestSource:
             len(finished.aliases),
             len(finished.parents),
             len(finished.catch_alls),
+            len(finished.dropped),
+            sum(r.state is RuleProposalState.FAILED for r in finished.rules),
             time.monotonic() - started,
         )
         return finished
+
+    def _finish(
+        self,
+        registered: RegisteredSource,
+        current: IngestionBatch,
+        proposals: BatchProposals,
+        url: str,
+    ) -> IngestionBatch:
+        for pending in self._ingestion_repo.find_pending_batches(registered.id):
+            if pending.id == current.id:
+                continue
+            self._ingestion_repo.save_batch(pending.retire())
+            logger.info(
+                "ingest_source: retired batch=%s url=%s", pending.id, url
+            )
+        finished = current.finish(proposals, self._clock())
+        self._ingestion_repo.save_batch(finished)
+        self._commit_progress()
+        return finished
+
+    def _fail_committed(
+        self, current: IngestionBatch, url: str, exc: BaseException
+    ) -> None:
+        """Commit the failure of a run already committed as waiting or
+        running, so a crash never leaves it so (D41, AC-45).
+
+        If the failure cannot be committed either, FailStalledRuns fails
+        the run once its process is gone.
+        """
+        logger.error(
+            "ingest_source: run interrupted batch=%s url=%s reason=%r",
+            current.id,
+            url,
+            exc,
+        )
+        try:
+            self._ingestion_repo.save_batch(current.fail(self._clock()))
+            self._commit_progress()
+        except Exception:
+            logger.exception(
+                "ingest_source: could not record the failure batch=%s",
+                current.id,
+            )
 
     def _record_read(
         self,

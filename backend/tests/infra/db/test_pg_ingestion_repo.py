@@ -1,5 +1,6 @@
 """PgIngestionRepo round trips: registered sources and batches."""
 
+import dataclasses
 import uuid
 from datetime import UTC, date, datetime
 
@@ -14,13 +15,19 @@ from src.domain.ingestion.extraction_llm import (
     ExtractedRule,
     Extraction,
 )
+from src.domain.ingestion.jev import JevAnswer, JevRead
 from src.domain.ingestion.proposals import (
+    AliasProposalState,
+    BatchProposals,
     BatchState,
     IngestionBatch,
+    ProposedStep,
+    RuleProposalState,
     RunState,
 )
 from src.domain.ingestion.registered_source import (
     RegisteredSource,
+    RegisteredSourceId,
     SourceLayer,
 )
 from src.domain.knowledge_base.jurisdiction import JurisdictionId
@@ -166,7 +173,7 @@ def test_a_finished_batch_round_trips_with_its_proposals(
         model_id="claude-opus-5-5",
         prompt_version="extract_rules_v1",
         started_at=_STARTED,
-    ).finish(_extraction(), _FINISHED)
+    ).finish(BatchProposals.from_extraction(_extraction()), _FINISHED)
 
     repo.save_batch(batch)
     db_session.flush()
@@ -190,7 +197,7 @@ def test_pending_batches_are_found_per_source_and_retire(
             model_id="claude-opus-5-5",
             prompt_version="extract_rules_v1",
             started_at=_STARTED,
-        ).finish(_extraction(), _FINISHED)
+        ).finish(BatchProposals.from_extraction(_extraction()), _FINISHED)
         for registered in (source, other)
     ]
     for batch in batches:
@@ -230,3 +237,157 @@ def test_a_failed_run_round_trips(db_session: Session) -> None:
     assert stored is not None
     assert stored.run_state is RunState.FAILED
     assert stored.rules == ()
+
+
+def _read(choice: str, probability: float) -> JevRead:
+    return JevRead(
+        model="jev-1.13.0",
+        answers={
+            "same_meaning": JevAnswer(
+                choice,
+                probability,
+                {choice: probability, "other": 1 - probability},
+            ),
+            "preparation": JevAnswer("yes", 0.97, {"yes": 0.97, "no": 0.03}),
+        },
+    )
+
+
+def _verified() -> BatchProposals:
+    """Anchored, Jev-read proposals: one kept, one failed, one dropped."""
+    proposals = BatchProposals.from_extraction(_extraction())
+    steel, bucket = proposals.rules
+    tin, soup = proposals.aliases
+    steel = dataclasses.replace(
+        steel,
+        quote="Tin and steel cans, like soup, fruit, vegetable, and pet"
+        + " food cans",
+        steps=(
+            ProposedStep(
+                "All items should be empty and free of food residue.",
+                quote="All items should be empty and free of food residue.",
+            ),
+            ProposedStep("2 inches or larger.", quote=None),
+        ),
+        jev_read=_read("yes", 0.93),
+    )
+    failed = dataclasses.replace(
+        bucket,
+        quote="Plastic buckets over 5 gallons",
+        state=RuleProposalState.FAILED,
+        jev_failures=3,
+        jev_read=_read("no", 0.88),
+    )
+    dropped = dataclasses.replace(
+        bucket,
+        id=uuid.uuid4(),
+        material="lithium battery",
+        stated_support="Lithium batteries go in the blue cart.",
+        state=RuleProposalState.DROPPED,
+    )
+    return dataclasses.replace(
+        proposals,
+        rules=(steel, failed),
+        dropped=(dropped,),
+        aliases=(
+            dataclasses.replace(tin, jev_read=_read("yes", 0.9)),
+            dataclasses.replace(
+                soup,
+                state=AliasProposalState.JEV_REJECTED,
+                jev_read=_read("no", 0.7),
+            ),
+        ),
+    )
+
+
+@pytest.mark.integration
+def test_a_verified_batch_round_trips_with_reads_and_dropped_rules(
+    db_session: Session,
+) -> None:
+    repo = PgIngestionRepo(db_session)
+    source = _register(repo, _denver(db_session))
+    batch = IngestionBatch.start_from_source(
+        id=repo.next_batch_id(),
+        registered_source_id=source.id,
+        model_id="claude-opus-5-5",
+        prompt_version="extract_rules_v1",
+        started_at=_STARTED,
+    ).finish(_verified(), _FINISHED)
+
+    repo.save_batch(batch)
+    db_session.flush()
+    db_session.expire_all()
+
+    stored = repo.find_batch(batch.id)
+    assert stored == batch
+    assert stored is not None
+    assert [r.material for r in stored.dropped] == ["lithium battery"]
+    assert stored.rules[0].jev_read == _read("yes", 0.93)
+    assert stored.aliases[1].jev_read == _read("no", 0.7)
+
+
+@pytest.mark.integration
+def test_a_waiting_run_round_trips_and_then_finishes(
+    db_session: Session,
+) -> None:
+    repo = PgIngestionRepo(db_session)
+    source = _register(repo, _denver(db_session))
+    waiting = IngestionBatch.start_from_source(
+        id=repo.next_batch_id(),
+        registered_source_id=source.id,
+        model_id="claude-opus-5-5",
+        prompt_version="extract_rules_v1",
+        started_at=_STARTED,
+    ).wait()
+
+    repo.save_batch(waiting)
+    db_session.flush()
+    db_session.expire_all()
+    stored = repo.find_batch(waiting.id)
+    assert stored == waiting
+    assert stored is not None
+
+    finished = stored.resume().finish(_verified(), _FINISHED)
+    repo.save_batch(finished)
+    db_session.flush()
+    db_session.expire_all()
+
+    assert repo.find_batch(waiting.id) == finished
+
+
+@pytest.mark.integration
+def test_unfinished_runs_are_found_by_their_source(db_session: Session) -> None:
+    repo = PgIngestionRepo(db_session)
+    jurisdiction_id = _denver(db_session)
+
+    def start(source_id: RegisteredSourceId) -> IngestionBatch:
+        return IngestionBatch.start_from_source(
+            id=repo.next_batch_id(),
+            registered_source_id=source_id,
+            model_id="claude-opus-5-5",
+            prompt_version="extract_rules_v1",
+            started_at=_STARTED,
+        )
+
+    waiting_source = _register(repo, jurisdiction_id)
+    resumed_source = _register(repo, jurisdiction_id)
+    ended_source = _register(repo, jurisdiction_id)
+    waiting = start(waiting_source.id).wait()
+    resumed = start(resumed_source.id).wait().resume()
+    ended = [
+        start(ended_source.id).fail(_FINISHED),
+        start(ended_source.id).finish(_verified(), _FINISHED),
+    ]
+    for batch in [waiting, resumed, *ended]:
+        repo.save_batch(batch)
+    db_session.flush()
+    db_session.expire_all()
+
+    sources = repo.find_sources_with_unfinished_runs()
+
+    assert sorted(s.value for s in sources) == sorted(
+        [waiting_source.id.value, resumed_source.id.value]
+    )
+    assert repo.find_unfinished_batches(waiting_source.id) == [waiting]
+    assert repo.find_unfinished_batches(resumed_source.id) == [resumed]
+    assert repo.find_unfinished_batches(ended_source.id) == []
