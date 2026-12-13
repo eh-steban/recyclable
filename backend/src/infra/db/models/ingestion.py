@@ -179,6 +179,8 @@ class RuleProposalORM(Base):
         ForeignKey("rules.id", ondelete="RESTRICT"),
         nullable=True,
     )
+    # The stored material the model linked the rule to (D36).
+    material_slug: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class AliasProposalORM(Base):
@@ -236,3 +238,27 @@ class CatchAllProposalORM(Base):
     stated_support: Mapped[str] = mapped_column(Text, nullable=False)
     quote: Mapped[str | None] = mapped_column(Text, nullable=True)
     state: Mapped[str] = mapped_column(String, nullable=False)
+
+
+class CatchAllLineORM(Base):
+    """A source's approved catch-all line (D31, D34): one per source."""
+
+    __tablename__: str = "catch_all_lines"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("catch_all_proposals.id", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    source_document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("source_documents.id", ondelete="RESTRICT"),
+        nullable=False,
+        unique=True,
+    )
+    quote: Mapped[str] = mapped_column(Text, nullable=False)
+    batch_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("ingestion_batches.id", ondelete="RESTRICT"),
+        nullable=False,
+    )

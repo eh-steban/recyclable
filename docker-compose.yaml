@@ -41,6 +41,8 @@ services:
       NODE_ENV: development
       BACKEND_URL: http://app-backend:8000
       NEXT_TELEMETRY_DISABLED: "1"
+      # Builds the admin pages; local stack only (INV-AUTH-003, D16).
+      ADMIN_ENABLED: "true"
     volumes:
       # Hot reload: mount source, isolate node_modules and .next
       - ./frontend:/app
@@ -65,6 +67,8 @@ services:
       # Optional: only ingestion asks Jev.
       TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Mounts the /admin routes; local stack only (INV-AUTH-003, D16).
+      ADMIN_ENABLED: "true"
     volumes:
       - ./backend:/app
     depends_on:
@@ -74,7 +78,8 @@ services:
     # Override with `docker compose run app-backend python -m src.cli ingest --source ...`
     command: ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
     ports:
-      - "${BACKEND_HOST_PORT:-8000}:8000"
+      # Loopback only: the /admin routes have no authentication (INV-AUTH-003).
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8000}:8000"
     restart: unless-stopped
 
 volumes:

@@ -7,6 +7,7 @@ from src.infra.db.models.answer_audit_record import AnswerAuditRecordORM
 from src.infra.db.models.base import Base
 from src.infra.db.models.ingestion import (
     AliasProposalORM,
+    CatchAllLineORM,
     CatchAllProposalORM,
     IngestionBatchORM,
     ParentMaterialProposalORM,
@@ -18,7 +19,10 @@ from src.infra.db.models.material import MaterialORM
 from src.infra.db.models.material_alias import MaterialAliasORM
 from src.infra.db.models.regression_case import RegressionCaseORM
 from src.infra.db.models.rule import RuleORM
-from src.infra.db.models.source_document import SourceDocumentORM
+from src.infra.db.models.source_document import (
+    SourceDocumentORM,
+    SourceTextVersionORM,
+)
 
 __all__ = [
     "Base",
@@ -35,4 +39,6 @@ __all__ = [
     "AliasProposalORM",
     "ParentMaterialProposalORM",
     "CatchAllProposalORM",
+    "CatchAllLineORM",
+    "SourceTextVersionORM",
 ]

@@ -2,6 +2,7 @@
 
 import json
 from datetime import date
+from typing import cast
 
 import pytest
 
@@ -10,6 +11,7 @@ from src.domain.ingestion.extraction_llm import (
     ExtractedParent,
     ExtractionError,
     ExtractionRequest,
+    StoredMaterial,
 )
 from src.domain.ingestion.model_choice import OPUS_MODEL_ID
 from src.domain.ingestion.registered_source import SourceLayer
@@ -194,3 +196,44 @@ def test_d5_words_map_to_the_code_dispositions() -> None:
 def test_an_unusable_reply_is_an_extraction_error(text: str) -> None:
     with pytest.raises(ExtractionError):
         _ = _client(text).extract(_REQUEST)
+
+
+# -- linking a rule to a stored material (D36, TR-13) -------------------------
+
+_WITH_STORED = ExtractionRequest(
+    place="City and County of Denver, Colorado",
+    layer=SourceLayer.LOCAL,
+    source_text="Tin and steel cans, like soup, fruit, vegetable, and pet food",
+    materials=(StoredMaterial(slug="tin-steel-cans", name="Tin or steel can"),),
+)
+
+
+def _linked_reply(slug: str | None) -> str:
+    reply = _reply()
+    rules = cast(list[dict[str, object]], reply["rules"])
+    return json.dumps({**reply, "rules": [{**rules[0], "material_slug": slug}]})
+
+
+def test_a_rule_linked_to_a_stored_slug_carries_it() -> None:
+    extraction = _client(_linked_reply("tin-steel-cans")).extract(_WITH_STORED)
+
+    [rule] = extraction.rules
+    assert rule.material_slug == "tin-steel-cans"
+    assert rule.material == "steel can"
+
+
+def test_a_rule_linked_to_no_stored_material_carries_none() -> None:
+    extraction = _client(_linked_reply(None)).extract(_WITH_STORED)
+
+    [rule] = extraction.rules
+    assert rule.material_slug is None
+
+
+def test_a_slug_the_model_was_not_given_makes_the_reply_malformed() -> None:
+    with pytest.raises(ExtractionError, match="aluminum-cans"):
+        _ = _client(_linked_reply("aluminum-cans")).extract(_WITH_STORED)
+
+
+def test_any_slug_is_malformed_when_no_material_was_given() -> None:
+    with pytest.raises(ExtractionError, match="tin-steel-cans"):
+        _ = _client(_linked_reply("tin-steel-cans")).extract(_REQUEST)

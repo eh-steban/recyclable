@@ -1,10 +1,10 @@
 """Regression-suite fixtures: seeded test DB + in-process FastAPI app.
 
-These fixtures seed denver-easy and expose an ASGI client over the app.
-They make no LLM call themselves: the offline pipeline tests
-(test_ask_offline.py) inject a fake LLM and run by default, while the live
-Sonnet smoke eval (test_smoke_eval.py) is opt-in behind RUN_LIVE_EVALS. DB
-connectivity skips are handled by provision_test_db (root conftest).
+These fixtures seed the synthetic verify-fixture dataset and expose an
+ASGI client over the app. They make no LLM call themselves: the offline
+pipeline tests (test_ask_offline.py) inject a fake LLM and run by
+default. DB connectivity skips are handled by provision_test_db (root
+conftest).
 """
 
 from collections.abc import AsyncGenerator, Generator
@@ -36,7 +36,7 @@ def regression_db_session(db_engine: Engine) -> Generator[Session]:
 
     try:
         app.dependency_overrides[get_db] = _get_test_db
-        run_seed("denver-easy", session)
+        run_seed("verify-fixture", session)
         session.flush()
         yield session
     finally:
@@ -44,12 +44,6 @@ def regression_db_session(db_engine: Engine) -> Generator[Session]:
         session.close()
         trans.rollback()
         conn.close()
-
-
-@pytest.fixture(scope="session")
-def latency_ms_values() -> list[int]:
-    """Return the shared latency accumulator for this test session."""
-    return []
 
 
 @pytest.fixture()

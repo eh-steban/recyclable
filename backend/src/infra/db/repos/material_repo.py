@@ -59,12 +59,8 @@ class PgMaterialRepo:
                 where=(
                     (MaterialORM.canonical_name != material.canonical_name)
                     | (MaterialORM.category != material.category.value)
-                    | (
-                        # parent_id nullable -- NULL IS DISTINCT FROM guard.
-                        (MaterialORM.parent_id != parent_uuid)
-                        if parent_uuid is not None
-                        else (MaterialORM.parent_id.is_not(None))
-                    )
+                    # parent_id is nullable: `!=` is never true from NULL.
+                    | MaterialORM.parent_id.is_distinct_from(parent_uuid)
                 ),
             )
         )
@@ -77,17 +73,20 @@ class PgMaterialRepo:
             alias.material_id,
             alias.alias,
         )
-        stmt = (
-            insert(MaterialAliasORM)
-            .values(
-                id=uuid.uuid4(),
-                material_id=alias.material_id.value,
-                alias=alias.alias,
-                weight=alias.weight,
-            )
-            .on_conflict_do_nothing(
-                constraint="uq_material_aliases_material_id_alias",
-            )
+        stmt = insert(MaterialAliasORM).values(
+            id=uuid.uuid4(),
+            material_id=alias.material_id.value,
+            alias=alias.alias,
+            weight=alias.weight,
+            alias_proposal_id=alias.proposal_id,
+        )
+        stmt = stmt.on_conflict_do_update(
+            constraint="uq_material_aliases_material_id_alias",
+            set_={"alias_proposal_id": stmt.excluded.alias_proposal_id},
+            where=(
+                MaterialAliasORM.alias_proposal_id.is_(None)
+                & stmt.excluded.alias_proposal_id.is_not(None)
+            ),
         )
         with translate_repo_exceptions(
             "MaterialAlias", f"{alias.material_id}:{alias.alias}"
@@ -120,6 +119,7 @@ class PgMaterialRepo:
                 material_id=MaterialId(row.material_id),
                 alias=row.alias,
                 weight=row.weight,
+                proposal_id=row.alias_proposal_id,
             )
             for row in rows
         ]

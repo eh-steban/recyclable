@@ -2,7 +2,7 @@
 
 Usage::
 
-    python -m app.cli seed --dataset denver-easy
+    python -m src.cli seed --dataset verify-fixture
 
 The ``--dataset`` argument resolves to ``backend/seeds/<dataset>/``.
 All YAML files are loaded into Pydantic domain models (schema errors

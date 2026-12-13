@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     anthropic_api_key: str = ""
     typesafe_api_key: str = ""
+    # Mounts the admin routes; only the local compose stack sets it
+    # (INV-AUTH-003, D16).
+    admin_enabled: bool = False
 
 
 settings = Settings()

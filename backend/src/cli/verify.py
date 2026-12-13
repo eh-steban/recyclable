@@ -2,7 +2,7 @@
 
 Usage::
 
-    python -m app.cli verify --dataset denver-easy
+    python -m src.cli verify --dataset verify-fixture
 
 The verifier runs three classes of checks:
 

@@ -3,10 +3,11 @@
 import logging
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from src.domain.exceptions import RuleNotCurrentError
 from src.domain.knowledge_base.jurisdiction import JurisdictionId
 from src.domain.knowledge_base.material import MaterialId
 from src.domain.knowledge_base.rule import (
@@ -38,47 +39,36 @@ class PgRuleRepo:
         return RuleId(uuid.uuid4())
 
     def save(self, rule: Rule) -> None:
+        """Insert, or rewrite in place the current rule on the same
+        (jurisdiction, material, qualifier, effective_from)."""
         logger.debug(
             "saving rule jurisdiction_id=%s material_id=%s",
             rule.jurisdiction_id,
             rule.material_id,
         )
-        superseded_uuid = (
-            rule.superseded_by.value if rule.superseded_by is not None else None
-        )
+        changing = {
+            "disposition": rule.disposition.value,
+            "accepted_status": rule.accepted_status.value,
+            "preparation_steps": list(rule.preparation_steps),
+            "exceptions": list(rule.exceptions),
+            "warnings": list(rule.warnings),
+            "source_document_id": rule.source_document_id.value,
+            "source_quote": rule.source_quote,
+            "confidence": rule.confidence.value,
+            "extraction_id": rule.extraction_id,
+        }
         stmt = (
             insert(RuleORM)
-            .values(
-                id=rule.id.value,
-                jurisdiction_id=rule.jurisdiction_id.value,
-                material_id=rule.material_id.value,
-                disposition=rule.disposition.value,
-                accepted_status=rule.accepted_status.value,
-                preparation_steps=list(rule.preparation_steps),
-                exceptions=list(rule.exceptions),
-                warnings=list(rule.warnings),
-                source_document_id=rule.source_document_id.value,
-                source_quote=rule.source_quote,
-                confidence=rule.confidence.value,
-                effective_from=rule.effective_from,
-                superseded_by=superseded_uuid,
-            )
+            .values(self._row(rule))
             .on_conflict_do_update(
-                # Conflict on the partial unique index for active rules.
-                # index_where targets the partial index conflict.
-                index_elements=["jurisdiction_id", "material_id"],
+                index_elements=[
+                    "jurisdiction_id",
+                    "material_id",
+                    "qualifier",
+                    "effective_from",
+                ],
                 index_where=(RuleORM.superseded_by.is_(None)),
-                set_={
-                    "disposition": rule.disposition.value,
-                    "accepted_status": rule.accepted_status.value,
-                    "preparation_steps": list(rule.preparation_steps),
-                    "exceptions": list(rule.exceptions),
-                    "warnings": list(rule.warnings),
-                    "source_document_id": rule.source_document_id.value,
-                    "source_quote": rule.source_quote,
-                    "confidence": rule.confidence.value,
-                    "effective_from": rule.effective_from,
-                },
+                set_=changing,
                 # Only update when content actually changed.
                 where=(
                     (RuleORM.disposition != rule.disposition.value)
@@ -89,11 +79,42 @@ class PgRuleRepo:
                         RuleORM.source_document_id
                         != rule.source_document_id.value
                     )
+                    | RuleORM.extraction_id.is_distinct_from(rule.extraction_id)
                 ),
             )
         )
         with translate_repo_exceptions("Rule", str(rule.id)):
             _ = self._session.execute(stmt)
+
+    def replace(self, old_id: RuleId, new_rule: Rule) -> None:
+        """Mark the old row first, which takes it out of the current-rule
+        index, so the plain insert meets no conflict; the deferred
+        `superseded_by` key lets the old row name the new one first."""
+        logger.debug("replace rule old_id=%s new_id=%s", old_id, new_rule.id)
+        with translate_repo_exceptions("Rule", str(new_rule.id)):
+            marked = self._session.execute(
+                update(RuleORM)
+                .where(
+                    RuleORM.id == old_id.value,
+                    RuleORM.superseded_by.is_(None),
+                )
+                .values(superseded_by=new_rule.id.value)
+                .returning(RuleORM.id)
+            ).scalar_one_or_none()
+            if marked is None:
+                raise RuleNotCurrentError(str(old_id))
+            _ = self._session.execute(
+                insert(RuleORM).values(self._row(new_rule))
+            )
+
+    def find_current(self) -> list[Rule]:
+        logger.debug("find_current")
+        rows = self._session.execute(
+            select(RuleORM)
+            .where(RuleORM.superseded_by.is_(None))
+            .order_by(RuleORM.jurisdiction_id, RuleORM.material_id)
+        ).scalars()
+        return [self._to_domain(row) for row in rows]
 
     def find_by_id(self, rule_id: RuleId) -> Rule | None:
         logger.debug("find_by_id rule_id=%s", rule_id)
@@ -110,7 +131,8 @@ class PgRuleRepo:
         """Return the active rule for an exact (jurisdiction, material) tuple.
 
         Filters: exact tuple match + superseded_by IS NULL (INV-AUTH-002).
-        Orders by effective_from DESC NULLS LAST, LIMIT 1.
+        Orders by effective_from DESC NULLS LAST, then the unqualified rule
+        before qualified ones (D43), then id, so the pick is stable; LIMIT 1.
         Returns an empty list when no active rule exists.
         No cross-jurisdiction or cross-material fallback (INV-PROD-002).
         """
@@ -126,7 +148,11 @@ class PgRuleRepo:
                 RuleORM.material_id == material_id.value,
                 RuleORM.superseded_by.is_(None),
             )
-            .order_by(RuleORM.effective_from.desc().nullslast())
+            .order_by(
+                RuleORM.effective_from.desc().nullslast(),
+                RuleORM.qualifier.asc().nullsfirst(),
+                RuleORM.id,
+            )
             .limit(1)
         )
         row = self._session.execute(stmt).scalar_one_or_none()
@@ -163,6 +189,30 @@ class PgRuleRepo:
     # ------------------------------------------------------------------
 
     @staticmethod
+    def _row(rule: Rule) -> dict[str, object]:
+        return {
+            "id": rule.id.value,
+            "jurisdiction_id": rule.jurisdiction_id.value,
+            "material_id": rule.material_id.value,
+            "disposition": rule.disposition.value,
+            "accepted_status": rule.accepted_status.value,
+            "preparation_steps": list(rule.preparation_steps),
+            "exceptions": list(rule.exceptions),
+            "warnings": list(rule.warnings),
+            "source_document_id": rule.source_document_id.value,
+            "source_quote": rule.source_quote,
+            "confidence": rule.confidence.value,
+            "effective_from": rule.effective_from,
+            "qualifier": rule.qualifier,
+            "superseded_by": (
+                rule.superseded_by.value
+                if rule.superseded_by is not None
+                else None
+            ),
+            "extraction_id": rule.extraction_id,
+        }
+
+    @staticmethod
     def _to_domain(row: RuleORM) -> Rule:
         return Rule(
             id=RuleId(row.id),
@@ -177,9 +227,11 @@ class PgRuleRepo:
             warnings=tuple(row.warnings),
             confidence=Confidence(row.confidence),
             effective_from=row.effective_from,
+            qualifier=row.qualifier,
             superseded_by=(
                 RuleId(row.superseded_by)
                 if row.superseded_by is not None
                 else None
             ),
+            extraction_id=row.extraction_id,
         )

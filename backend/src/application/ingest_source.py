@@ -8,11 +8,15 @@ committed, as waiting (TR-08); a day of waiting, or a Jev error that will
 not clear, fails the run (D41). Only a
 run that extracted retires the source's pending batch (TR-04,
 INV-OPS-002); a failed run records itself and leaves it pending. A
-refused fetch, an unreadable or empty reading, a document under another
-place, or a reading that drops what an approved rule quotes raises
-before anything is written (TR-02). Proposals are all it writes; `rules`
-is never touched (INV-LLM-003), so the request path stays on the
-approved rules whatever the run does (INV-OPS-001).
+refused fetch, an unreadable or empty reading, or a document under
+another place raises before anything is written (TR-02). A new text
+replaces the stored one, which is kept as a version, so what an approved
+rule quotes stays readable (TR-25). The model is shown the stored
+materials and links each rule to one (D36); a rule that meets a current
+rule replaces it, or is left out when nothing changed (AC-65, AC-66,
+TR-11). Proposals are all it writes; `rules` is never touched
+(INV-LLM-003), so the request path stays on the approved rules whatever
+the run does (INV-OPS-001).
 """
 
 import dataclasses
@@ -24,7 +28,6 @@ from datetime import UTC, datetime
 from typing import Final
 
 from src.domain.exceptions import (
-    CitedSourceTextChangeError,
     DomainError,
     EntityNotFoundError,
     SourceDocumentPlaceConflictError,
@@ -33,6 +36,7 @@ from src.domain.ingestion.extraction_llm import (
     ExtractionError,
     ExtractionLLM,
     ExtractionRequest,
+    StoredMaterial,
     place_display_name,
 )
 from src.domain.ingestion.ingestion_repo import IngestionRepo
@@ -44,6 +48,7 @@ from src.domain.ingestion.proposals import (
     RuleProposalState,
 )
 from src.domain.ingestion.registered_source import RegisteredSource
+from src.domain.ingestion.reingestion import against_current_rules
 from src.domain.ingestion.run_lock import SourceRunLock
 from src.domain.ingestion.source_fetcher import (
     SourceFetcher,
@@ -57,10 +62,11 @@ from src.domain.ingestion.verification import (
 )
 from src.domain.knowledge_base.jurisdiction import Jurisdiction
 from src.domain.knowledge_base.jurisdiction_repo import JurisdictionRepo
+from src.domain.knowledge_base.material import Material
+from src.domain.knowledge_base.material_repo import MaterialRepo
 from src.domain.knowledge_base.rule_repo import RuleRepo
-from src.domain.knowledge_base.source import SourceDocument
+from src.domain.knowledge_base.source import SourceDocument, SourceTextVersion
 from src.domain.knowledge_base.source_repo import SourceRepo
-from src.domain.quote_normalize import normalize
 
 logger = logging.getLogger(__name__)
 
@@ -82,11 +88,16 @@ def _now() -> datetime:
     return datetime.now(tz=UTC)
 
 
+def _text_hash(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
 class IngestSource:
     _ingestion_repo: IngestionRepo
     _jurisdiction_repo: JurisdictionRepo
     _source_repo: SourceRepo
     _rule_repo: RuleRepo
+    _material_repo: MaterialRepo
     _fetcher: SourceFetcher
     _reader: SourceReader
     _llm: ExtractionLLM
@@ -103,6 +114,7 @@ class IngestSource:
         jurisdiction_repo: JurisdictionRepo,
         source_repo: SourceRepo,
         rule_repo: RuleRepo,
+        material_repo: MaterialRepo,
         fetcher: SourceFetcher,
         reader: SourceReader,
         llm: ExtractionLLM,
@@ -119,6 +131,7 @@ class IngestSource:
         self._jurisdiction_repo = jurisdiction_repo
         self._source_repo = source_repo
         self._rule_repo = rule_repo
+        self._material_repo = material_repo
         self._fetcher = fetcher
         self._reader = reader
         self._llm = llm
@@ -161,10 +174,15 @@ class IngestSource:
             prompt_version=self._llm.prompt_version,
             started_at=read_at,
         )
+        stored = self._material_repo.all_materials()
         request = ExtractionRequest(
             place=place_display_name(place.name, registered.region),
             layer=registered.layer,
             source_text=reading.text,
+            materials=tuple(
+                StoredMaterial(slug=m.slug, name=m.canonical_name)
+                for m in stored
+            ),
         )
         current = batch
         committed = False
@@ -198,6 +216,7 @@ class IngestSource:
                     exc,
                 )
                 raise IngestionRunFailedError(batch.id, str(exc)) from exc
+            proposals = self._against_current(registered, proposals, stored)
             finished = self._finish(registered, current, proposals, url)
         except IngestionRunFailedError:
             raise
@@ -221,6 +240,26 @@ class IngestSource:
             time.monotonic() - started,
         )
         return finished
+
+    def _against_current(
+        self,
+        registered: RegisteredSource,
+        proposals: BatchProposals,
+        stored: list[Material],
+    ) -> BatchProposals:
+        met = against_current_rules(
+            proposals,
+            self._rule_repo.find_for_jurisdiction(registered.jurisdiction_id),
+            stored,
+        )
+        logger.info(
+            "ingest_source: url=%s unchanged_rules_left_out=%d"
+            + " replacements=%d",
+            registered.url,
+            len(proposals.rules) - len(met.rules),
+            sum(r.replaces_rule_id is not None for r in met.rules),
+        )
+        return met
 
     def _finish(
         self,
@@ -273,7 +312,7 @@ class IngestSource:
         read_at: datetime,
     ) -> None:
         """Upsert the source document by address with what was just read."""
-        text_hash = hashlib.sha256(reading.text.encode()).hexdigest()
+        text_hash = _text_hash(reading.text)
         stored = self._source_repo.find_by_url(registered.url)
         if stored is not None:
             if stored.jurisdiction_id != registered.jurisdiction_id:
@@ -285,7 +324,15 @@ class IngestSource:
                     owner.name if owner is not None else "another place",
                     place.name,
                 )
-            self._refuse_dropping_cited_text(stored, reading.text)
+            if stored.source_text != reading.text:
+                self._source_repo.save_text_version(
+                    SourceTextVersion(
+                        source_document_id=stored.id,
+                        source_text=stored.source_text,
+                        source_text_hash=_text_hash(stored.source_text),
+                        fetched_at=stored.fetched_at,
+                    )
+                )
             document = dataclasses.replace(
                 stored,
                 fetched_at=read_at,
@@ -304,26 +351,3 @@ class IngestSource:
                 source_text_hash=text_hash,
             )
         self._source_repo.save(document)
-
-    def _refuse_dropping_cited_text(
-        self, stored: SourceDocument, new_text: str
-    ) -> None:
-        """Raise if the new text loses a quote an approved rule cites."""
-        if new_text == stored.source_text:
-            return
-        normalized = normalize(new_text)
-        dropped = [
-            rule.source_quote
-            for rule in self._rule_repo.find_for_jurisdiction(
-                stored.jurisdiction_id
-            )
-            if rule.source_document_id == stored.id
-            and normalize(rule.source_quote) not in normalized
-        ]
-        if dropped:
-            logger.warning(
-                "ingest_source: kept cited text url=%s dropped_quotes=%d",
-                stored.url,
-                len(dropped),
-            )
-            raise CitedSourceTextChangeError(stored.url, dropped)

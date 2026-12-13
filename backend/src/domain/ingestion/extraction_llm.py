@@ -41,10 +41,20 @@ class ExtractionError(DomainError):
 
 
 @dataclass(frozen=True, slots=True)
+class StoredMaterial:
+    """A material already stored, as the model is shown it (D36)."""
+
+    slug: str
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
 class ExtractionRequest:
     place: str
     layer: SourceLayer
     source_text: str
+    # The stored materials a rule may be linked to, by slug (D36).
+    materials: tuple[StoredMaterial, ...] = ()
 
 
 def _require(value: str, name: str) -> None:
@@ -69,6 +79,8 @@ class ExtractedRule:
     steps: tuple[str, ...] = field(default_factory=tuple)
     effective_from: date | None = None
     qualifier: str | None = None
+    # The slug of the stored material the rule is about, if any (D36).
+    material_slug: str | None = None
 
     def __post_init__(self) -> None:
         _require(self.material, "material")

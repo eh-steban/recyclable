@@ -63,12 +63,8 @@ def _page_text() -> str:
 
 _PAGE_TEXT = _page_text()
 _TIN_LINE = "Tin and steel cans, like soup, fruit, vegetable, and pet food cans"
-# The seeded denver-easy page its approved rules quote.
-_SEEDED_PAGE = (
-    "https://denvergov.org/Government/Agencies-Departments-Offices/"
-    + "Agencies-Departments-Offices-Directory/Recycle-Compost-Trash/Recycle/"
-    + "Accepted-for-Recycling"
-)
+# The verify-fixture page its approved rules quote.
+_SEEDED_PAGE = "https://synthetic.example.com/recycling-guide"
 
 
 def _count(engine: Engine, table: str) -> int:
@@ -83,7 +79,7 @@ def _count(engine: Engine, table: str) -> int:
 def registered_db(db_engine: Engine, clean_db: None) -> Engine:
     _ = clean_db
     with Session(db_engine) as session, session.begin():
-        run_seed("denver-easy", session)
+        run_seed("verify-fixture", session)
         _ = run_register(
             RegisterSourceCommand(
                 url=DENVER_PAGE,
@@ -340,8 +336,8 @@ def _seeded_text(engine: Engine) -> str:
 
 
 @pytest.mark.integration
-def test_reading_text_that_drops_an_approved_quote_commits_nothing(
-    registered_db: Engine, capsys: pytest.CaptureFixture[str]
+def test_reading_text_that_drops_an_approved_quote_keeps_it_versioned(
+    registered_db: Engine,
 ) -> None:
     with Session(registered_db) as session, session.begin():
         _ = run_register(
@@ -354,23 +350,33 @@ def test_reading_text_that_drops_an_approved_quote_commits_nothing(
             session,
         )
     before = _seeded_text(registered_db)
+    assert before != _PAGE_TEXT
+    rules_before = _count(registered_db, "rules")
     llm = FakeExtractionLLM(denver_page_extraction())
 
-    with pytest.raises(SystemExit) as exit_info:
-        _ = ingest_cli.ingest_and_report(
-            _SEEDED_PAGE,
-            registered_db,
-            fetcher=FakeSourceFetcher(_PAGE_TEXT.encode()),
-            reader=PlainTextReader(),
-            llm=llm,
-            judge=FakeJevJudge(),
-        )
+    _ = ingest_cli.ingest_and_report(
+        _SEEDED_PAGE,
+        registered_db,
+        fetcher=FakeSourceFetcher(_PAGE_TEXT.encode()),
+        reader=PlainTextReader(),
+        llm=llm,
+        judge=FakeJevJudge(),
+    )
 
-    assert exit_info.value.code == 1
-    assert "approved rule" in capsys.readouterr().err
-    assert _seeded_text(registered_db) == before
-    assert _count(registered_db, "ingestion_batches") == 0
-    assert llm.requests == []
+    assert len(llm.requests) == 1
+    assert _seeded_text(registered_db) == _PAGE_TEXT
+    with Session(registered_db) as session:
+        kept = session.execute(
+            text(
+                "SELECT v.source_text FROM source_text_versions v"
+                + " JOIN source_documents d ON d.id = v.source_document_id"
+                + " WHERE d.url = :u"
+            ),
+            {"u": _SEEDED_PAGE},
+        ).scalars()
+        assert list(kept) == [before]
+    assert _count(registered_db, "ingestion_batches") == 1
+    assert _count(registered_db, "rules") == rules_before
 
 
 @pytest.mark.integration

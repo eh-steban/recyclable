@@ -76,6 +76,9 @@ class MaterialAlias:
     material_id: MaterialId
     alias: str
     weight: int = field(default=1)
+    # The alias proposal approval wrote this alias from; None on a
+    # hand-seeded alias.
+    proposal_id: uuid.UUID | None = None
 
     def __post_init__(self) -> None:
         if not self.alias:

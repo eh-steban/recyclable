@@ -7,6 +7,7 @@ the batch it builds, the source it records, what it refuses to write,
 and how it waits on Jev.
 """
 
+import dataclasses
 import hashlib
 import uuid
 from collections.abc import Mapping
@@ -17,7 +18,6 @@ import pytest
 
 from src.application.ingest_source import IngestionRunFailedError, IngestSource
 from src.domain.exceptions import (
-    CitedSourceTextChangeError,
     EntityNotFoundError,
     SourceDocumentPlaceConflictError,
 )
@@ -25,6 +25,7 @@ from src.domain.ingestion.extraction_llm import (
     ExtractedRule,
     Extraction,
     ExtractionError,
+    StoredMaterial,
 )
 from src.domain.ingestion.jev import JevAnswer, JevUnavailable
 from src.domain.ingestion.proposals import (
@@ -46,10 +47,17 @@ from src.domain.ingestion.source_fetcher import (
     SourceReader,
     UnreadableSourceError,
 )
-from src.domain.knowledge_base.rule import AcceptedStatus, Disposition, RuleId
+from src.domain.knowledge_base.material import MaterialCategory
+from src.domain.knowledge_base.rule import (
+    AcceptedStatus,
+    Disposition,
+    Rule,
+    RuleId,
+)
 from tests.regression.extraction_set import load_extraction_set
 from tests.utils.builders.knowledge_base import (
     make_jurisdiction,
+    make_material,
     make_rule,
     make_source_document,
 )
@@ -61,6 +69,7 @@ from tests.utils.fakes.extraction_llm import (
 from tests.utils.fakes.ingestion_repo import MemIngestionRepo
 from tests.utils.fakes.jev_judge import FakeJevJudge, no, yes
 from tests.utils.fakes.jurisdiction_repo import MemJurisdictionRepo
+from tests.utils.fakes.material_repo import MemMaterialRepo
 from tests.utils.fakes.rule_repo import MemRuleRepo
 from tests.utils.fakes.run_lock import FakeSourceRunLock
 from tests.utils.fakes.source_fetcher import (
@@ -92,6 +101,7 @@ class _Run:
         self.jurisdictions = MemJurisdictionRepo()
         self.sources = MemSourceRepo()
         self.rules = MemRuleRepo()
+        self.materials = MemMaterialRepo()
         self.ingestion = MemIngestionRepo()
         self.denver = make_jurisdiction(
             name="City and County of Denver", slug="denver-co-us"
@@ -158,6 +168,7 @@ class _Run:
             jurisdiction_repo=self.jurisdictions,
             source_repo=self.sources,
             rule_repo=self.rules,
+            material_repo=self.materials,
             fetcher=fetcher or FakeSourceFetcher(_PAGE_TEXT.encode()),
             reader=reader or PlainTextReader(title="Accepted for Recycling"),
             llm=llm,
@@ -337,6 +348,7 @@ def test_an_unregistered_address_is_refused_before_any_fetch() -> None:
         jurisdiction_repo=run.jurisdictions,
         source_repo=run.sources,
         rule_repo=run.rules,
+        material_repo=run.materials,
         fetcher=fetcher,
         reader=PlainTextReader(),
         llm=FakeExtractionLLM(denver_page_extraction()),
@@ -454,18 +466,31 @@ def test_a_source_document_under_another_place_is_refused() -> None:
     _assert_nothing_written(run, llm, stored_text="Boulder's copy.")
 
 
-def test_text_a_current_rule_quotes_is_not_overwritten() -> None:
+def test_a_reading_that_drops_cited_text_keeps_the_old_text_versioned() -> None:
     run = _Run()
     quote = "Plastic bags are not accepted."
     _seed_cited_page(run, quote)
-    llm = FakeExtractionLLM(denver_page_extraction())
+    old_text = f"Old copy. {quote} More old text."
 
-    with pytest.raises(CitedSourceTextChangeError, match="Plastic bags"):
-        _ = run.ingest(llm)
+    _ = run.ingest(FakeExtractionLLM(denver_page_extraction()))
 
-    _assert_nothing_written(
-        run, llm, stored_text=f"Old copy. {quote} More old text."
-    )
+    document = run.sources.find_by_url(DENVER_PAGE)
+    assert document is not None
+    assert document.source_text == _PAGE_TEXT
+    [kept] = run.sources.find_text_versions(document.id)
+    assert kept.source_text == old_text
+    assert quote in kept.source_text
+
+
+def test_reading_the_same_text_again_keeps_no_version() -> None:
+    run = _Run()
+    _ = run.ingest(FakeExtractionLLM(denver_page_extraction()))
+
+    _ = run.ingest(FakeExtractionLLM(denver_page_extraction()))
+
+    document = run.sources.find_by_url(DENVER_PAGE)
+    assert document is not None
+    assert run.sources.find_text_versions(document.id) == []
 
 
 def test_new_text_that_still_holds_every_current_quote_is_recorded() -> None:
@@ -815,3 +840,146 @@ def test_a_lasting_jev_failure_fails_the_run_at_once() -> None:
     assert failed.run_state is RunState.FAILED
     assert failed.rules == ()
     assert "sleep" not in run.events
+
+
+# -- re-ingestion over current rules (AC-65, AC-66, AC-69, TR-11) ------------
+
+_ALUMINUM_LINE = "Aluminum beverage cans"
+
+
+def _linked_extraction() -> Extraction:
+    """Denver's extraction with its aluminum rule linked to the seeded
+    `aluminum-cans` material, under the D24 name (D36)."""
+    extraction = denver_page_extraction()
+    return dataclasses.replace(
+        extraction,
+        rules=tuple(
+            dataclasses.replace(rule, material_slug="aluminum-cans")
+            if rule.source_wording == _ALUMINUM_LINE
+            else rule
+            for rule in extraction.rules
+        ),
+    )
+
+
+def _anchored_aluminum_quote() -> str:
+    [rule] = [
+        r for r in _denver_batch().rules if r.source_wording == _ALUMINUM_LINE
+    ]
+    assert rule.quote is not None
+    return rule.quote
+
+
+def _current_aluminum_rule(
+    run: _Run, *, quote: str, extraction_id: uuid.UUID | None
+) -> Rule:
+    material = make_material(
+        slug="aluminum-cans",
+        canonical_name="Aluminum beverage can",
+        category=MaterialCategory.METAL,
+    )
+    run.materials.save(material)
+    document = make_source_document(
+        jurisdiction_id=run.denver.id, url=DENVER_PAGE, source_text=_PAGE_TEXT
+    )
+    run.sources.save(document)
+    rule = make_rule(
+        jurisdiction_id=run.denver.id,
+        material_id=material.id,
+        source_document_id=document.id,
+        source_quote=quote,
+        extraction_id=extraction_id,
+    )
+    run.rules.save(rule)
+    return rule
+
+
+def _aluminum_proposals(batch: IngestionBatch) -> list[RuleProposal]:
+    return [r for r in batch.rules if r.source_wording == _ALUMINUM_LINE]
+
+
+def test_the_model_is_given_the_stored_materials_by_slug_and_name() -> None:
+    run = _Run()
+    run.materials.save(
+        make_material(
+            slug="aluminum-cans", canonical_name="Aluminum beverage can"
+        )
+    )
+    llm = FakeExtractionLLM(denver_page_extraction())
+
+    _ = run.ingest(llm)
+
+    [request] = llm.requests
+    assert request.materials == (
+        StoredMaterial(slug="aluminum-cans", name="Aluminum beverage can"),
+    )
+
+
+def test_a_linked_rule_keeps_its_slug_beside_its_proposed_name() -> None:
+    run = _Run()
+    _ = _current_aluminum_rule(run, quote="Aluminum cans", extraction_id=None)
+
+    batch = run.ingest(FakeExtractionLLM(_linked_extraction()))
+
+    [proposal] = _aluminum_proposals(batch)
+    assert proposal.material == "aluminum can"
+    assert proposal.material_slug == "aluminum-cans"
+
+
+def test_an_approved_rule_whose_quote_is_unchanged_is_left_out() -> None:
+    run = _Run()
+    _ = _current_aluminum_rule(
+        run, quote=_anchored_aluminum_quote(), extraction_id=uuid.uuid4()
+    )
+
+    batch = run.ingest(FakeExtractionLLM(_linked_extraction()))
+
+    assert _aluminum_proposals(batch) == []
+    assert len(batch.rules) == len(denver_page_extraction().rules) - 1
+
+
+def test_a_rule_whose_quote_changed_is_proposed_as_its_replacement() -> None:
+    run = _Run()
+    current = _current_aluminum_rule(
+        run, quote="Aluminum cans and foil", extraction_id=uuid.uuid4()
+    )
+
+    batch = run.ingest(FakeExtractionLLM(_linked_extraction()))
+
+    [proposal] = _aluminum_proposals(batch)
+    assert proposal.replaces_rule_id == current.id
+    assert batch.replaced_rule_ids == (current.id,)
+
+
+def test_a_hand_seeded_rule_is_replaced_even_when_its_quote_is_unchanged() -> (
+    None
+):
+    run = _Run()
+    seeded = _current_aluminum_rule(
+        run, quote=_anchored_aluminum_quote(), extraction_id=None
+    )
+
+    batch = run.ingest(FakeExtractionLLM(_linked_extraction()))
+
+    [proposal] = _aluminum_proposals(batch)
+    assert proposal.replaces_rule_id == seeded.id
+
+
+def test_a_proposed_replacement_leaves_the_old_rule_current() -> None:
+    run = _Run()
+    seeded = _current_aluminum_rule(
+        run, quote="Aluminum cans", extraction_id=None
+    )
+
+    _ = run.ingest(FakeExtractionLLM(_linked_extraction()))
+
+    assert run.rules.find_for(run.denver.id, seeded.material_id) == [seeded]
+
+
+def test_a_rule_on_another_material_replaces_nothing() -> None:
+    run = _Run()
+    _ = _current_aluminum_rule(run, quote="Aluminum cans", extraction_id=None)
+
+    batch = run.ingest(FakeExtractionLLM(denver_page_extraction()))
+
+    assert batch.replaced_rule_ids == ()

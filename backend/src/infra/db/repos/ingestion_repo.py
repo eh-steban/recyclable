@@ -149,8 +149,16 @@ class PgIngestionRepo:
         row = self._session.execute(
             select(RegisteredSourceORM).where(RegisteredSourceORM.url == url)
         ).scalar_one_or_none()
-        if row is None:
-            return None
+        return None if row is None else self._source_to_domain(row)
+
+    def find_registered_source(
+        self, source_id: RegisteredSourceId
+    ) -> RegisteredSource | None:
+        row = self._session.get(RegisteredSourceORM, source_id.value)
+        return None if row is None else self._source_to_domain(row)
+
+    @staticmethod
+    def _source_to_domain(row: RegisteredSourceORM) -> RegisteredSource:
         return RegisteredSource(
             id=RegisteredSourceId(row.id),
             url=row.url,
@@ -240,6 +248,7 @@ class PgIngestionRepo:
                     if rule.replaces_rule_id is not None
                     else None
                 ),
+                "material_slug": rule.material_slug,
             }
             # Dropped rules follow the batch's rules, in their own order.
             for position, rule in enumerate((*batch.rules, *batch.dropped))
@@ -297,6 +306,14 @@ class PgIngestionRepo:
     def find_batch(self, batch_id: IngestionBatchId) -> IngestionBatch | None:
         row = self._session.get(IngestionBatchORM, batch_id.value)
         return None if row is None else self._to_domain(row)
+
+    def find_batches(self) -> list[IngestionBatch]:
+        rows = self._session.execute(
+            select(IngestionBatchORM).order_by(
+                IngestionBatchORM.started_at.desc()
+            )
+        ).scalars()
+        return [self._to_domain(row) for row in rows]
 
     def find_pending_batches(
         self, source_id: RegisteredSourceId
@@ -368,6 +385,7 @@ class PgIngestionRepo:
                     if r.replaces_rule_id is not None
                     else None
                 ),
+                material_slug=r.material_slug,
             )
             for r in self._proposals(RuleProposalORM, row.id)
         ]

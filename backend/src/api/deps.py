@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 from src.application.answer_query import AnswerQuery
 from src.application.get_jurisdiction_page import GetJurisdictionPage
 from src.application.get_material_page import GetMaterialPage
+from src.application.read_batches import ReadBatches
+from src.application.review_batch import ReviewBatch
 from src.config import settings
 from src.domain.audit.answer_audit_record_repo import AnswerAuditRecordRepo
 from src.domain.knowledge_base.jurisdiction_repo import JurisdictionRepo
@@ -26,6 +28,8 @@ from src.domain.knowledge_base.source_repo import SourceRepo
 from src.domain.retrieval.retrieval_service import RetrievalService
 from src.domain.retrieval.retrieval_service_port import RetrievalServicePort
 from src.infra.db.repos.answer_audit_record_repo import PgAnswerAuditRecordRepo
+from src.infra.db.repos.catch_all_repo import PgCatchAllRepo
+from src.infra.db.repos.ingestion_repo import PgIngestionRepo
 from src.infra.db.repos.jurisdiction_repo import PgJurisdictionRepo
 from src.infra.db.repos.material_alias_search import PgMaterialAliasSearch
 from src.infra.db.repos.material_repo import PgMaterialRepo
@@ -161,4 +165,31 @@ def get_material_page_service(
         material_repo=material_repo,
         rule_repo=rule_repo,
         source_repo=source_repo,
+    )
+
+
+def get_read_batches(
+    session: Session = Depends(get_db),
+    jurisdiction_repo: JurisdictionRepo = Depends(get_jurisdiction_repo),
+) -> ReadBatches:
+    """Provide the ReadBatches application service (admin routes)."""
+    return ReadBatches(
+        ingestion_repo=PgIngestionRepo(session),
+        jurisdiction_repo=jurisdiction_repo,
+    )
+
+
+def get_review_batch(
+    session: Session = Depends(get_db),
+    material_repo: MaterialRepo = Depends(get_material_repo),
+    rule_repo: RuleRepo = Depends(get_rule_repo),
+    source_repo: SourceRepo = Depends(get_source_repo),
+) -> ReviewBatch:
+    """Provide the ReviewBatch application service (admin routes)."""
+    return ReviewBatch(
+        ingestion_repo=PgIngestionRepo(session),
+        source_repo=source_repo,
+        material_repo=material_repo,
+        rule_repo=rule_repo,
+        catch_all_repo=PgCatchAllRepo(session),
     )

@@ -90,7 +90,9 @@ def make_rule(
     warnings: tuple[str, ...] = (),
     confidence: Confidence = Confidence.HIGH,
     effective_from: date | None = None,
+    qualifier: str | None = None,
     superseded_by: RuleId | None = None,
+    extraction_id: uuid.UUID | None = None,
 ) -> Rule:
     return Rule(
         id=id or RuleId(uuid.uuid4()),
@@ -105,7 +107,9 @@ def make_rule(
         warnings=warnings,
         confidence=confidence,
         effective_from=effective_from,
+        qualifier=qualifier,
         superseded_by=superseded_by,
+        extraction_id=extraction_id,
     )
 
 

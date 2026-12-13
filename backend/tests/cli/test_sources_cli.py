@@ -21,12 +21,9 @@ _FAQ = (
 )
 
 
-# The seeded denver-easy page, stored as a source document under Denver.
-_SEEDED_PAGE = (
-    "https://denvergov.org/Government/Agencies-Departments-Offices/"
-    + "Agencies-Departments-Offices-Directory/Recycle-Compost-Trash/Recycle/"
-    + "Accepted-for-Recycling"
-)
+# The verify-fixture page, stored as a source document under its
+# synthetic place on the denver-co-us slug.
+_SEEDED_PAGE = "https://synthetic.example.com/recycling-guide"
 
 
 def _register_argv(
@@ -59,7 +56,7 @@ def denver_db(
 ) -> Engine:
     _ = clean_db
     with Session(db_engine) as session, session.begin():
-        run_seed("denver-easy", session)
+        run_seed("verify-fixture", session)
     monkeypatch.setattr(sources_cli, "get_engine", lambda: db_engine)
     return db_engine
 
@@ -72,7 +69,7 @@ def test_registering_the_same_address_twice_leaves_one_row(
     sources_cli.main(_register_argv(region="Colorado, United States"))
 
     assert _rows(denver_db) == [(_PAGE, "Colorado, United States")]
-    assert "City and County of Denver" in capsys.readouterr().out
+    assert "Synthetic Verifier City" in capsys.readouterr().out
 
 
 @pytest.mark.integration
@@ -135,5 +132,5 @@ def test_an_address_stored_under_another_place_exits_nonzero(
         )
 
     assert exit_info.value.code == 1
-    assert "City and County of Denver" in capsys.readouterr().err
+    assert "Synthetic Verifier City" in capsys.readouterr().err
     assert _rows(denver_db) == []

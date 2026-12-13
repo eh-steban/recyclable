@@ -3,6 +3,7 @@ variants. answer() receives an already-resolved Jurisdiction or None; the
 service never calls location resolution itself.
 """
 
+import dataclasses
 import uuid
 
 from src.domain.knowledge_base.jurisdiction import JurisdictionId
@@ -18,7 +19,11 @@ from src.domain.knowledge_base.rule import (
     Rule,
     RuleId,
 )
-from src.domain.knowledge_base.source import SourceDocument, SourceId
+from src.domain.knowledge_base.source import (
+    SourceDocument,
+    SourceId,
+    SourceTextVersion,
+)
 from src.domain.retrieval.citation import Citation
 from src.domain.retrieval.evaluated_answer import (
     EvaluatedAnswer,
@@ -70,12 +75,24 @@ class MemRuleRepo:
     ) -> list[Rule]:
         return list(self._rules)
 
+    def find_current(self) -> list[Rule]:
+        return [r for r in self._rules if r.superseded_by is None]
+
+    def replace(self, old_id: RuleId, new_rule: Rule) -> None:
+        self._rules = [
+            dataclasses.replace(r, superseded_by=new_rule.id)
+            if r.id == old_id
+            else r
+            for r in self._rules
+        ] + [new_rule]
+
 
 class MemSourceRepo:
     def __init__(
         self, docs: dict[SourceId, SourceDocument] | None = None
     ) -> None:
         self._docs: dict[SourceId, SourceDocument] = docs or {}
+        self._versions: list[SourceTextVersion] = []
 
     def next_identity(self) -> SourceId:
         raise NotImplementedError("not exercised by these tests")
@@ -94,6 +111,14 @@ class MemSourceRepo:
         jurisdiction_id: JurisdictionId,
     ) -> list[SourceDocument]:
         raise NotImplementedError("not exercised by these tests")
+
+    def save_text_version(self, version: SourceTextVersion, /) -> None:
+        self._versions.append(version)
+
+    def find_text_versions(
+        self, source_id: SourceId
+    ) -> list[SourceTextVersion]:
+        return [v for v in self._versions if v.source_document_id == source_id]
 
 
 def _build_service(

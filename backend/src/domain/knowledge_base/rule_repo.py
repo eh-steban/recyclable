@@ -13,6 +13,20 @@ from src.domain.shared.repo import Repo
 
 
 class RuleRepo(Repo[Rule, RuleId], Protocol):
+    def replace(self, old_id: RuleId, new_rule: Rule) -> None:
+        """Mark the current rule `old_id` replaced by `new_rule`, then
+        store `new_rule`; the old rule's content is kept (INV-DATA-001,
+        INV-AUTH-002).
+
+        Raises RuleNotCurrentError, writing nothing, when `old_id` is
+        missing or already replaced.
+        """
+        ...
+
+    def find_current(self) -> list[Rule]:
+        """Every current rule, of every place (INV-AUTH-002)."""
+        ...
+
     def find_for(
         self,
         jurisdiction_id: JurisdictionId,

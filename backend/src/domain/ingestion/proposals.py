@@ -10,12 +10,13 @@ rules, so approval never reads it (D21).
 
 import dataclasses
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Self, override
+from typing import Final, Protocol, Self, override
 
-from src.domain.exceptions import DomainError
+from src.domain.exceptions import DomainError, EntityNotFoundError
 from src.domain.ingestion.extraction_llm import ExtractedRule, Extraction
 from src.domain.ingestion.jev import JevRead
 from src.domain.ingestion.registered_source import RegisteredSourceId
@@ -69,6 +70,14 @@ class BatchStateError(DomainError):
     """A batch transition its current state does not allow."""
 
 
+class BatchWrongStateError(BatchStateError):
+    """A review step the batch's state does not allow."""
+
+
+class AliasNotRejectedError(DomainError):
+    """Approving alone an alias Jev did not reject (D33)."""
+
+
 @dataclass(frozen=True, slots=True)
 class ProposedStep:
     stated_support: str
@@ -92,12 +101,15 @@ class RuleProposal:
     jev_read: JevRead | None = None
     jev_failures: int = 0
     replaces_rule_id: RuleId | None = None
+    # The stored material the model linked the rule to (D36), if any.
+    material_slug: str | None = None
     id: uuid.UUID = field(default_factory=uuid.uuid4)
 
     @classmethod
     def from_extracted(cls, rule: ExtractedRule) -> Self:
         return cls(
             material=rule.material,
+            material_slug=rule.material_slug,
             source_wording=rule.source_wording,
             stated_support=rule.stated_support,
             accepted_status=rule.accepted_status,
@@ -266,3 +278,111 @@ class IngestionBatch:
                 + f" {self.state}"
             )
         return dataclasses.replace(self, state=BatchState.RETIRED)
+
+    # -- review (D22, D33, D34) ---------------------------------------------
+
+    @property
+    def replaced_rule_ids(self) -> tuple[RuleId, ...]:
+        return tuple(
+            r.replaces_rule_id
+            for r in self.rules
+            if r.replaces_rule_id is not None
+        )
+
+    def _require_review(self, *states: BatchState, to: str) -> None:
+        if self.state not in states:
+            raise BatchWrongStateError(
+                f"batch {self.id} cannot {to}: it is {self.state}"
+            )
+
+    def approve(self) -> Self:
+        """Approve every pending or failed rule, pending alias, parent and
+        anchored catch-all; an alias Jev rejected waits for the owner."""
+        self._require_review(BatchState.PENDING, to="be approved")
+        self._require(RunState.FINISHED, to="be approved")
+        return dataclasses.replace(
+            self,
+            state=BatchState.APPROVED,
+            rules=tuple(
+                dataclasses.replace(r, state=RuleProposalState.APPROVED)
+                if r.state in _APPROVABLE_RULE_STATES
+                else r
+                for r in self.rules
+            ),
+            aliases=tuple(
+                dataclasses.replace(a, state=AliasProposalState.APPROVED)
+                if a.state is AliasProposalState.PENDING
+                else a
+                for a in self.aliases
+            ),
+            parents=tuple(
+                dataclasses.replace(p, state=ProposalState.APPROVED)
+                if p.state is ProposalState.PENDING
+                else p
+                for p in self.parents
+            ),
+            catch_alls=tuple(
+                dataclasses.replace(c, state=ProposalState.APPROVED)
+                if c.state is ProposalState.PENDING and c.quote is not None
+                else c
+                for c in self.catch_alls
+            ),
+        )
+
+    def reject_rule(self, rule_id: uuid.UUID) -> Self:
+        self._require_review(BatchState.PENDING, to="reject a rule")
+        _ = _find(self.rules, rule_id, "RuleProposal")
+        return dataclasses.replace(
+            self,
+            rules=tuple(
+                dataclasses.replace(r, state=RuleProposalState.REJECTED)
+                if r.id == rule_id
+                else r
+                for r in self.rules
+            ),
+        )
+
+    def reject_alias(self, alias_id: uuid.UUID) -> Self:
+        self._require_review(BatchState.PENDING, to="reject an alias")
+        _ = _find(self.aliases, alias_id, "AliasProposal")
+        return self._with_alias_state(alias_id, AliasProposalState.REJECTED)
+
+    def approve_alias(self, alias_id: uuid.UUID) -> Self:
+        """Approve alone an alias Jev rejected, in an approved batch only:
+        the material it names is made when the batch is approved (D33)."""
+        self._require_review(BatchState.APPROVED, to="approve an alias")
+        alias = _find(self.aliases, alias_id, "AliasProposal")
+        if alias.state is not AliasProposalState.JEV_REJECTED:
+            raise AliasNotRejectedError(
+                f"alias {alias_id} is {alias.state}; only an alias Jev"
+                + " rejected is approved by itself"
+            )
+        return self._with_alias_state(alias_id, AliasProposalState.APPROVED)
+
+    def _with_alias_state(
+        self, alias_id: uuid.UUID, state: AliasProposalState
+    ) -> Self:
+        return dataclasses.replace(
+            self,
+            aliases=tuple(
+                dataclasses.replace(a, state=state) if a.id == alias_id else a
+                for a in self.aliases
+            ),
+        )
+
+
+_APPROVABLE_RULE_STATES: Final = frozenset(
+    {RuleProposalState.PENDING, RuleProposalState.FAILED}
+)
+
+
+class _HasId(Protocol):
+    @property
+    def id(self) -> uuid.UUID: ...
+
+
+def _find[P: _HasId](proposals: Iterable[P], id: uuid.UUID, kind: str) -> P:
+    found = next((p for p in proposals if p.id == id), None)
+    if found is None:
+        raise EntityNotFoundError(kind, str(id))
+    return found

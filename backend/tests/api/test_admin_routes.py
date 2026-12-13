@@ -1,0 +1,435 @@
+"""Admin batch-review routes, with the ADMIN_ENABLED flag on and off.
+
+With the flag off no `/admin` route exists (TR-12, INV-AUTH-003,
+INV-AUTH-001, AC-71). With it on, the routes serve the shapes in
+private/specs/contracts/ingestion-report.md over the real use cases on
+in-memory repos: failed rules first, dropped rules apart, and each
+refusal as its contract error.
+"""
+
+import dataclasses
+import uuid
+from collections.abc import Generator
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from src.api.deps import get_read_batches, get_review_batch
+from src.application.read_batches import ReadBatches
+from src.application.review_batch import ReviewBatch
+from src.domain.ingestion.jev import JevAnswer, JevRead
+from src.domain.ingestion.proposals import (
+    AliasProposal,
+    AliasProposalState,
+    BatchProposals,
+    CatchAllProposal,
+    IngestionBatch,
+    IngestionBatchId,
+    ParentMaterialProposal,
+    RuleProposal,
+    RuleProposalState,
+)
+from src.domain.ingestion.registered_source import (
+    RegisteredSource,
+    RegisteredSourceId,
+    SourceLayer,
+)
+from src.domain.knowledge_base.rule import AcceptedStatus, Disposition
+from src.main import create_app
+from tests.utils.builders.knowledge_base import (
+    make_jurisdiction,
+    make_source_document,
+)
+from tests.utils.fakes.catch_all_repo import MemCatchAllRepo
+from tests.utils.fakes.ingestion_repo import MemIngestionRepo
+from tests.utils.fakes.jurisdiction_repo import MemJurisdictionRepo
+from tests.utils.fakes.material_repo import MemMaterialRepo
+from tests.utils.fakes.rule_repo import MemRuleRepo
+from tests.utils.fakes.source_repo import MemSourceRepo
+
+_PAGE = "https://www.denvergov.org/accepted"
+_AT = datetime(2026, 12, 13, 9, 0, tzinfo=UTC)
+_READ = JevRead(
+    model="jev-1.13.0",
+    answers={"same_meaning": JevAnswer("yes", 0.93, {"yes": 0.93})},
+)
+
+
+def _rule(
+    material: str, state: RuleProposalState = RuleProposalState.PENDING
+) -> RuleProposal:
+    return RuleProposal(
+        material=material,
+        source_wording=material,
+        stated_support=f"{material}s are taken",
+        accepted_status=AcceptedStatus.ACCEPTED,
+        disposition=Disposition.CURBSIDE_RECYCLE,
+        quote=None if state is RuleProposalState.DROPPED else material,
+        state=state,
+        jev_read=None if state is RuleProposalState.DROPPED else _READ,
+    )
+
+
+@dataclass
+class _Admin:
+    client: TestClient
+    ingestion: MemIngestionRepo
+    rules: MemRuleRepo
+    registered: RegisteredSource
+
+    def store(self, proposals: BatchProposals) -> IngestionBatch:
+        batch = IngestionBatch.start_from_source(
+            id=IngestionBatchId(uuid.uuid4()),
+            registered_source_id=self.registered.id,
+            model_id="claude-opus-5-5",
+            prompt_version="extract_rules_v2",
+            started_at=_AT,
+        ).finish(proposals, _AT)
+        self.ingestion.save_batch(batch)
+        return batch
+
+
+def _app_with_fakes(app: FastAPI) -> _Admin:
+    denver = make_jurisdiction(name="City and County of Denver")
+    jurisdictions = MemJurisdictionRepo()
+    jurisdictions.save(denver)
+    registered = RegisteredSource(
+        id=RegisteredSourceId(uuid.uuid4()),
+        url=_PAGE,
+        jurisdiction_id=denver.id,
+        layer=SourceLayer.LOCAL,
+        region="Colorado",
+    )
+    ingestion = MemIngestionRepo()
+    ingestion.save_registered_source(registered)
+    sources = MemSourceRepo()
+    sources.save(make_source_document(jurisdiction_id=denver.id, url=_PAGE))
+    rules = MemRuleRepo()
+    review = ReviewBatch(
+        ingestion_repo=ingestion,
+        source_repo=sources,
+        material_repo=MemMaterialRepo(),
+        rule_repo=rules,
+        catch_all_repo=MemCatchAllRepo(),
+    )
+    reader = ReadBatches(
+        ingestion_repo=ingestion, jurisdiction_repo=jurisdictions
+    )
+    app.dependency_overrides[get_review_batch] = lambda: review
+    app.dependency_overrides[get_read_batches] = lambda: reader
+    return _Admin(TestClient(app), ingestion, rules, registered)
+
+
+@pytest.fixture()
+def admin() -> Generator[_Admin]:
+    app = create_app(admin_enabled=True)
+    yield _app_with_fakes(app)
+    app.dependency_overrides.clear()
+
+
+# -- the flag (TR-12, AC-71) --------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/admin/batches"),
+        ("GET", f"/admin/batches/{uuid.uuid4()}"),
+        ("POST", f"/admin/batches/{uuid.uuid4()}/approve"),
+        (
+            "POST",
+            f"/admin/batches/{uuid.uuid4()}/rules/{uuid.uuid4()}/reject",
+        ),
+        (
+            "POST",
+            f"/admin/batches/{uuid.uuid4()}/aliases/{uuid.uuid4()}/approve",
+        ),
+    ],
+)
+def test_without_the_flag_no_admin_route_exists(method: str, path: str) -> None:
+    app = create_app(admin_enabled=False)
+    _ = _app_with_fakes(app)
+
+    response = TestClient(app).request(method, path)
+
+    assert response.status_code == 404
+
+
+def test_without_the_flag_the_openapi_spec_has_no_admin_path() -> None:
+    spec = TestClient(create_app(admin_enabled=False)).get("/openapi.json")
+
+    assert not [p for p in spec.json()["paths"] if p.startswith("/admin")]
+
+
+# -- reading (AC-54 to AC-56, AC-61, AC-72, AC-73, AC-78) ---------------------
+
+
+def test_the_list_names_each_batch_with_its_source_and_counts(
+    admin: _Admin,
+) -> None:
+    batch = admin.store(
+        BatchProposals(
+            rules=(_rule("carton"), _rule("jar", RuleProposalState.FAILED)),
+            dropped=(_rule("invented", RuleProposalState.DROPPED),),
+        )
+    )
+
+    response = admin.client.get("/admin/batches")
+
+    assert response.status_code == 200
+    [summary] = response.json()["batches"]
+    assert summary["id"] == str(batch.id)
+    assert summary["origin"] == "source"
+    assert summary["source"] == {
+        "url": _PAGE,
+        "place": "City and County of Denver",
+    }
+    assert summary["state"] == "pending"
+    assert summary["counts"] == {
+        "rules": 2,
+        "failed": 1,
+        "dropped": 1,
+        "aliases": 0,
+        "parents": 0,
+        "catch_alls": 0,
+    }
+
+
+def test_a_batch_lists_failed_rules_first_and_dropped_apart(
+    admin: _Admin,
+) -> None:
+    batch = admin.store(
+        BatchProposals(
+            rules=(_rule("carton"), _rule("jar", RuleProposalState.FAILED)),
+            dropped=(_rule("invented", RuleProposalState.DROPPED),),
+        )
+    )
+
+    body = admin.client.get(f"/admin/batches/{batch.id}").json()
+
+    assert [r["material"] for r in body["rules"]] == ["jar", "carton"]
+    assert [r["material"] for r in body["dropped"]] == ["invented"]
+    carton = body["rules"][1]
+    assert carton["quote"] == "carton"
+    assert carton["source_url"] == _PAGE
+    assert carton["jev_read"] == {
+        "model": "jev-1.13.0",
+        "answers": [
+            {"question": "same_meaning", "choice": "yes", "probability": 0.93}
+        ],
+    }
+
+
+def test_a_batch_shows_each_rule_qualifier(admin: _Admin) -> None:
+    small = dataclasses.replace(_rule("bucket"), qualifier="up to 5 gallons")
+    batch = admin.store(BatchProposals(rules=(small, _rule("carton"))))
+
+    body = admin.client.get(f"/admin/batches/{batch.id}").json()
+
+    assert [(r["material"], r["qualifier"]) for r in body["rules"]] == [
+        ("bucket", "up to 5 gallons"),
+        ("carton", None),
+    ]
+
+
+def test_a_batch_shows_aliases_parents_and_the_catch_all(
+    admin: _Admin,
+) -> None:
+    soup = AliasProposal(
+        "metal can",
+        "soup can",
+        "soup cans are steel or aluminum",
+        AliasProposalState.JEV_REJECTED,
+        jev_read=_READ,
+    )
+    batch = admin.store(
+        BatchProposals(
+            aliases=(soup,),
+            parents=(
+                ParentMaterialProposal(
+                    "metal can", ("aluminum can", "steel can")
+                ),
+            ),
+            catch_alls=(
+                CatchAllProposal("unlisted", quote="If it is not listed"),
+            ),
+        )
+    )
+
+    body = admin.client.get(f"/admin/batches/{batch.id}").json()
+
+    [alias] = body["aliases"]
+    assert alias["state"] == "jev_rejected"
+    assert alias["material"] == "metal can"
+    assert alias["reason"] == "soup cans are steel or aluminum"
+    assert alias["jev_read"]["model"] == "jev-1.13.0"
+    [parent] = body["parents"]
+    assert parent["children"] == ["aluminum can", "steel can"]
+    [catch_all] = body["catch_alls"]
+    assert catch_all["quote"] == "If it is not listed"
+    assert catch_all["source_url"] == _PAGE
+
+
+def test_an_unknown_batch_is_not_found(admin: _Admin) -> None:
+    response = admin.client.get(f"/admin/batches/{uuid.uuid4()}")
+
+    assert response.status_code == 404
+    assert response.json()["error"] == "not_found"
+
+
+def test_a_batch_id_that_is_not_a_uuid_is_invalid(admin: _Admin) -> None:
+    response = admin.client.get("/admin/batches/not-a-uuid")
+
+    assert response.status_code == 422
+
+
+# -- review steps -------------------------------------------------------------
+
+
+def test_approving_a_batch_makes_its_rules_current(admin: _Admin) -> None:
+    batch = admin.store(BatchProposals(rules=(_rule("carton"),)))
+
+    response = admin.client.post(f"/admin/batches/{batch.id}/approve")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["state"] == "approved"
+    assert [r["state"] for r in body["rules"]] == ["approved"]
+    assert (
+        len(admin.rules.find_for_jurisdiction(admin.registered.jurisdiction_id))
+        == 1
+    )
+
+
+def test_approving_twice_is_a_conflict(admin: _Admin) -> None:
+    batch = admin.store(BatchProposals(rules=(_rule("carton"),)))
+    _ = admin.client.post(f"/admin/batches/{batch.id}/approve")
+
+    response = admin.client.post(f"/admin/batches/{batch.id}/approve")
+
+    assert response.status_code == 409
+    assert response.json()["error"] == "batch_wrong_state"
+
+
+def test_an_approval_leaving_two_current_rules_is_refused(
+    admin: _Admin,
+) -> None:
+    batch = admin.store(BatchProposals(rules=(_rule("paint"), _rule("paint"))))
+
+    response = admin.client.post(f"/admin/batches/{batch.id}/approve")
+
+    assert response.status_code == 409
+    body = response.json()
+    assert body["error"] == "approval_conflict"
+    assert "paint" in body["detail"]
+    assert admin.rules.find_current() == []
+
+
+def test_approving_an_unknown_batch_is_not_found(admin: _Admin) -> None:
+    response = admin.client.post(f"/admin/batches/{uuid.uuid4()}/approve")
+
+    assert response.status_code == 404
+    assert response.json()["error"] == "not_found"
+
+
+def test_rejecting_a_rule_marks_it_rejected(admin: _Admin) -> None:
+    rule = _rule("carton")
+    batch = admin.store(BatchProposals(rules=(rule,)))
+
+    response = admin.client.post(
+        f"/admin/batches/{batch.id}/rules/{rule.id}/reject"
+    )
+
+    assert response.status_code == 200
+    assert [r["state"] for r in response.json()["rules"]] == ["rejected"]
+
+
+def test_rejecting_an_unknown_rule_is_not_found(admin: _Admin) -> None:
+    batch = admin.store(BatchProposals(rules=(_rule("carton"),)))
+
+    response = admin.client.post(
+        f"/admin/batches/{batch.id}/rules/{uuid.uuid4()}/reject"
+    )
+
+    assert response.status_code == 404
+
+
+def test_rejecting_an_alias_marks_it_rejected(admin: _Admin) -> None:
+    alias = AliasProposal("carton", "milk carton", "a milk carton")
+    batch = admin.store(BatchProposals(aliases=(alias,)))
+
+    response = admin.client.post(
+        f"/admin/batches/{batch.id}/aliases/{alias.id}/reject"
+    )
+
+    assert response.status_code == 200
+    assert [a["state"] for a in response.json()["aliases"]] == ["rejected"]
+
+
+def test_approving_an_alias_jev_rejected_alone_marks_it_approved(
+    admin: _Admin,
+) -> None:
+    alias = AliasProposal(
+        "steel can", "soup can", "a soup can", AliasProposalState.JEV_REJECTED
+    )
+    batch = admin.store(BatchProposals(aliases=(alias,)))
+    _ = admin.client.post(f"/admin/batches/{batch.id}/approve")
+
+    response = admin.client.post(
+        f"/admin/batches/{batch.id}/aliases/{alias.id}/approve"
+    )
+
+    assert response.status_code == 200
+    assert [a["state"] for a in response.json()["aliases"]] == ["approved"]
+
+
+def test_approving_alone_an_alias_of_a_pending_batch_is_a_conflict(
+    admin: _Admin,
+) -> None:
+    alias = AliasProposal(
+        "steel can", "soup can", "a soup can", AliasProposalState.JEV_REJECTED
+    )
+    batch = admin.store(BatchProposals(aliases=(alias,)))
+
+    response = admin.client.post(
+        f"/admin/batches/{batch.id}/aliases/{alias.id}/approve"
+    )
+
+    assert response.status_code == 409
+    assert response.json()["error"] == "batch_wrong_state"
+
+
+def test_approving_alone_an_alias_jev_passed_is_a_conflict(
+    admin: _Admin,
+) -> None:
+    alias = AliasProposal("carton", "milk carton", "a milk carton")
+    batch = admin.store(BatchProposals(aliases=(alias,)))
+    _ = admin.client.post(f"/admin/batches/{batch.id}/approve")
+
+    response = admin.client.post(
+        f"/admin/batches/{batch.id}/aliases/{alias.id}/approve"
+    )
+
+    assert response.status_code == 409
+    assert response.json()["error"] == "alias_not_rejected"
+
+
+def test_approving_a_batch_whose_run_is_unfinished_is_a_conflict(
+    admin: _Admin,
+) -> None:
+    running = IngestionBatch.start_from_source(
+        id=IngestionBatchId(uuid.uuid4()),
+        registered_source_id=admin.registered.id,
+        model_id="claude-opus-5-5",
+        prompt_version="extract_rules_v2",
+        started_at=_AT,
+    )
+    admin.ingestion.save_batch(running)
+
+    response = admin.client.post(f"/admin/batches/{running.id}/approve")
+
+    assert response.status_code == 409
+    assert response.json()["error"] == "run_not_finished"

@@ -6,6 +6,8 @@ Supported subcommands:
 - ``verify``  -- re-parse fixtures and run acceptance queries (read-only)
 - ``sources`` -- register a source for ingestion
 - ``ingest``  -- extract a registered source into a pending batch
+- ``export-approved`` -- write the approved data to a file
+- ``load-approved``   -- load an approved-data file
 """
 
 import importlib
@@ -13,13 +15,20 @@ import sys
 from collections.abc import Callable
 from typing import cast
 
-# Loaded by name, so a run imports only its own subcommand's dependencies.
-_LAZY_SUBCOMMANDS = frozenset({"sources", "ingest"})
+# Loaded by name, so a run imports only its own subcommand's dependencies:
+# subcommand -> (module under src.cli, its entry function).
+_LAZY_SUBCOMMANDS = {
+    "sources": ("sources", "main"),
+    "ingest": ("ingest", "main"),
+    "export-approved": ("approved_data", "export_main"),
+    "load-approved": ("approved_data", "load_main"),
+}
 
 
 def _run_lazily(subcommand: str) -> None:
-    module = importlib.import_module(f"src.cli.{subcommand}")
-    cast(Callable[[], None], module.main)()
+    module_name, entry = _LAZY_SUBCOMMANDS[subcommand]
+    module = importlib.import_module(f"src.cli.{module_name}")
+    cast(Callable[[], None], getattr(module, entry))()
 
 
 def main() -> None:
@@ -32,6 +41,8 @@ def main() -> None:
             "  verify  -- re-parse fixtures and run acceptance queries\n"
             "  sources -- register a source for ingestion\n"
             "  ingest  -- extract a registered source into a pending batch\n"
+            "  export-approved -- write the approved data to a file\n"
+            "  load-approved   -- load an approved-data file\n"
         )
         print(usage, file=sys.stderr)
         sys.exit(1)

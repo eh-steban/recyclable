@@ -1,5 +1,6 @@
 """In-memory implementation of MaterialRepo for tests."""
 
+import dataclasses
 import uuid
 from typing import override
 
@@ -21,6 +22,19 @@ class MemMaterialRepo(InMemoryRepo[Material, MaterialId]):
         return MaterialId(uuid.uuid4())
 
     def add_alias(self, alias: MaterialAlias) -> None:
+        self._aliases.append(alias)
+
+    def save_alias(self, alias: MaterialAlias) -> None:
+        for i, stored in enumerate(self._aliases):
+            if (stored.material_id, stored.alias) == (
+                alias.material_id,
+                alias.alias,
+            ):
+                if stored.proposal_id is None and alias.proposal_id:
+                    self._aliases[i] = dataclasses.replace(
+                        stored, proposal_id=alias.proposal_id
+                    )
+                return
         self._aliases.append(alias)
 
     def find_by_slug(self, slug: str) -> Material | None:

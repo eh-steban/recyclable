@@ -33,3 +33,10 @@ class MaterialAliasORM(Base):
     weight: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default=text("1")
     )
+    # The alias proposal approval wrote this alias from; None on a
+    # hand-seeded alias.
+    alias_proposal_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("alias_proposals.id", ondelete="RESTRICT"),
+        nullable=True,
+    )

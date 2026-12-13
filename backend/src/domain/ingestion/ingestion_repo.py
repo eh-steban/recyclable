@@ -24,6 +24,10 @@ class IngestionRepo(Protocol):
         self, url: str
     ) -> RegisteredSource | None: ...
 
+    def find_registered_source(
+        self, source_id: RegisteredSourceId
+    ) -> RegisteredSource | None: ...
+
     def next_batch_id(self) -> IngestionBatchId: ...
 
     def save_batch(self, batch: IngestionBatch, /) -> None:
@@ -33,6 +37,10 @@ class IngestionRepo(Protocol):
     def find_batch(
         self, batch_id: IngestionBatchId
     ) -> IngestionBatch | None: ...
+
+    def find_batches(self) -> list[IngestionBatch]:
+        """Every batch, the latest run first."""
+        ...
 
     def find_pending_batches(
         self, source_id: RegisteredSourceId

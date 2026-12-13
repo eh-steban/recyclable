@@ -30,6 +30,13 @@ class MemIngestionRepo:
     ) -> RegisteredSource | None:
         return self.sources.get(url)
 
+    def find_registered_source(
+        self, source_id: RegisteredSourceId
+    ) -> RegisteredSource | None:
+        return next(
+            (s for s in self.sources.values() if s.id == source_id), None
+        )
+
     def next_batch_id(self) -> IngestionBatchId:
         return IngestionBatchId(uuid.uuid4())
 
@@ -38,6 +45,11 @@ class MemIngestionRepo:
 
     def find_batch(self, batch_id: IngestionBatchId) -> IngestionBatch | None:
         return self.batches.get(batch_id.value)
+
+    def find_batches(self) -> list[IngestionBatch]:
+        return sorted(
+            self.batches.values(), key=lambda b: b.started_at, reverse=True
+        )
 
     def find_pending_batches(
         self, source_id: RegisteredSourceId

@@ -4,6 +4,7 @@ import pytest
 
 from src.domain.ingestion.extraction_llm import (
     ExtractionRequest,
+    StoredMaterial,
     disposition_from_word,
     place_display_name,
 )
@@ -29,7 +30,10 @@ def test_the_request_holds_no_identifier_field() -> None:
         "place",
         "layer",
         "source_text",
+        "materials",
     }
+    # A stored material is shown by its slug and name, never its id.
+    assert set(StoredMaterial.__dataclass_fields__) == {"slug", "name"}
     assert request.place == "City and County of Denver, Colorado"
 
 

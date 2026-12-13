@@ -26,6 +26,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from src.api.routes.admin import AdminRequestError, admin_error_response
+from src.api.routes.admin import router as admin_router
 from src.api.routes.ask import router as ask_router
 from src.api.routes.pages import router as pages_router
 from src.config import settings
@@ -80,16 +82,27 @@ def _check_boot_config() -> None:
 # Application
 # ---------------------------------------------------------------------------
 
-app = FastAPI(
-    title="Recyclable Backend",
-    version="0.1.0",
-    lifespan=_lifespan,
-)
 
-app.include_router(ask_router)
-app.include_router(pages_router)
+def create_app(*, admin_enabled: bool) -> FastAPI:
+    """Build the app; the admin routes exist only when `admin_enabled`
+    (INV-AUTH-003, INV-AUTH-001, TR-12)."""
+    built = FastAPI(
+        title="Recyclable Backend",
+        version="0.1.0",
+        lifespan=_lifespan,
+    )
+    built.include_router(ask_router)
+    built.include_router(pages_router)
+    if admin_enabled:
+        built.include_router(admin_router)
+        built.add_exception_handler(AdminRequestError, admin_error_response)
+        logger.warning("admin routes mounted: ADMIN_ENABLED is set")
+
+    @built.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    return built
 
 
-@app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+app = create_app(admin_enabled=settings.admin_enabled)

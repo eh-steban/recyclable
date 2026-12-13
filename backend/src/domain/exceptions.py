@@ -112,17 +112,15 @@ class SourceDocumentPlaceConflictError(DomainError):
         )
 
 
-class CitedSourceTextChangeError(DomainError):
-    """A new reading drops text an approved current rule quotes.
+class RuleNotCurrentError(DomainError):
+    """A replacement names a rule that is missing or already replaced."""
 
-    Refused until re-ingestion versions source text (plan Task 4.4,
-    TR-25).
-    """
-
-    def __init__(self, url: str, quotes: list[str]) -> None:
-        listed = "; ".join(repr(quote[:60]) for quote in quotes)
+    def __init__(self, rule_id: str) -> None:
         super().__init__(
-            f"the new reading of {url} no longer holds what"
-            + f" {len(quotes)} approved rule(s) quote, so its stored text"
-            + f" is kept: {listed}"
+            f"rule {rule_id} is not current: it is missing or already"
+            + " replaced"
         )
+
+
+class ApprovalConflictError(DomainError):
+    """Approval would leave two current rules on one key (INV-DATA-002)."""

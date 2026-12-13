@@ -26,7 +26,6 @@ from src.application.fail_stalled_runs import FailStalledRuns
 from src.application.ingest_source import IngestionRunFailedError, IngestSource
 from src.config import settings
 from src.domain.exceptions import (
-    CitedSourceTextChangeError,
     EntityNotFoundError,
     SourceDocumentPlaceConflictError,
 )
@@ -56,6 +55,7 @@ from src.domain.ingestion.source_fetcher import (
 )
 from src.infra.db.repos.ingestion_repo import PgIngestionRepo
 from src.infra.db.repos.jurisdiction_repo import PgJurisdictionRepo
+from src.infra.db.repos.material_repo import PgMaterialRepo
 from src.infra.db.repos.rule_repo import PgRuleRepo
 from src.infra.db.repos.source_document_repo import PgSourceDocumentRepo
 from src.infra.db.session import get_engine
@@ -185,6 +185,7 @@ def ingest_and_report(
             jurisdiction_repo=PgJurisdictionRepo(session),
             source_repo=PgSourceDocumentRepo(session),
             rule_repo=PgRuleRepo(session),
+            material_repo=PgMaterialRepo(session),
             fetcher=fetcher,
             reader=reader,
             llm=llm,
@@ -212,10 +213,7 @@ def ingest_and_report(
         except (FetchError, UnreadableSourceError) as exc:
             session.rollback()
             _fail(f"could not read {url}: {exc}")
-        except (
-            SourceDocumentPlaceConflictError,
-            CitedSourceTextChangeError,
-        ) as exc:
+        except SourceDocumentPlaceConflictError as exc:
             session.rollback()
             _fail(str(exc))
         except Exception:

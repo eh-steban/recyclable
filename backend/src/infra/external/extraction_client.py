@@ -31,7 +31,7 @@ from src.domain.knowledge_base.rule import AcceptedStatus
 
 logger = logging.getLogger(__name__)
 
-EXTRACTION_PROMPT_VERSION: Final = "extract_rules_v1"
+EXTRACTION_PROMPT_VERSION: Final = "extract_rules_v2"
 # The Denver page holds about 90 rules, each with copied notes.
 _MAX_TOKENS: Final = 32_000
 _TIMEOUT_S: Final = 600.0
@@ -58,6 +58,12 @@ list separated by commas makes one rule per item.
 case and singular ("aluminum can", "steel can", "carton", "plastic \
 bottle"). What it held never goes in the material's name; it goes in an \
 alias.
+- material_slug: the materials already stored are listed in the user \
+message, one per line as "slug: name". When the rule is about one of them, \
+give that slug, even when your material name differs from the stored name \
+("aluminum-cans" for an "aluminum can" rule when "aluminum-cans: Aluminum \
+beverage can" is listed); otherwise null. Never give a slug that is not \
+listed.
 - qualifier: when two lines on the source are about the same material, the \
 words that tell them apart ("up to 5 gallons", "over 5 gallons"); \
 otherwise null.
@@ -96,7 +102,8 @@ source's catch-all line. Give its support once under catch_all. It is \
 never a rule.
 
 Reply with one JSON object and nothing else:
-{{"rules": [{{"material": "...", "qualifier": null, "source_wording": \
+{{"rules": [{{"material": "...", "material_slug": null, "qualifier": null, \
+"source_wording": \
 "...", "stated_support": "...", "accepted_status": "accepted", \
 "disposition": "recycling", "steps": ["..."], "effective_from": null}}], \
 "aliases": [{{"alias": "...", "material": "...", "reason": "..."}}], \
@@ -107,6 +114,9 @@ Reply with one JSON object and nothing else:
 _USER_PROMPT: Final = """\
 Place: {place}
 Layer: {layer}
+
+Stored materials:
+{materials}
 
 <source>
 {text}
@@ -125,6 +135,12 @@ def _neutralize_source_tags(text: str) -> str:
     return _SOURCE_TAG.sub(r"&lt;\1", text)
 
 
+def _stored_materials(request: ExtractionRequest) -> str:
+    if not request.materials:
+        return "(none stored)"
+    return "\n".join(f"{m.slug}: {m.name}" for m in request.materials)
+
+
 def build_extraction_prompt(request: ExtractionRequest) -> ExtractionPrompt:
     return ExtractionPrompt(
         system=_SYSTEM_PROMPT.format(
@@ -133,6 +149,7 @@ def build_extraction_prompt(request: ExtractionRequest) -> ExtractionPrompt:
         user=_USER_PROMPT.format(
             place=request.place,
             layer=request.layer.value,
+            materials=_stored_materials(request),
             text=_neutralize_source_tags(request.source_text),
         ),
     )
@@ -184,6 +201,7 @@ class _Payload(BaseModel):
 
 class _RulePayload(_Payload):
     material: str
+    material_slug: str | None = None
     qualifier: str | None = None
     source_wording: str
     stated_support: str
@@ -230,11 +248,29 @@ def _json_text(reply: str) -> str:
     return fence.group(1).strip() if fence is not None else stripped
 
 
+def _check_slugs(payload: _ExtractionPayload, known: frozenset[str]) -> None:
+    """TR-13: a rule may only be linked to a material it was shown."""
+    unknown = sorted(
+        {
+            rule.material_slug
+            for rule in payload.rules
+            if rule.material_slug is not None
+            and rule.material_slug not in known
+        }
+    )
+    if unknown:
+        raise ExtractionError(
+            "the reply links rules to materials it was not given:"
+            + f" {', '.join(unknown)}"
+        )
+
+
 def _to_extraction(payload: _ExtractionPayload) -> Extraction:
     return Extraction(
         rules=tuple(
             ExtractedRule(
                 material=rule.material,
+                material_slug=rule.material_slug,
                 qualifier=rule.qualifier or None,
                 source_wording=rule.source_wording,
                 stated_support=rule.stated_support,
@@ -263,7 +299,10 @@ def _to_extraction(payload: _ExtractionPayload) -> Extraction:
     )
 
 
-def parse_extraction(reply: str) -> Extraction:
+def parse_extraction(
+    reply: str, known_slugs: frozenset[str] = frozenset()
+) -> Extraction:
+    """`known_slugs` are the stored materials the model was shown."""
     try:
         payload = _ExtractionPayload.model_validate_json(_json_text(reply))
     except ValidationError as exc:
@@ -271,6 +310,7 @@ def parse_extraction(reply: str) -> Extraction:
             f"the reply is not an extraction: {exc.error_count()} errors,"
             + f" first: {exc.errors()[0]['msg']}"
         ) from exc
+    _check_slugs(payload, known_slugs)
     try:
         return _to_extraction(payload)
     except ValueError as exc:
@@ -328,7 +368,9 @@ class AnthropicExtractionClient:
                 max_tokens=_MAX_TOKENS,
             )
         )
-        extraction = parse_extraction(reply)
+        extraction = parse_extraction(
+            reply, frozenset(m.slug for m in request.materials)
+        )
         logger.info(
             "extract: done model=%s rules=%d aliases=%d parents=%d"
             + " catch_all=%s duration_s=%.1f",

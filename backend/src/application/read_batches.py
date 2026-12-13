@@ -1,0 +1,81 @@
+"""ReadBatches: the batches the admin page lists and opens.
+
+A batch is read with its source's address and place, and its rules with
+the failed ones first (AC-54, AC-55); dropped rules stay in their own
+list (AC-56).
+"""
+
+import logging
+from dataclasses import dataclass
+
+from src.domain.ingestion.ingestion_repo import IngestionRepo
+from src.domain.ingestion.proposals import (
+    IngestionBatch,
+    IngestionBatchId,
+    RuleProposal,
+    RuleProposalState,
+)
+from src.domain.knowledge_base.jurisdiction_repo import JurisdictionRepo
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class BatchSource:
+    url: str
+    place: str
+
+
+@dataclass(frozen=True, slots=True)
+class BatchReview:
+    batch: IngestionBatch
+    # None for a batch from demand, which has no source.
+    source: BatchSource | None
+
+    @property
+    def rules_failed_first(self) -> tuple[RuleProposal, ...]:
+        rules = self.batch.rules
+        return tuple(
+            [r for r in rules if r.state is RuleProposalState.FAILED]
+            + [r for r in rules if r.state is not RuleProposalState.FAILED]
+        )
+
+
+class ReadBatches:
+    _ingestion_repo: IngestionRepo
+    _jurisdiction_repo: JurisdictionRepo
+
+    def __init__(
+        self,
+        *,
+        ingestion_repo: IngestionRepo,
+        jurisdiction_repo: JurisdictionRepo,
+    ) -> None:
+        self._ingestion_repo = ingestion_repo
+        self._jurisdiction_repo = jurisdiction_repo
+
+    def all(self) -> list[BatchReview]:
+        batches = self._ingestion_repo.find_batches()
+        logger.debug("read_batches: listed=%d", len(batches))
+        return [self._review(batch) for batch in batches]
+
+    def get(self, batch_id: IngestionBatchId) -> BatchReview | None:
+        batch = self._ingestion_repo.find_batch(batch_id)
+        return None if batch is None else self._review(batch)
+
+    def _review(self, batch: IngestionBatch) -> BatchReview:
+        if batch.registered_source_id is None:
+            return BatchReview(batch=batch, source=None)
+        registered = self._ingestion_repo.find_registered_source(
+            batch.registered_source_id
+        )
+        if registered is None:
+            return BatchReview(batch=batch, source=None)
+        place = self._jurisdiction_repo.find_by_id(registered.jurisdiction_id)
+        return BatchReview(
+            batch=batch,
+            source=BatchSource(
+                url=registered.url,
+                place=place.name if place is not None else "",
+            ),
+        )

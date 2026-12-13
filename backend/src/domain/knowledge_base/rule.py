@@ -68,7 +68,11 @@ class Rule:
     (aggregates.md Principle 4).
 
     INV-AUTH-002: only rules with superseded_by=None are current.
-    INV-DATA-002: at most one current rule per (jurisdiction, material).
+    INV-DATA-002: at most one current rule per (jurisdiction, material,
+    qualifier, effective_from); `qualifier` tells apart two lines on one
+    material, as "up to 5 gallons" and "over 5 gallons" (D43).
+    INV-DATA-001: `extraction_id` is the rule proposal an approval wrote
+    it from; only a hand-seeded rule has none.
     """
 
     id: RuleId
@@ -83,8 +87,17 @@ class Rule:
     warnings: tuple[str, ...] = field(default_factory=tuple)
     confidence: Confidence = Confidence.HIGH
     effective_from: date | None = None
+    qualifier: str | None = None
     superseded_by: RuleId | None = None
+    extraction_id: uuid.UUID | None = None
 
     def __post_init__(self) -> None:
         if not self.source_quote:
             raise ValueError("source_quote must be non-empty")
+
+
+def qualifier_key(qualifier: str | None) -> str | None:
+    """A qualifier as rules are matched on it: case and spacing ignored."""
+    if qualifier is None:
+        return None
+    return " ".join(qualifier.casefold().split()) or None

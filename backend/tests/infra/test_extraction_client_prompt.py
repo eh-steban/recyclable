@@ -5,6 +5,7 @@ County of Denver, Colorado" for a source registered on denver-co-us with
 region "Colorado", holds no UUID, and the call offers the model no tool.
 """
 
+import dataclasses
 import re
 import uuid
 from unittest.mock import MagicMock
@@ -15,6 +16,7 @@ import pytest
 from src.domain.ingestion.extraction_llm import (
     ExtractionError,
     ExtractionRequest,
+    StoredMaterial,
     place_display_name,
 )
 from src.domain.ingestion.model_choice import OPUS_MODEL_ID
@@ -118,7 +120,30 @@ def test_the_prompt_states_the_decided_extraction_rules(
 
 
 def test_the_prompt_version_is_pinned() -> None:
-    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v1"
+    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v2"
+
+
+def test_the_prompt_lists_each_stored_material_by_slug_and_name() -> None:
+    request, _ = _denver_request()
+    with_stored = dataclasses.replace(
+        request,
+        materials=(
+            StoredMaterial(slug="aluminum-cans", name="Aluminum beverage can"),
+            StoredMaterial(slug="tin-steel-cans", name="Tin or steel can"),
+        ),
+    )
+
+    text = _prompt_text(with_stored)
+
+    assert "aluminum-cans: Aluminum beverage can" in text
+    assert "tin-steel-cans: Tin or steel can" in text
+    assert "material_slug" in build_extraction_prompt(with_stored).system
+
+
+def test_the_prompt_says_when_no_material_is_stored() -> None:
+    request, _ = _denver_request()
+
+    assert "(none stored)" in _prompt_text(request)
 
 
 def test_the_client_sends_the_built_prompt_to_its_model() -> None:
