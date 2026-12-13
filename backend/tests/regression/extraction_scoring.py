@@ -18,8 +18,6 @@ from tests.regression.extraction_set import (
     ExpectedAlias,
     ExpectedRule,
     ExtractionSet,
-    RuleKey,
-    rule_key,
 )
 
 # D6's bar.
@@ -31,6 +29,9 @@ MIN_FIELDS_RIGHT_SHARE = 0.9
 # Task 3.5: the thresholds tried, 0.50 to 0.99, and the cut-offs tried.
 THRESHOLDS = tuple(round(0.5 + n / 100, 2) for n in range(50))
 ANCHOR_CUT_OFFS = tuple(round(n / 100, 2) for n in range(101))
+
+# Material, qualifier, accepted status, disposition, preparation steps.
+_FIELDS_SCORED = 5
 
 
 @dataclass(frozen=True)
@@ -96,7 +97,10 @@ def _folded(value: str | None) -> str | None:
     return None if value is None else value.strip().casefold()
 
 
-type _Fit = tuple[int, int, int]
+def _field_text(value: str | None) -> str | None:
+    """A material or qualifier as scored: normalized, case-folded, blank
+    counted as none."""
+    return (normalize(value).casefold() or None) if value is not None else None
 
 
 type _Text = tuple[bool, str]
@@ -142,89 +146,176 @@ def _canonical(rule: ExtractedRule) -> _Canonical:
     )
 
 
-def _quotes_overlap(expected: ExpectedRule, rule: ExtractedRule) -> bool:
-    if expected.quote is None or rule.quote is None:
-        return False
-    ours, theirs = normalize(expected.quote), normalize(rule.quote)
-    return bool(ours and theirs) and (ours in theirs or theirs in ours)
+def _normalized_quote(quote: str | None) -> str:
+    return "" if quote is None else normalize(quote)
 
 
-def _fit(expected: ExpectedRule, rule: ExtractedRule) -> _Fit:
-    """Pairs made, then fields right, then quotes overlapping."""
-    fields_right = 3 - len(_wrong_fields(expected, rule))
-    return 1, fields_right, int(_quotes_overlap(expected, rule))
+def _overlap(
+    expected: ExpectedRule, ours: str, rule: ExtractedRule, theirs: str
+) -> int:
+    """D47: the shorter quote's length when one quote contains the other."""
+    if expected.source != rule.source or not ours or not theirs:
+        return 0
+    return (
+        min(len(ours), len(theirs)) if ours in theirs or theirs in ours else 0
+    )
 
 
-def _assign(
-    candidates: Sequence[ExpectedRule], rules: Sequence[ExtractedRule]
-) -> tuple[int | None, ...]:
-    """Each rule's candidate index, or None, maximizing the summed fit.
+def _max_weight_assignment(weights: Sequence[Sequence[int]]) -> list[int]:
+    """Each row's column in a square matrix, maximizing the summed weight.
 
-    Searches every assignment, keyed by the set of candidates used; a
-    group shares one source and material, so it holds only a few rules.
+    The Hungarian method on the negated weights, with integer potentials.
     """
-    start: tuple[_Fit, tuple[int | None, ...]] = ((0, 0, 0), ())
-    best = {0: start}
-    for rule in rules:
-        step: dict[int, tuple[_Fit, tuple[int | None, ...]]] = {}
-        for used, (total, picks) in best.items():
-            options: list[tuple[int, _Fit, tuple[int | None, ...]]] = [
-                (used, total, (*picks, None))
-            ]
-            for index, candidate in enumerate(candidates):
-                if used & (1 << index):
+    size = len(weights)
+    row_potential = [0] * (size + 1)
+    column_potential = [0] * (size + 1)
+    row_of = [0] * (size + 1)
+    previous = [0] * (size + 1)
+    for row in range(1, size + 1):
+        row_of[0] = row
+        column = 0
+        slack: list[int | None] = [None] * (size + 1)
+        visited = [False] * (size + 1)
+        while row_of[column]:
+            visited[column] = True
+            current_row = row_of[column]
+            delta: int | None = None
+            next_column = 0
+            for other in range(1, size + 1):
+                if visited[other]:
                     continue
-                fit = _fit(candidate, rule)
-                score = (
-                    total[0] + fit[0],
-                    total[1] + fit[1],
-                    total[2] + fit[2],
+                reduced = (
+                    -weights[current_row - 1][other - 1]
+                    - row_potential[current_row]
+                    - column_potential[other]
                 )
-                options.append((used | (1 << index), score, (*picks, index)))
-            for key, score, chosen in options:
-                if key not in step or score > step[key][0]:
-                    step[key] = (score, chosen)
-        best = step
-    return max(best.values(), key=lambda entry: entry[0])[1]
+                held = slack[other]
+                if held is None or reduced < held:
+                    slack[other] = held = reduced
+                    previous[other] = column
+                if delta is None or held < delta:
+                    delta, next_column = held, other
+            step = 0 if delta is None else delta
+            for other in range(size + 1):
+                held = slack[other]
+                if visited[other]:
+                    row_potential[row_of[other]] += step
+                    column_potential[other] -= step
+                elif held is not None:
+                    slack[other] = held - step
+            column = next_column
+        while column:
+            prior = previous[column]
+            row_of[column] = row_of[prior]
+            column = prior
+    assignment = [0] * size
+    for column in range(1, size + 1):
+        assignment[row_of[column] - 1] = column - 1
+    return assignment
+
+
+def _components(
+    edges: dict[tuple[int, int], int], expected_count: int
+) -> list[tuple[list[int], list[int]]]:
+    """Groups of expected and output rules that some overlap links."""
+    links: dict[int, set[int]] = {}
+    for e, o in edges:
+        links.setdefault(e, set()).add(expected_count + o)
+        links.setdefault(expected_count + o, set()).add(e)
+    seen: set[int] = set()
+    groups: list[tuple[list[int], list[int]]] = []
+    for start in sorted(links):
+        if start in seen:
+            continue
+        found: set[int] = set()
+        frontier = [start]
+        while frontier:
+            node = frontier.pop()
+            if node in found:
+                continue
+            found.add(node)
+            frontier.extend(links[node] - found)
+        seen |= found
+        groups.append(
+            (
+                sorted(n for n in found if n < expected_count),
+                sorted(
+                    n - expected_count for n in found if n >= expected_count
+                ),
+            )
+        )
+    return groups
+
+
+def _pair_group(
+    expected_ids: list[int],
+    output_ids: list[int],
+    edges: dict[tuple[int, int], int],
+    fields: dict[tuple[int, int], int],
+) -> list[tuple[int, int]]:
+    """The most pairs, then the most fields right, then the longest overlap.
+
+    The three are packed into one integer weight per pair, each scale
+    larger than the most the lower measures can sum to in the group.
+    """
+    most_pairs = min(len(expected_ids), len(output_ids))
+    longest = max(
+        edges.get((e, o), 0) for e in expected_ids for o in output_ids
+    )
+    field_scale = most_pairs * longest + 1
+    pair_scale = most_pairs * (_FIELDS_SCORED * field_scale + longest) + 1
+    size = max(len(expected_ids), len(output_ids))
+    weights = [[0] * size for _ in range(size)]
+    for row, e in enumerate(expected_ids):
+        for column, o in enumerate(output_ids):
+            overlap = edges.get((e, o), 0)
+            if overlap:
+                weights[row][column] = (
+                    pair_scale + fields[e, o] * field_scale + overlap
+                )
+    assignment = _max_weight_assignment(weights)
+    return [
+        (expected_ids[row], output_ids[column])
+        for row, column in enumerate(assignment)
+        if row < len(expected_ids)
+        and column < len(output_ids)
+        and weights[row][column]
+    ]
 
 
 def _match_rules(
     expected: Sequence[ExpectedRule], output: Sequence[ExtractedRule]
 ) -> tuple[list[tuple[ExpectedRule, ExtractedRule]], list[ExtractedRule]]:
-    """Pair rules per source, material and qualifier, most fields right.
+    """D47: pair rules whose quotes overlap within one source.
 
     Pairs come back in the eval set's order and output rules are searched
     in canonical order, so equal-scoring pairings resolve the same way
     whatever the order of the output.
     """
-    groups: dict[RuleKey, list[int]] = {}
-    for index, rule in enumerate(expected):
-        key = rule_key(rule.source, rule.material, rule.qualifier)
-        groups.setdefault(key, []).append(index)
-    outputs: dict[RuleKey, list[int]] = {}
-    ranked = sorted(range(len(output)), key=lambda i: _canonical(output[i]))
-    for index in ranked:
-        rule = output[index]
-        key = rule_key(rule.source, rule.material, rule.qualifier)
-        outputs.setdefault(key, []).append(index)
-
+    ranked = sorted(output, key=_canonical)
+    ours = [_normalized_quote(rule.quote) for rule in expected]
+    theirs = [_normalized_quote(rule.quote) for rule in ranked]
+    edges: dict[tuple[int, int], int] = {}
+    fields: dict[tuple[int, int], int] = {}
+    for e, expected_rule in enumerate(expected):
+        for o, rule in enumerate(ranked):
+            overlap = _overlap(expected_rule, ours[e], rule, theirs[o])
+            if overlap:
+                edges[e, o] = overlap
+                fields[e, o] = _FIELDS_SCORED - len(
+                    _wrong_fields(expected_rule, rule)
+                )
     partner: dict[int, int] = {}
-    for key, rule_indices in outputs.items():
-        candidates = groups.get(key, [])
-        picks = _assign(
-            [expected[i] for i in candidates],
-            [output[i] for i in rule_indices],
-        )
-        for rule_index, pick in zip(rule_indices, picks, strict=True):
-            if pick is not None:
-                partner[candidates[pick]] = rule_index
+    for expected_ids, output_ids in _components(edges, len(expected)):
+        for e, o in _pair_group(expected_ids, output_ids, edges, fields):
+            partner[e] = o
     pairs = [
-        (expected[i], output[partner[i]])
-        for i in range(len(expected))
-        if i in partner
+        (expected[e], ranked[partner[e]])
+        for e in range(len(expected))
+        if e in partner
     ]
     matched = set(partner.values())
-    invented = [output[i] for i in ranked if i not in matched]
+    invented = [rule for o, rule in enumerate(ranked) if o not in matched]
     return pairs, invented
 
 
@@ -253,6 +344,14 @@ def _wrong_fields(
     score_preparation: bool = True,
 ) -> list[str]:
     checks = [
+        (
+            "material",
+            _field_text(expected.material) == _field_text(rule.material),
+        ),
+        (
+            "qualifier",
+            _field_text(expected.qualifier) == _field_text(rule.qualifier),
+        ),
         ("accepted status", expected.accepted_status == rule.accepted_status),
         ("disposition", expected.disposition == rule.disposition),
     ]
@@ -298,7 +397,9 @@ def score_extraction(
             expected, rule, score_preparation=score_preparation
         )
     )
-    fields_per_pair = 3 if score_preparation else 2
+    fields_per_pair = (
+        _FIELDS_SCORED if score_preparation else _FIELDS_SCORED - 1
+    )
     found_aliases = {
         expected.id
         for expected in extraction_set.aliases

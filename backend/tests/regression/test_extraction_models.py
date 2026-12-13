@@ -9,12 +9,14 @@ from src.domain.ingestion.model_choice import (
     choose_extraction_model,
     models_clearing_bar,
 )
+from src.domain.ingestion.proposals import RuleProposal
 from tests.regression.extraction_models import (
     ModelResult,
     for_source,
     model_report,
     score_model_output,
     scored_output,
+    scored_proposal,
 )
 from tests.regression.extraction_scoring import score_extraction
 from tests.regression.extraction_set import load_extraction_set
@@ -48,6 +50,28 @@ def test_the_scored_quote_is_the_source_wording_not_the_stated_support() -> (
         r.source_wording for r in extraction.rules
     ]
     assert all(r.stated_support != r.source_wording for r in extraction.rules)
+
+
+def test_a_scored_proposal_quotes_its_anchored_passage() -> None:
+    extracted = denver_page_extraction().rules[0]
+    anchored = replace(
+        RuleProposal.from_extracted(extracted), quote="the anchored passage"
+    )
+
+    scored = scored_proposal(DENVER_PAGE, anchored)
+
+    assert scored.quote == "the anchored passage"
+    assert scored.source == DENVER_PAGE
+
+
+def test_an_unanchored_proposal_is_scored_on_its_source_wording() -> None:
+    extracted = denver_page_extraction().rules[0]
+
+    scored = scored_proposal(
+        DENVER_PAGE, RuleProposal.from_extracted(extracted)
+    )
+
+    assert scored.quote == extracted.source_wording
 
 
 def test_a_model_with_unscored_preparation_is_never_chosen() -> None:

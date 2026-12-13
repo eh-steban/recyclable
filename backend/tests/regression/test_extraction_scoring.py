@@ -176,7 +176,7 @@ def test_matching_output_clears_the_bar_with_every_share_full() -> None:
     assert report.missed_ids == ()
     assert (report.anchored.count, report.anchored.total) == (5, 5)
     assert (report.found.count, report.found.total) == (5, 5)
-    assert (report.fields_right.count, report.fields_right.total) == (15, 15)
+    assert (report.fields_right.count, report.fields_right.total) == (25, 25)
     assert report.wrong_fields == ()
     assert report.clears_bar is True
 
@@ -184,7 +184,31 @@ def test_matching_output_clears_the_bar_with_every_share_full() -> None:
 # -- AC-14: an invented rule ---------------------------------------------------
 
 
-def test_rule_on_an_unlisted_material_counts_as_one_invented_rule() -> None:
+def test_rule_quoting_no_expected_line_is_invented() -> None:
+    output = [
+        *_matching_output(),
+        _output("aerosol can", "Remove lids"),
+    ]
+
+    report = score_extraction(_set(_FIVE_RULES), output)
+
+    assert [r.material for r in report.invented] == ["aerosol can"]
+    assert report.missed_ids == ()
+    assert report.clears_bar is False
+
+
+def test_rule_on_a_listed_material_quoting_no_expected_line_is_invented() -> (
+    None
+):
+    output = [_output("aluminum can", "Glass jars")]
+
+    report = score_extraction(_set((_ALUMINUM,)), output)
+
+    assert [r.material for r in report.invented] == ["aluminum can"]
+    assert report.missed_ids == ("aluminum-can",)
+
+
+def test_second_rule_quoting_a_paired_line_is_invented() -> None:
     output = [
         *_matching_output(),
         _output("aerosol can", "Aluminum beverage cans"),
@@ -220,12 +244,25 @@ def test_second_output_rule_for_one_expected_rule_is_invented() -> None:
 
 
 def test_material_matches_case_folded() -> None:
-    output = [_output("ALUMINUM Can", "Aluminum beverage cans")]
+    output = [_output("ALUMINUM  Can", "Aluminum beverage cans")]
 
     report = score_extraction(_set((_ALUMINUM,)), output)
 
     assert report.invented == ()
     assert report.missed_ids == ()
+    assert report.wrong_fields == ()
+
+
+def test_a_naming_difference_is_one_wrong_field() -> None:
+    output = _matching_output()
+    output[1] = replace(output[1], material="tin and steel can")
+
+    report = score_extraction(_set(_FIVE_RULES), output)
+
+    assert report.invented == ()
+    assert report.missed_ids == ()
+    assert report.wrong_fields == ("steel-can: material",)
+    assert (report.fields_right.count, report.fields_right.total) == (24, 25)
 
 
 # -- a missed rule -------------------------------------------------------------
@@ -272,7 +309,7 @@ def test_wrong_disposition_is_one_wrong_field() -> None:
     report = score_extraction(_set(_FIVE_RULES), output)
 
     assert report.wrong_fields == ("plastic-bag: disposition",)
-    assert (report.fields_right.count, report.fields_right.total) == (14, 15)
+    assert (report.fields_right.count, report.fields_right.total) == (24, 25)
     assert report.clears_bar is True
 
 
@@ -291,7 +328,7 @@ def test_fields_right_below_the_bar_fails_it() -> None:
 
     report = score_extraction(_set((_ALUMINUM,)), output)
 
-    assert (report.fields_right.count, report.fields_right.total) == (2, 3)
+    assert (report.fields_right.count, report.fields_right.total) == (4, 5)
     assert report.clears_bar is False
 
 
@@ -313,7 +350,7 @@ def test_unscored_preparation_leaves_reworded_steps_out_of_fields_right() -> (
     report = score_extraction(_set((_JAR,)), output, score_preparation=False)
 
     assert report.wrong_fields == ()
-    assert (report.fields_right.count, report.fields_right.total) == (2, 2)
+    assert (report.fields_right.count, report.fields_right.total) == (4, 4)
     assert report.preparation_scored is False
     assert report.clears_bar
 
@@ -324,7 +361,7 @@ def test_unscored_preparation_still_counts_status_and_disposition() -> None:
     report = score_extraction(_set((_JAR,)), output, score_preparation=False)
 
     assert report.wrong_fields == ("glass-jar: disposition",)
-    assert (report.fields_right.count, report.fields_right.total) == (1, 2)
+    assert (report.fields_right.count, report.fields_right.total) == (3, 4)
 
 
 def test_report_text_says_when_preparation_is_unscored() -> None:
@@ -379,7 +416,7 @@ def test_invented_rule_fields_are_not_counted() -> None:
 
     report = score_extraction(_set((_ALUMINUM,)), output)
 
-    assert (report.fields_right.count, report.fields_right.total) == (3, 3)
+    assert (report.fields_right.count, report.fields_right.total) == (5, 5)
 
 
 # -- expected rules sharing a source and material ------------------------------
@@ -422,7 +459,7 @@ def test_rules_on_one_material_pair_by_fields_in_either_order(
     assert report.invented == ()
     assert report.missed_ids == ()
     assert report.wrong_fields == ()
-    assert (report.fields_right.count, report.fields_right.total) == (6, 6)
+    assert (report.fields_right.count, report.fields_right.total) == (10, 10)
 
 
 def test_report_does_not_depend_on_output_order() -> None:
@@ -483,7 +520,7 @@ def test_invented_and_unanchored_rules_list_in_either_order() -> None:
     assert format_report(reversed_order) == format_report(in_order)
 
 
-def test_rules_on_one_material_with_equal_fields_pair_by_quote() -> None:
+def test_rule_pairs_only_with_a_line_its_quote_overlaps() -> None:
     first = _expected("bag-first", "plastic bag", "Plastic bags")
     second = _expected("bag-second", "plastic bag", "Glass jars")
     output = [_output("plastic bag", "Glass jars.")]
@@ -491,6 +528,38 @@ def test_rules_on_one_material_with_equal_fields_pair_by_quote() -> None:
     report = score_extraction(_set((first, second)), output)
 
     assert report.missed_ids == ("bag-first",)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_equal_fields_pair_by_the_longest_overlap(reverse: bool) -> None:
+    short = _expected("jar-short", "glass jar", "Glass jars")
+    long = _expected("jar-long", "glass jar", "Glass jars. Remove lids")
+    expected = (long, short) if reverse else (short, long)
+    output = [_output("glass jar", "Glass jars. Remove lids.")]
+
+    report = score_extraction(_set(expected), output)
+
+    assert report.missed_ids == ("jar-short",)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_pairing_makes_the_most_pairs_before_the_most_fields(
+    reverse: bool,
+) -> None:
+    jar = _expected("jar", "glass jar", "Glass jars")
+    lid = _expected("lid", "jar lid", "Remove lids")
+    output = [
+        _output("glass jar", "Glass jars. Remove lids"),
+        _output("glass jar", "Glass jars"),
+    ]
+    if reverse:
+        output.reverse()
+
+    report = score_extraction(_set((jar, lid)), output)
+
+    assert report.invented == ()
+    assert report.missed_ids == ()
+    assert report.wrong_fields == ("lid: material",)
 
 
 # -- D43: a qualifier tells lines on one material apart -----------------------
@@ -531,24 +600,37 @@ def test_rule_matches_the_expected_rule_with_its_qualifier() -> None:
     assert report.wrong_fields == ()
 
 
-def test_rule_with_an_unlisted_qualifier_is_invented() -> None:
+def test_another_qualifier_is_one_wrong_field() -> None:
     output = [
         replace(_output("plastic jug", "Glass jars"), qualifier="any size")
     ]
 
     report = score_extraction(_set((_SMALL_JUG,)), output)
 
-    assert [r.qualifier for r in report.invented] == ["any size"]
-    assert report.missed_ids == ("jug-small",)
+    assert report.invented == ()
+    assert report.missed_ids == ()
+    assert report.wrong_fields == ("jug-small: qualifier",)
 
 
-def test_rule_without_a_qualifier_misses_a_qualified_rule() -> None:
+def test_a_missing_qualifier_on_a_qualified_rule_is_one_wrong_field() -> None:
     output = [_output("plastic jug", "Glass jars")]
 
     report = score_extraction(_set((_SMALL_JUG,)), output)
 
-    assert len(report.invented) == 1
-    assert report.missed_ids == ("jug-small",)
+    assert report.invented == ()
+    assert report.wrong_fields == ("jug-small: qualifier",)
+
+
+def test_qualifier_matches_case_folded_and_normalized() -> None:
+    output = [
+        replace(
+            _output("plastic jug", "Glass jars"), qualifier="Up to  5 GALLONS"
+        )
+    ]
+
+    report = score_extraction(_set((_SMALL_JUG,)), output)
+
+    assert report.wrong_fields == ()
 
 
 def test_blank_qualifier_matches_a_rule_without_one() -> None:
@@ -562,11 +644,12 @@ def test_blank_qualifier_matches_a_rule_without_one() -> None:
 
     assert report.invented == ()
     assert report.missed_ids == ()
+    assert report.wrong_fields == ()
 
 
 def test_report_names_an_invented_rule_with_its_qualifier() -> None:
     output = [
-        replace(_output("plastic jug", "Glass jars"), qualifier="any size")
+        replace(_output("plastic jug", "Remove lids"), qualifier="any size")
     ]
 
     text = format_report(score_extraction(_set((_SMALL_JUG,)), output))
@@ -579,7 +662,7 @@ def test_report_names_an_invented_rule_with_its_qualifier() -> None:
 
 def test_quote_not_in_its_source_counts_as_unanchored() -> None:
     output = _matching_output()
-    output[0] = _output("aluminum can", "Aluminum soda cans")
+    output[0] = _output("aluminum can", "Aluminum beverage cans and foil")
 
     report = score_extraction(_set(_FIVE_RULES), output)
 
@@ -706,7 +789,7 @@ def test_alias_on_another_material_is_missed() -> None:
 
 def test_report_text_states_each_measure_and_the_verdict() -> None:
     output = _matching_output()
-    output[0] = _output("aluminum can", "Aluminum soda cans")
+    output[0] = _output("aluminum can", "Aluminum beverage cans and foil")
     output[3] = _output(
         "plastic bag",
         "Plastic bags are not accepted.",
@@ -714,7 +797,7 @@ def test_report_text_states_each_measure_and_the_verdict() -> None:
         disposition="recycling",
     )
     del output[2]
-    output.append(_output("aerosol can", "Glass jars"))
+    output.append(_output("aerosol can", "Remove lids"))
 
     text = format_report(
         score_extraction(_set(_FIVE_RULES, aliases=(_TIN,)), output)
@@ -725,7 +808,7 @@ def test_report_text_states_each_measure_and_the_verdict() -> None:
     assert "Found: 80% (4/5), needs 85%" in text
     assert "Anchored: 80% (4/5), needs 100%" in text
     assert "Unanchored: aluminum can (" + _PAGE + ")" in text
-    assert "Fields right: 92% (11/12), needs 90%" in text
+    assert "Fields right: 95% (19/20), needs 90%" in text
     assert "Wrong fields: plastic-bag: disposition" in text
     assert "Aliases (beside the bar): 0 found, 1 missed: tin-can" in text
     assert text.splitlines()[-1] == "Bar: FAIL"

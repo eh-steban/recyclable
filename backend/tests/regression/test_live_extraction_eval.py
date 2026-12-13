@@ -27,7 +27,6 @@ from datetime import UTC, datetime
 from src.cli.ingest import MODEL_REPORT_PATH
 from src.domain.ingestion.anchoring import SourcePassages
 from src.domain.ingestion.extraction_llm import (
-    DISPOSITION_WORDS,
     ExtractionError,
     ExtractionRequest,
 )
@@ -54,9 +53,9 @@ from tests.regression.extraction_models import (
     for_source,
     model_report,
     score_model_output,
+    scored_proposal,
 )
 from tests.regression.extraction_scoring import (
-    ExtractedRule,
     JudgedRule,
     calibrate,
     format_calibration,
@@ -114,27 +113,11 @@ def test_each_model_is_scored_on_the_denver_page() -> None:
     assert [r.model_id for r in results] == list(EXTRACTION_MODELS)
 
 
-_WORDS = {disposition: word for word, disposition in DISPOSITION_WORDS.items()}
 # The place each eval source's layer names, as a run would display it.
 _PLACES = {
     SourceLayer.LOCAL: "City and County of Denver, Colorado",
     SourceLayer.STATE: "Colorado, United States",
 }
-
-
-def _scored(source: EvalSource, rule: RuleProposal) -> ExtractedRule:
-    return ExtractedRule(
-        source=source.url,
-        material=rule.material,
-        quote=rule.quote,
-        accepted_status=rule.accepted_status.value,
-        disposition=_WORDS[rule.disposition],
-        preparation=tuple(
-            step.quote or step.stated_support for step in rule.steps
-        ),
-        effective_from=rule.effective_from,
-        qualifier=rule.qualifier,
-    )
 
 
 def _judge_source(
@@ -154,12 +137,16 @@ def _judge_source(
         ratio = 0.0 if best is None else best.ratio
         anchored = anchor_rule(passages, rule)
         if anchored is None:
-            judged.append(JudgedRule(_scored(source, rule), ratio, None))
+            judged.append(
+                JudgedRule(scored_proposal(source.url, rule), ratio, None)
+            )
             continue
         rule, passage = anchored
         answers = judge.ask(rule_state(passages, passage, rule), RULE_QUESTIONS)
         read = JevRead(model=judge.model, answers=dict(answers))
-        judged.append(JudgedRule(_scored(source, rule), ratio, read))
+        judged.append(
+            JudgedRule(scored_proposal(source.url, rule), ratio, read)
+        )
     return judged
 
 

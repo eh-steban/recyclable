@@ -3,8 +3,8 @@
 The report file is what `model_choice.models_clearing_bar` reads: its
 `models` entries carry `model_id`, `clears_bar` and `preparation_scored`.
 `clears_bar` is D6's full bar, so it is false while preparation steps go
-unscored; `clears_bar_without_preparation` keeps the two-field result as
-a diagnostic.
+unscored; `clears_bar_without_preparation` keeps the result without
+preparation steps as a diagnostic.
 """
 
 import json
@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from src.domain.ingestion.extraction_llm import DISPOSITION_WORDS, Extraction
+from src.domain.ingestion.proposals import RuleProposal
 from tests.regression.extraction_scoring import (
     ExtractedAlias as ScoredAlias,
 )
@@ -61,6 +62,23 @@ def scored_output(
         for alias in extraction.aliases
     ]
     return rules, aliases
+
+
+def scored_proposal(source_url: str, rule: RuleProposal) -> ScoredRule:
+    """A proposal as the scorer reads it: quoted from its anchored passage,
+    or from the model's source wording when anchoring found none."""
+    return ScoredRule(
+        source=source_url,
+        material=rule.material,
+        quote=rule.quote if rule.quote is not None else rule.source_wording,
+        accepted_status=rule.accepted_status.value,
+        disposition=_WORDS[rule.disposition],
+        preparation=tuple(
+            step.quote or step.stated_support for step in rule.steps
+        ),
+        effective_from=rule.effective_from,
+        qualifier=rule.qualifier,
+    )
 
 
 def score_model_output(
