@@ -68,6 +68,7 @@ from src.domain.retrieval.qualifiers import (
     QUALIFIER_STOPWORDS,
     analogy_words,
     checked_words,
+    negated_words,
     pick_rules,
     read_words,
 )
@@ -343,6 +344,7 @@ class _Reader:
                 for rules in by_layer.values()
                 for rule in rules
             ],
+            negated_words(self._item),
         )
         reading = Reading(
             item=self._item,

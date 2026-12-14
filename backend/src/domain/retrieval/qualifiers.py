@@ -8,6 +8,7 @@ when a current rule on the item's matched material names it in its
 qualifier, quote or preparation steps.
 """
 
+import itertools
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
@@ -20,6 +21,9 @@ from src.domain.knowledge_base.words import words_of
 QUALIFIER_STOPWORDS: Final = frozenset(
     {"a", "an", "the", "and", "or", "of", "for", "with", "my", "in", "on", "to"}
 )
+
+# A qualifier right after one of these is negated and picks no rule (D74).
+NEGATIONS: Final = frozenset({"non", "not", "no"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,8 +67,22 @@ def analogy_words(alias: MaterialAlias, material: Material) -> tuple[str, ...]:
     return tuple(w for w in words_of(alias.alias) if w not in own)
 
 
+def negated_words(text: str) -> frozenset[str]:
+    """The words that follow a negation word, as "greasy" in
+    "non-greasy pizza box" (D74)."""
+    words = words_of(text)
+    return frozenset(
+        word
+        for before, word in itertools.pairwise(words)
+        if before in NEGATIONS
+    )
+
+
 def read_words(
-    checked: Sequence[str], known: Collection[str], rules: Sequence[Rule]
+    checked: Sequence[str],
+    known: Collection[str],
+    rules: Sequence[Rule],
+    negated: Collection[str] = frozenset(),
 ) -> WordReading:
     """Sort the checked words against the known qualifiers and the
     current rules on the item's matched materials, on every layer."""
@@ -72,7 +90,7 @@ def read_words(
     uncovered: list[str] = []
     unrecognized: list[str] = []
     for word in checked:
-        if word not in known:
+        if word not in known or word in negated:
             unrecognized.append(word)
             continue
         qualifiers.append(word)

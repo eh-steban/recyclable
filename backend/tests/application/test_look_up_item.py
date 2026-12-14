@@ -874,6 +874,21 @@ def _box_world() -> _World:
     return world
 
 
+@pytest.mark.parametrize(
+    "item", ["non-greasy pizza box", "not greasy pizza box"]
+)
+def test_negated_qualifier_answers_the_plain_item(item: str) -> None:
+    world = _box_world()
+
+    result = world.look_up().execute(item, "Denver")
+
+    answer = _answer(result)
+    assert answer.status is AnswerStatus.ACCEPTED
+    assert [s.quote for s in answer.layers] == ["Pizza boxes"]
+    assert result.reading.qualifiers == ()
+    assert "greasy" in result.reading.unrecognized
+
+
 def test_candidate_material_is_decided_by_its_unqualified_rule() -> None:
     world = _box_world()
 
