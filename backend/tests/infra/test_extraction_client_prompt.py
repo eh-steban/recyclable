@@ -118,6 +118,8 @@ def test_the_prompt_carries_the_layer_and_the_source_text() -> None:
         "the attachment line is a note only",
         # D49: a general line about a class of items is a rule.
         "line about a whole class of items",
+        # D30: a page-wide note, size limits included, is never a rule.
+        'there is no material called "small item"',
         "is a rule too, beside the rules on the items",
         'the excluded class, "non-container metal"',
         # D43: the qualifier is the source's words, as short as it allows.
@@ -155,7 +157,7 @@ def test_the_prompt_stays_general(denver_words: str) -> None:
 
 
 def test_the_prompt_version_is_pinned() -> None:
-    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v3"
+    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v4"
 
 
 def test_the_prompt_lists_each_stored_material_by_slug_and_name() -> None:

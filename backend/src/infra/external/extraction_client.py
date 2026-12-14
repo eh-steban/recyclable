@@ -31,7 +31,7 @@ from src.domain.knowledge_base.rule import AcceptedStatus
 
 logger = logging.getLogger(__name__)
 
-EXTRACTION_PROMPT_VERSION: Final = "extract_rules_v3"
+EXTRACTION_PROMPT_VERSION: Final = "extract_rules_v4"
 # The Denver page holds about 90 rules, each with copied notes.
 _MAX_TOKENS: Final = 32_000
 _TIMEOUT_S: Final = 600.0
@@ -99,7 +99,9 @@ item is dangerous to put in the trash (tanks, light bulbs).
 - steps: each preparation step the source states for the item, in your \
 own words. A note that covers a section or the whole page ("All items \
 should be empty") applies to each rule there: copy the note into the steps \
-of every rule it covers.
+of every rule it covers. Such a note, including a size or condition limit \
+("Items smaller than a credit card are too small"), is never a rule of its \
+own: there is no material called "small item".
 - effective_from: the date the source says the rule applies from, as \
 YYYY-MM-DD, or null.
 
