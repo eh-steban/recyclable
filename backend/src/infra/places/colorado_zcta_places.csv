@@ -1,0 +1,889 @@
+# Source: US Census Bureau, 2020 ZCTA to Place Relationship File, https://www2.census.gov/geo/docs/maps-data/data/rel2020/zcta520/tab20_zcta520_place20_natl.txt (vintage 2020; public domain, 17 U.S.C. 105). Colorado places only (place GEOID prefix 08).
+zcta,place,kind
+80002,Arvada,city
+80002,Berkley,CDP
+80002,Fairmount,CDP
+80002,Wheat Ridge,city
+80003,Arvada,city
+80003,Berkley,CDP
+80003,Westminster,city
+80004,Arvada,city
+80004,Fairmount,CDP
+80005,Arvada,city
+80005,Westminster,city
+80007,Arvada,city
+80007,Superior,town
+80010,Aurora,city
+80011,Aurora,city
+80012,Aurora,city
+80012,Denver,city
+80013,Aurora,city
+80014,Aurora,city
+80014,Denver,city
+80014,Greenwood Village,city
+80015,Aurora,city
+80015,Centennial,city
+80015,Greenwood Village,city
+80016,Aurora,city
+80016,Centennial,city
+80016,Dove Valley,CDP
+80016,Foxfield,town
+80017,Aurora,city
+80018,Aetna Estates,CDP
+80018,Aurora,city
+80019,Aurora,city
+80020,Broomfield,city
+80020,Lafayette,city
+80020,Louisville,city
+80020,Westminster,city
+80021,Broomfield,city
+80021,Westminster,city
+80022,Commerce City,city
+80022,Derby,CDP
+80022,North Washington,CDP
+80023,Broomfield,city
+80023,Thornton,city
+80023,Westminster,city
+80024,Derby,CDP
+80025,Eldorado Springs,CDP
+80026,Broomfield,city
+80026,Erie,town
+80026,Lafayette,city
+80026,Leyner,CDP
+80026,Louisville,city
+80027,Lafayette,city
+80027,Louisville,city
+80027,Superior,town
+80030,Arvada,city
+80030,Berkley,CDP
+80030,Westminster,city
+80031,Shaw Heights,CDP
+80031,Sherrelwood,CDP
+80031,Westminster,city
+80033,Arvada,city
+80033,Wheat Ridge,city
+80045,Aurora,city
+80102,Aurora,city
+80102,Bennett,town
+80102,Brick Center,CDP
+80102,Watkins,CDP
+80103,Byers,CDP
+80103,Peoria,CDP
+80104,Castle Rock,town
+80105,Deer Trail,town
+80106,Black Forest,CDP
+80106,Elbert,CDP
+80107,Elizabeth,town
+80107,Ponderosa Park,CDP
+80108,Castle Pines,city
+80108,Castle Pines Village,CDP
+80108,Castle Rock,town
+80108,The Pinery,CDP
+80109,Castle Rock,town
+80110,Denver,city
+80110,Englewood,city
+80110,Littleton,city
+80110,Sheridan,city
+80111,Centennial,city
+80111,Cherry Creek,CDP
+80111,Cherry Hills Village,city
+80111,Greenwood Village,city
+80112,Aurora,city
+80112,Centennial,city
+80112,Dove Valley,CDP
+80112,Greenwood Village,city
+80112,Inverness,CDP
+80112,Lone Tree,city
+80112,Meridian,CDP
+80112,Parker,town
+80113,Cherry Hills Village,city
+80113,Englewood,city
+80116,Castle Rock,town
+80116,Franktown,CDP
+80117,Kiowa,town
+80118,Larkspur,town
+80118,Perry Park,CDP
+80120,Columbine Valley,town
+80120,Englewood,city
+80120,Highlands Ranch,CDP
+80120,Littleton,city
+80121,Centennial,city
+80121,Cherry Hills Village,city
+80121,Greenwood Village,city
+80121,Littleton,city
+80122,Centennial,city
+80122,Littleton,city
+80123,Bow Mar,town
+80123,Columbine,CDP
+80123,Columbine Valley,town
+80123,Denver,city
+80123,Ken Caryl,CDP
+80123,Lakewood,city
+80123,Littleton,city
+80124,Acres Green,CDP
+80124,Highlands Ranch,CDP
+80124,Lone Tree,city
+80125,Highlands Ranch,CDP
+80125,Louviers,CDP
+80125,Roxborough Park,CDP
+80125,Sterling Ranch,CDP
+80126,Highlands Ranch,CDP
+80127,Dakota Ridge,CDP
+80127,Ken Caryl,CDP
+80127,Lakewood,city
+80127,Littleton,city
+80128,Columbine,CDP
+80128,Columbine Valley,town
+80128,Ken Caryl,CDP
+80128,Littleton,city
+80129,Highlands Ranch,CDP
+80129,Littleton,city
+80130,Highlands Ranch,CDP
+80131,Louviers,CDP
+80132,Monument,town
+80132,Palmer Lake,town
+80132,Woodmoor,CDP
+80133,Monument,town
+80133,Palmer Lake,town
+80134,Castle Pines,city
+80134,Castle Rock,town
+80134,Grand View Estates,CDP
+80134,Lone Tree,city
+80134,Meridian,CDP
+80134,Meridian Village,CDP
+80134,Parker,town
+80134,Sierra Ridge,CDP
+80134,Stepping Stone,CDP
+80134,Stonegate,CDP
+80134,The Pinery,CDP
+80135,Perry Park,CDP
+80135,Roxborough Park,CDP
+80135,Sedalia,CDP
+80135,Westcreek,CDP
+80136,Comanche Creek,CDP
+80136,Strasburg,CDP
+80137,Aurora,city
+80137,Watkins,CDP
+80138,Aurora,city
+80138,Parker,town
+80202,Denver,city
+80203,Denver,city
+80204,Denver,city
+80205,Denver,city
+80206,Denver,city
+80207,Denver,city
+80209,Denver,city
+80210,Denver,city
+80211,Denver,city
+80212,Berkley,CDP
+80212,Denver,city
+80212,Lakeside,town
+80212,Mountain View,town
+80212,Wheat Ridge,city
+80214,Denver,city
+80214,Edgewater,city
+80214,Lakewood,city
+80214,Wheat Ridge,city
+80215,Applewood,CDP
+80215,Lakewood,city
+80215,Wheat Ridge,city
+80216,Commerce City,city
+80216,Denver,city
+80216,North Washington,CDP
+80218,Denver,city
+80219,Denver,city
+80220,Aurora,city
+80220,Denver,city
+80221,Arvada,city
+80221,Berkley,CDP
+80221,Denver,city
+80221,North Washington,CDP
+80221,Sherrelwood,CDP
+80221,Thornton,city
+80221,Twin Lakes,CDP
+80221,Westminster,city
+80222,Denver,city
+80222,Holly Hills,CDP
+80223,Denver,city
+80224,Denver,city
+80224,Four Square Mile,CDP
+80226,Denver,city
+80226,Lakewood,city
+80227,Denver,city
+80227,Lakewood,city
+80228,Lakewood,city
+80228,Morrison,town
+80229,Commerce City,city
+80229,North Washington,CDP
+80229,Northglenn,city
+80229,Thornton,city
+80229,Welby,CDP
+80230,Aurora,city
+80230,Denver,city
+80231,Aurora,city
+80231,Denver,city
+80231,Four Square Mile,CDP
+80232,Denver,city
+80232,Lakewood,city
+80233,Northglenn,city
+80233,Thornton,city
+80234,Broomfield,city
+80234,Federal Heights,city
+80234,Northglenn,city
+80234,Westminster,city
+80235,Dakota Ridge,CDP
+80235,Denver,city
+80235,Lakewood,city
+80236,Denver,city
+80236,Sheridan,city
+80237,Denver,city
+80238,Denver,city
+80239,Aurora,city
+80239,Denver,city
+80241,Northglenn,city
+80241,Thornton,city
+80246,Denver,city
+80246,Glendale,city
+80247,Aurora,city
+80247,Denver,city
+80247,Four Square Mile,CDP
+80249,Denver,city
+80260,Federal Heights,city
+80260,Northglenn,city
+80260,Shaw Heights,CDP
+80260,Sherrelwood,CDP
+80260,Thornton,city
+80260,Westminster,city
+80264,Denver,city
+80266,Denver,city
+80290,Denver,city
+80293,Denver,city
+80294,Denver,city
+80301,Boulder,city
+80301,Gunbarrel,CDP
+80301,Valmont,CDP
+80302,Altona,CDP
+80302,Boulder,city
+80302,Crisman,CDP
+80302,Gold Hill,CDP
+80302,Lazy Acres,CDP
+80302,Mountain Meadows,CDP
+80302,Pine Brook Hill,CDP
+80302,Seven Hills,CDP
+80302,Sugarloaf,CDP
+80302,Sunshine,CDP
+80302,Tall Timber,CDP
+80303,Boulder,city
+80303,Eldorado Springs,CDP
+80303,Louisville,city
+80303,Paragon Estates,CDP
+80304,Boulder,city
+80304,Pine Brook Hill,CDP
+80305,Boulder,city
+80305,Eldorado Springs,CDP
+80310,Boulder,city
+80401,Applewood,CDP
+80401,East Pleasant View,CDP
+80401,Genesee,CDP
+80401,Golden,city
+80401,Lakewood,city
+80401,West Pleasant View,CDP
+80401,Wheat Ridge,city
+80403,Arvada,city
+80403,Coal Creek,CDP
+80403,Fairmount,CDP
+80403,Golden,city
+80403,Wheat Ridge,city
+80419,Golden,city
+80420,Alma,town
+80422,Black Hawk,city
+80422,Rollinsville,CDP
+80423,McCoy,CDP
+80424,Blue River,town
+80424,Breckenridge,town
+80427,Black Hawk,city
+80427,Central City,city
+80433,Aspen Park,CDP
+80435,Dillon,town
+80435,Keystone,CDP
+80435,Montezuma,town
+80435,Silverthorne,town
+80436,Downieville-Lawson-Dumont,CDP
+80438,Empire,town
+80439,Brook Forest,CDP
+80439,Echo Hills,CDP
+80439,Evergreen,CDP
+80439,Floyd Hill,CDP
+80439,Kittredge,CDP
+80439,Pine Valley,CDP
+80439,Upper Bear Creek,CDP
+80439,Upper Witter Gulch,CDP
+80440,Fairplay,town
+80440,Hartsel,CDP
+80442,Fraser,town
+80442,Winter Park,town
+80443,Copper Mountain,CDP
+80443,Frisco,town
+80444,Georgetown,town
+80446,Granby,town
+80447,Grand Lake,town
+80449,Hartsel,CDP
+80451,Hot Sulphur Springs,town
+80452,Blue Valley,CDP
+80452,Central City,city
+80452,Downieville-Lawson-Dumont,CDP
+80452,Idaho Springs,city
+80452,St. Mary's,CDP
+80453,Idledale,CDP
+80454,Indian Hills,CDP
+80455,Glendale,CDP
+80455,Gold Hill,CDP
+80455,Jamestown,town
+80457,Kittredge,CDP
+80459,Kremmling,town
+80461,Leadville,city
+80461,Leadville North,CDP
+80461,Twin Lakes,CDP
+80463,McCoy,CDP
+80465,Dakota Ridge,CDP
+80465,Golden,city
+80465,Indian Hills,CDP
+80465,Lakewood,city
+80465,Morrison,town
+80466,Bonanza Mountain Estates,CDP
+80466,Eldora,CDP
+80466,Nederland,town
+80466,St. Ann Highlands,CDP
+80466,Ward,town
+80467,Oak Creek,town
+80468,Parshall,CDP
+80469,Phippsburg,CDP
+80474,Rollinsville,CDP
+80476,Georgetown,town
+80476,Silver Plume,town
+80478,Granby,town
+80478,Tabernash,CDP
+80480,Walden,town
+80481,Bark Ranch,CDP
+80481,Hidden Lake,CDP
+80481,Ward,town
+80482,Fraser,town
+80482,Winter Park,town
+80483,Yampa,town
+80487,Steamboat Springs,city
+80498,Heeney,CDP
+80498,Silverthorne,town
+80501,Longmont,city
+80503,Boulder,city
+80503,Gunbarrel,CDP
+80503,Longmont,city
+80503,Lyons,town
+80503,Niwot,CDP
+80504,Erie,town
+80504,Firestone,town
+80504,Frederick,town
+80504,Longmont,city
+80504,Mead,town
+80504,Platteville,town
+80510,Allenspark,CDP
+80512,Fort Collins,city
+80512,Laporte,CDP
+80513,Berthoud,town
+80513,Johnstown,town
+80513,Mead,town
+80514,Dacono,city
+80514,Frederick,town
+80516,Broomfield,city
+80516,Dacono,city
+80516,Erie,town
+80516,Frederick,town
+80516,Northglenn,city
+80517,Estes Park,town
+80520,Firestone,town
+80520,Frederick,town
+80521,Fort Collins,city
+80524,Fort Collins,city
+80524,Laporte,CDP
+80524,Severance,town
+80524,Timnath,town
+80525,Fort Collins,city
+80525,Timnath,town
+80526,Fort Collins,city
+80526,Loveland,city
+80528,Fort Collins,city
+80528,Loveland,city
+80528,Timnath,town
+80528,Windsor,town
+80530,Firestone,town
+80530,Frederick,town
+80534,Berthoud,town
+80534,Greeley,city
+80534,Johnstown,town
+80534,Loveland,city
+80534,Mead,town
+80534,Milliken,town
+80535,Laporte,CDP
+80537,Berthoud,town
+80537,Johnstown,town
+80537,Loveland,city
+80538,Johnstown,town
+80538,Loveland,city
+80540,Allenspark,CDP
+80540,Lyons,town
+80542,Mead,town
+80543,Evans,city
+80543,Greeley,city
+80543,Johnstown,town
+80543,Milliken,town
+80544,Niwot,CDP
+80545,Red Feather Lakes,CDP
+80546,Severance,town
+80547,Fort Collins,city
+80547,Timnath,town
+80549,Wellington,town
+80550,Greeley,city
+80550,Loveland,city
+80550,Severance,town
+80550,Windsor,town
+80601,Brighton,city
+80601,Commerce City,city
+80601,Lochbuie,town
+80601,Todd Creek,CDP
+80602,Brighton,city
+80602,Thornton,city
+80602,Todd Creek,CDP
+80603,Brighton,city
+80603,Commerce City,city
+80603,Dacono,city
+80603,Fort Lupton,city
+80603,Lochbuie,town
+80603,Northglenn,city
+80603,Thornton,city
+80610,Ault,town
+80610,Severance,town
+80611,Briggsdale,CDP
+80615,Eaton,town
+80615,Severance,town
+80620,Evans,city
+80620,Greeley,city
+80621,Aristocrat Ranchettes,CDP
+80621,Brighton,city
+80621,Dacono,city
+80621,Firestone,town
+80621,Fort Lupton,city
+80621,Frederick,town
+80621,Hudson,town
+80621,Platteville,town
+80623,Gilcrest,town
+80631,Evans,city
+80631,Garden City,town
+80631,Greeley,city
+80631,Kersey,town
+80631,Windsor,town
+80634,Evans,city
+80634,Greeley,city
+80634,Milliken,town
+80640,Brighton,city
+80640,Commerce City,city
+80640,Derby,CDP
+80640,Thornton,city
+80642,Hudson,town
+80642,Keenesburg,town
+80642,Lochbuie,town
+80643,Hudson,town
+80643,Keenesburg,town
+80644,Kersey,town
+80645,Evans,city
+80645,La Salle,town
+80648,Nunn,town
+80649,Orchard,CDP
+80650,Pierce,town
+80651,Evans,city
+80651,Gilcrest,town
+80651,Mead,town
+80651,Milliken,town
+80651,Platteville,town
+80653,Jackson Lake,CDP
+80653,Weldona,CDP
+80654,Wiggins,town
+80701,Blue Sky,CDP
+80701,Fort Morgan,city
+80701,Log Lane Village,town
+80701,Morgan Heights,CDP
+80701,Saddle Ridge,CDP
+80701,Trail Side,CDP
+80705,Log Lane Village,town
+80720,Akron,town
+80721,Amherst,CDP
+80722,Atwood,CDP
+80723,Brush,city
+80726,Crook,town
+80727,Eckley,town
+80728,Fleming,town
+80729,Grover,town
+80731,Haxtun,town
+80731,Paoli,town
+80733,Hillrose,town
+80734,Holyoke,city
+80735,Idalia,CDP
+80736,Iliff,town
+80737,Julesburg,town
+80741,Merino,town
+80742,Raymer (New Raymer),town
+80743,Otis,town
+80744,Ovid,town
+80745,Padroni,CDP
+80746,Paoli,town
+80747,Peetz,town
+80749,Sedgwick,town
+80750,Snyder,CDP
+80751,Sterling,city
+80755,Vernon,CDP
+80758,Laird,CDP
+80758,Wray,city
+80759,Yuma,city
+80802,Arapahoe,CDP
+80804,Arriba,town
+80805,Bethune,town
+80807,Burlington,city
+80808,Calhan,town
+80808,Ellicott,CDP
+80809,Cascade-Chipita Park,CDP
+80809,Manitou Springs,city
+80810,Cheyenne Wells,town
+80812,Cope,CDP
+80813,Cripple Creek,city
+80813,Victor,city
+80814,Divide,CDP
+80814,Midland,CDP
+80815,Flagler,town
+80816,Cripple Creek,city
+80816,Florissant,CDP
+80817,Fort Carson,CDP
+80817,Fountain,city
+80817,Security-Widefield,CDP
+80818,Genoa,town
+80819,Cascade-Chipita Park,CDP
+80819,Green Mountain Falls,town
+80820,Guffey,CDP
+80821,Hugo,town
+80822,Joes,CDP
+80824,Kirk,CDP
+80825,Kit Carson,town
+80828,Limon,town
+80829,Colorado Springs,city
+80829,Manitou Springs,city
+80830,Matheson,CDP
+80831,Colorado Springs,city
+80831,Peyton,CDP
+80832,Ramah,town
+80834,Seibert,town
+80835,Simla,town
+80836,Stratton,town
+80840,Air Force Academy,CDP
+80840,Monument,town
+80860,Goldfield,CDP
+80860,Victor,city
+80861,Vona,town
+80863,Cascade-Chipita Park,CDP
+80863,Woodland Park,city
+80902,Fort Carson,CDP
+80903,Colorado Springs,city
+80904,Colorado Springs,city
+80904,Manitou Springs,city
+80905,Colorado Springs,city
+80906,Colorado Springs,city
+80906,Fountain,city
+80906,Stratmoor,CDP
+80907,Colorado Springs,city
+80908,Black Forest,CDP
+80908,Colorado Springs,city
+80909,Colorado Springs,city
+80910,Colorado Springs,city
+80911,Colorado Springs,city
+80911,Fountain,city
+80911,Security-Widefield,CDP
+80911,Stratmoor,CDP
+80913,Fort Carson,CDP
+80913,Fountain,city
+80914,Colorado Springs,city
+80915,Cimarron Hills,CDP
+80915,Colorado Springs,city
+80916,Colorado Springs,city
+80917,Colorado Springs,city
+80918,Colorado Springs,city
+80919,Colorado Springs,city
+80920,Colorado Springs,city
+80921,Black Forest,CDP
+80921,Colorado Springs,city
+80921,Gleneagle,CDP
+80921,Monument,town
+80922,Cimarron Hills,CDP
+80922,Colorado Springs,city
+80923,Colorado Springs,city
+80924,Colorado Springs,city
+80925,Colorado Springs,city
+80925,Fountain,city
+80925,Security-Widefield,CDP
+80926,Colorado Springs,city
+80926,Rock Creek Park,CDP
+80927,Colorado Springs,city
+80928,Fountain,city
+80929,Cimarron Hills,CDP
+80929,Colorado Springs,city
+80938,Cimarron Hills,CDP
+80938,Colorado Springs,city
+80939,Colorado Springs,city
+80951,Colorado Springs,city
+81001,Pueblo,city
+81003,Pueblo,city
+81004,Colorado City,CDP
+81004,Pueblo,city
+81005,Pueblo,city
+81006,Blende,CDP
+81006,Pueblo,city
+81006,Salt Creek,CDP
+81006,Vineland,CDP
+81007,Pueblo,city
+81007,Pueblo West,CDP
+81008,Pueblo,city
+81008,Pueblo West,CDP
+81019,Colorado City,CDP
+81020,Aguilar,town
+81020,Lynn,CDP
+81022,Avondale,CDP
+81023,Beulah Valley,CDP
+81025,Boone,town
+81027,Branson,town
+81029,Campo,town
+81030,Cheraw,town
+81033,Crowley,town
+81036,Eads,town
+81039,Fowler,town
+81040,Gardner,CDP
+81041,Granada,town
+81043,Hartman,town
+81044,Hasty,CDP
+81045,Haswell,town
+81046,Hoehne,CDP
+81047,Hartman,town
+81047,Holly,town
+81049,Kim,town
+81050,Cheraw,town
+81050,La Junta,city
+81050,La Junta Gardens,CDP
+81050,North La Junta,CDP
+81052,Lamar,city
+81054,Las Animas,city
+81055,La Veta,town
+81057,McClave,CDP
+81058,Manzanola,town
+81062,Olney Springs,town
+81063,Ordway,town
+81064,Pritchett,town
+81067,Rocky Ford,city
+81069,Colorado City,CDP
+81069,Rye,town
+81071,Brandon,CDP
+81071,Sheridan Lake,town
+81071,Towner,CDP
+81073,Springfield,town
+81076,Sugar City,town
+81077,La Junta,city
+81077,Swink,town
+81081,Branson,town
+81082,Cokedale,town
+81082,El Moro,CDP
+81082,Hoehne,CDP
+81082,Jansen,CDP
+81082,Segundo,CDP
+81082,Starkville,town
+81082,Trinidad,city
+81082,Valdez,CDP
+81084,Two Buttes,town
+81087,Vilas,town
+81089,Walsenburg,city
+81090,Walsh,town
+81091,Stonewall Gap,CDP
+81091,Weston,CDP
+81092,Wiley,town
+81101,Alamosa,city
+81101,Alamosa East,CDP
+81120,Antonito,town
+81120,Conejos,CDP
+81121,Arboles,CDP
+81122,Bayfield,town
+81123,Blanca,town
+81124,Capulin,CDP
+81125,Center,town
+81129,Conejos,CDP
+81130,City of Creede,town
+81131,Crestone,town
+81132,Del Norte,town
+81133,Fort Garland,CDP
+81136,Hooper,town
+81137,Arboles,CDP
+81137,Ignacio,town
+81137,Southern Ute,CDP
+81140,La Jara,town
+81141,Manassa,town
+81143,Moffat,town
+81144,Monte Vista,city
+81147,Pagosa Springs,town
+81147,Piedra,CDP
+81148,Romeo,town
+81149,Saguache,town
+81151,San Acacio,CDP
+81151,Sanford,town
+81152,San Luis,town
+81154,Alpine,CDP
+81154,Gerrard,CDP
+81154,South Fork,town
+81155,Bonanza,town
+81201,Maysville,CDP
+81201,Poncha Springs,town
+81201,Salida,city
+81201,Smeltertown,CDP
+81211,Buena Vista,town
+81211,Johnson Village,CDP
+81212,Brookside,town
+81212,Cañon City,city
+81212,Lincoln Park,CDP
+81212,Park Center,CDP
+81212,Williamsburg,town
+81221,Coal Creek,town
+81222,Coaldale,CDP
+81223,Coaldale,CDP
+81223,Cotopaxi,CDP
+81223,Howard,CDP
+81224,Crested Butte,town
+81225,Mount Crested Butte,town
+81226,Coal Creek,town
+81226,Florence,city
+81226,Rockvale,town
+81226,Williamsburg,town
+81227,Garfield,CDP
+81230,Gunnison,city
+81233,Howard,CDP
+81235,Cathedral,CDP
+81235,Lake City,town
+81236,Nathrop,CDP
+81240,Florence,city
+81240,Penrose,CDP
+81241,Pitkin,town
+81242,Poncha Springs,town
+81244,Rockvale,town
+81251,Twin Lakes,CDP
+81252,Silver Cliff,town
+81252,Westcliffe,town
+81301,Durango,city
+81303,Durango,city
+81321,Cortez,city
+81321,Towaoc,CDP
+81323,Dolores,town
+81324,Dove Creek,town
+81326,Durango,city
+81326,Marvel,CDP
+81327,Lewis,CDP
+81328,Mancos,town
+81332,Rico,town
+81334,Towaoc,CDP
+81401,Montrose,city
+81403,Colona,CDP
+81403,Montrose,city
+81410,Orchard City,town
+81413,Cedaredge,town
+81415,Crawford,town
+81416,Delta,city
+81418,Orchard City,town
+81419,Hotchkiss,town
+81419,Lazear,CDP
+81422,Naturita,town
+81423,Norwood,town
+81424,Nucla,town
+81425,Olathe,town
+81426,Ophir,town
+81427,Ouray,city
+81428,Paonia,town
+81430,Placerville,CDP
+81430,Sawpit,town
+81431,Redvale,CDP
+81432,Loghill Village,CDP
+81432,Portland,CDP
+81432,Ridgway,town
+81433,Silverton,town
+81434,Somerset,CDP
+81435,Mountain Village,town
+81435,Telluride,town
+81501,Grand Junction,city
+81503,Grand Junction,city
+81503,Orchard Mesa,CDP
+81504,Clifton,CDP
+81504,Fruitvale,CDP
+81504,Grand Junction,city
+81505,Grand Junction,city
+81505,Redlands,CDP
+81506,Grand Junction,city
+81507,Fruita,city
+81507,Grand Junction,city
+81507,Redlands,CDP
+81520,Clifton,CDP
+81520,Fruitvale,CDP
+81521,Fruita,city
+81521,Redlands,CDP
+81524,Loma,CDP
+81526,Palisade,town
+81601,Carbonate,town
+81601,Cattle Creek,CDP
+81601,Chacra,CDP
+81601,Glenwood Springs,city
+81601,New Castle,town
+81601,No Name,CDP
+81610,Dinosaur,town
+81611,Aspen,city
+81611,Snowmass Village,town
+81611,Woody Creek,CDP
+81615,Snowmass Village,town
+81620,Avon,town
+81620,Edwards,CDP
+81620,Minturn,town
+81621,Basalt,town
+81621,El Jebel,CDP
+81623,Basalt,town
+81623,Carbondale,town
+81623,Catherine,CDP
+81623,El Jebel,CDP
+81623,Marble,town
+81623,Mulford,CDP
+81623,Redstone,CDP
+81624,Collbran,town
+81625,Craig,city
+81625,Maybell,CDP
+81630,De Beque,town
+81631,Eagle,town
+81631,Fulford,CDP
+81631,Gypsum,town
+81632,Edwards,CDP
+81635,Battlement Mesa,CDP
+81635,Parachute,town
+81637,Dotsero,CDP
+81637,Gypsum,town
+81639,Hayden,town
+81640,Maybell,CDP
+81641,Meeker,town
+81642,Norrie,CDP
+81645,Minturn,town
+81647,Chacra,CDP
+81647,New Castle,town
+81647,Silt,town
+81648,Rangely,town
+81649,Minturn,town
+81649,Red Cliff,town
+81650,Rifle,city
+81652,Rifle,city
+81652,Silt,town
+81654,Snowmass Village,town
+81655,Wolcott,CDP
+81656,Woody Creek,CDP
+81657,Minturn,town
+81657,Vail,town
