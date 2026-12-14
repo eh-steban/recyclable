@@ -1,93 +1,93 @@
 {
   "source": "https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling",
-  "prompt_version": "extract_rules_v4",
+  "prompt_version": "extract_rules_v5",
   "scored_on": "2026-12-14",
   "models": [
     {
       "model_id": "claude-haiku-5-5",
       "clears_bar": false,
-      "error": "the reply stopped at the token limit (32000)"
+      "clears_bar_without_preparation": false,
+      "invented": 3,
+      "missed": [],
+      "found": {
+        "count": 89,
+        "total": 89
+      },
+      "anchored": {
+        "count": 92,
+        "total": 92
+      },
+      "fields_right": {
+        "count": 332,
+        "total": 445
+      },
+      "preparation_scored": true,
+      "aliases_found": 6,
+      "aliases_missed": [
+        "alias-pet-food-can",
+        "alias-vegetable-can",
+        "alias-beer-can",
+        "alias-water-bottle",
+        "alias-prescription-bottle",
+        "alias-juice-carton",
+        "alias-cereal-box",
+        "alias-shoe-box",
+        "alias-shipping-box",
+        "alias-toilet-paper-tube",
+        "alias-pie-tray",
+        "alias-styrofoam",
+        "alias-packing-peanuts",
+        "alias-garden-hose",
+        "alias-christmas-lights",
+        "alias-coffee-cup",
+        "alias-straw"
+      ]
     },
     {
       "model_id": "claude-sonnet-5-5",
       "clears_bar": false,
       "clears_bar_without_preparation": false,
-      "invented": 23,
+      "invented": 0,
       "missed": [
-        "denver-page-loose-bottle-cap",
-        "denver-page-plastic-cup",
-        "denver-page-plastic-bottle-prescription",
-        "denver-page-spray-bottle",
-        "denver-page-plastic-clamshell",
-        "denver-page-plastic-bag",
-        "denver-page-aluminum-can",
-        "denver-page-scrap-metal",
-        "denver-page-metal-hanger",
-        "denver-page-cookware",
-        "denver-page-mirror",
-        "denver-page-ceramic",
-        "denver-page-drinking-glass",
-        "denver-page-paperboard-box-cereal",
-        "denver-page-paperboard-box-frozen-food",
-        "denver-page-paperboard-box-gift",
-        "denver-page-foil-coated-paperboard",
-        "denver-page-office-paper",
-        "denver-page-tissue-paper",
-        "denver-page-shredded-paper",
-        "denver-page-paper-plate",
-        "denver-page-wrapping-paper",
-        "denver-page-book"
+        "denver-page-plastic-bag-no-bags",
+        "denver-page-loose-bottle-cap"
       ],
       "found": {
-        "count": 66,
+        "count": 87,
         "total": 89
       },
       "anchored": {
-        "count": 89,
-        "total": 89
+        "count": 87,
+        "total": 87
       },
       "fields_right": {
-        "count": 268,
-        "total": 330
+        "count": 359,
+        "total": 435
       },
       "preparation_scored": true,
-      "aliases_found": 18,
+      "aliases_found": 14,
       "aliases_missed": [
+        "alias-pet-food-can",
         "alias-vegetable-can",
+        "alias-beer-can",
         "alias-water-bottle",
-        "alias-toilet-paper-tube",
-        "alias-packing-peanuts",
-        "alias-straw"
+        "alias-shampoo-bottle",
+        "alias-prescription-bottle",
+        "alias-juice-carton",
+        "alias-shoe-box",
+        "alias-shipping-box"
       ]
     },
     {
       "model_id": "claude-opus-5-5",
       "clears_bar": false,
       "clears_bar_without_preparation": false,
-      "invented": 18,
+      "invented": 0,
       "missed": [
-        "denver-page-plastic-bag-no-bags",
-        "denver-page-loose-bottle-cap",
-        "denver-page-plastic-cup",
-        "denver-page-plastic-bucket",
-        "denver-page-bubble-wrap",
-        "denver-page-scrap-metal",
-        "denver-page-metal-hanger",
-        "denver-page-cookware",
-        "denver-page-window-glass",
-        "denver-page-mirror",
-        "denver-page-ceramic",
-        "denver-page-drinking-glass",
-        "denver-page-light-bulb",
-        "denver-page-foil-coated-paperboard",
-        "denver-page-tissue-paper",
-        "denver-page-shredded-paper",
-        "denver-page-paper-plate",
-        "denver-page-wrapping-paper",
-        "denver-page-book"
+        "denver-page-plastic-bag-no-bags"
       ],
       "found": {
-        "count": 70,
+        "count": 88,
         "total": 89
       },
       "anchored": {
@@ -95,12 +95,15 @@
         "total": 88
       },
       "fields_right": {
-        "count": 258,
-        "total": 350
+        "count": 368,
+        "total": 440
       },
       "preparation_scored": true,
-      "aliases_found": 20,
+      "aliases_found": 17,
       "aliases_missed": [
+        "alias-vegetable-can",
+        "alias-prescription-bottle",
+        "alias-juice-carton",
         "alias-toilet-paper-tube",
         "alias-pie-tray",
         "alias-straw"

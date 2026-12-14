@@ -120,11 +120,13 @@ class ExtractedParent:
 class ExtractedNote:
     """A line covering a section or the whole page, listed once (D52).
 
-    `covers` is NOTE_COVERS_PAGE or the heading of the section it covers.
+    `covers` is NOTE_COVERS_PAGE or the heading of the section it covers;
+    `materials`, when given, narrows it to the rules on those materials.
     """
 
     wording: str
     covers: str
+    materials: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         _require(self.wording, "wording")

@@ -29,8 +29,12 @@ class AnchoredNote:
     passage: Passage
     # The lines of the section it covers; None when it covers the page.
     section: tuple[Passage, ...] | None
+    # Case-folded; empty when the note covers every rule in its scope.
+    materials: frozenset[str] = frozenset()
 
-    def covers(self, passage: Passage) -> bool:
+    def covers(self, passage: Passage, material: str) -> bool:
+        if self.materials and material.strip().casefold() not in self.materials:
+            return False
         if self.section is None:
             return True
         return any(
@@ -54,7 +58,8 @@ def anchor_notes(
         section = None if page else passages.section(note.covers)
         if section == ():
             logger.warning("notes: no section headed %r", note.covers)
-        anchored.append(AnchoredNote(note.wording, passage, section))
+        materials = frozenset(m.strip().casefold() for m in note.materials)
+        anchored.append(AnchoredNote(note.wording, passage, section, materials))
     return tuple(anchored)
 
 
@@ -69,7 +74,10 @@ def with_notes(
     steps = list(rule.steps)
     quoted = {step.quote for step in steps}
     for note in notes:
-        if note.covers(passage) and note.passage.text not in quoted:
+        if (
+            note.covers(passage, rule.material)
+            and note.passage.text not in quoted
+        ):
             steps.append(ProposedStep(note.wording, note.passage.text))
             quoted.add(note.passage.text)
     return dataclasses.replace(rule, steps=tuple(steps))

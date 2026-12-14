@@ -160,7 +160,7 @@ def test_the_prompt_stays_general(denver_words: str) -> None:
 
 
 def test_the_prompt_version_is_pinned() -> None:
-    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v5"
+    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v6"
 
 
 def test_the_prompt_no_longer_asks_the_model_to_copy_notes() -> None:

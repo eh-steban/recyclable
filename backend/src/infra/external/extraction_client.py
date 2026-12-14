@@ -32,7 +32,7 @@ from src.domain.knowledge_base.rule import AcceptedStatus
 
 logger = logging.getLogger(__name__)
 
-EXTRACTION_PROMPT_VERSION: Final = "extract_rules_v5"
+EXTRACTION_PROMPT_VERSION: Final = "extract_rules_v6"
 # The Denver page holds about 90 rules.
 _MAX_TOKENS: Final = 32_000
 _TIMEOUT_S: Final = 600.0
@@ -108,7 +108,10 @@ Notes
 never in a rule's steps. wording: the line exactly as the source words it. \
 covers: "page" when it covers the whole page; otherwise the heading of the \
 section it covers, exactly as the source words it. A note that covers \
-several sections but not the whole page is listed once per section.
+several sections but not the whole page is listed once per section. \
+materials: when a note is about some items only ("Lids may stay on \
+jars"), the materials of the rules it covers, named as you name those \
+rules' materials; otherwise an empty list.
 - A note, including a size or condition limit ("Items smaller than a \
 credit card are too small"), is never a rule of its own: there is no \
 material called "small item".
@@ -138,7 +141,7 @@ Reply with one JSON object and nothing else:
 "disposition": "recycling", "steps": ["..."], "effective_from": null}}], \
 "aliases": [{{"alias": "...", "material": "...", "reason": "..."}}], \
 "parent_materials": [{{"name": "...", "children": ["...", "..."]}}], \
-"notes": [{{"wording": "...", "covers": "page"}}], \
+"notes": [{{"wording": "...", "covers": "page", "materials": []}}], \
 "catch_all": {{"stated_support": "..."}} or null}}
 """
 
@@ -268,6 +271,7 @@ class _CatchAllPayload(_Payload):
 class _NotePayload(_Payload):
     wording: str
     covers: str
+    materials: list[str] = []
 
 
 class _ExtractionPayload(_Payload):
@@ -334,7 +338,11 @@ def _to_extraction(payload: _ExtractionPayload) -> Extraction:
             else None
         ),
         notes=tuple(
-            ExtractedNote(wording=note.wording, covers=note.covers)
+            ExtractedNote(
+                wording=note.wording,
+                covers=note.covers,
+                materials=tuple(note.materials),
+            )
             for note in payload.notes
         ),
     )

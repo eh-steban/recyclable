@@ -115,3 +115,12 @@ def test_a_section_heading_not_on_the_page_covers_no_rule() -> None:
     note = ExtractedNote(wording=_EMPTY, covers="Batteries")
 
     assert _step_quotes(_CAN, note) == []
+
+
+def test_a_note_naming_materials_is_copied_only_into_their_rules() -> None:
+    bottles_only = ExtractedNote(
+        wording=_SIZE, covers="page", materials=("Glass Jar",)
+    )
+
+    assert _step_quotes(_JAR, bottles_only) == [f"{_SIZE}."]
+    assert _step_quotes(_CAN, bottles_only) == []
