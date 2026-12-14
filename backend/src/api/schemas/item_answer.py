@@ -21,6 +21,7 @@ from src.domain.retrieval.layered_answer import (
 # query bound.
 MAX_ITEM_LEN = 150
 MAX_LOCATION_LEN = 100
+MAX_PROVIDER_LEN = 100
 
 StatusWord = Literal["accepted", "rejected", "conditional"]
 
@@ -99,6 +100,18 @@ class BasisNote(_Wire):
     material: MaterialWire
 
 
+class ProgramMayDifferNote(_Wire):
+    code: Literal["program_may_differ"] = "program_may_differ"
+
+
+class LeftToCityNote(_Wire):
+    code: Literal["left_to_city"] = "left_to_city"
+
+
+class HaulerMayDifferNote(_Wire):
+    code: Literal["hauler_may_differ"] = "hauler_may_differ"
+
+
 NoteWire = Annotated[
     NotConfirmedNote
     | StateRequiresCollectionNote
@@ -106,7 +119,10 @@ NoteWire = Annotated[
     | TiebreakFollowedNote
     | OptionsNote
     | UnverifiedWordNote
-    | BasisNote,
+    | BasisNote
+    | ProgramMayDifferNote
+    | LeftToCityNote
+    | HaulerMayDifferNote,
     Field(discriminator="code"),
 ]
 
@@ -170,6 +186,15 @@ class CandidatesWire(_Wire):
     candidates: list[CandidateWire]
 
 
+class PlaceCandidatesWire(_Wire):
+    """A ZIP spanning several places: none is chosen (AC-35, D22)."""
+
+    kind: Literal["place_candidates"] = "place_candidates"
+    reason: Literal["ambiguous_place"] = "ambiguous_place"
+    reading: ReadingWire
+    places: list[PlaceWire]
+
+
 class NotFoundWire(_Wire):
     kind: Literal["not_found"] = "not_found"
     reading: ReadingWire
@@ -178,7 +203,11 @@ class NotFoundWire(_Wire):
 
 
 ItemAnswerWire = Annotated[
-    AnswerWire | CandidatesWire | NotFoundWire | RefusalWire,
+    AnswerWire
+    | CandidatesWire
+    | PlaceCandidatesWire
+    | NotFoundWire
+    | RefusalWire,
     Field(discriminator="kind"),
 ]
 
@@ -195,6 +224,13 @@ class LocationTooLongWire(_Wire):
 
     error: Literal["location_too_long"] = "location_too_long"
     max_length: int = MAX_LOCATION_LEN
+
+
+class ProviderTooLongWire(_Wire):
+    """The tool's error for a provider longer than MAX_PROVIDER_LEN."""
+
+    error: Literal["provider_too_long"] = "provider_too_long"
+    max_length: int = MAX_PROVIDER_LEN
 
 
 class LookupFailedWire(_Wire):

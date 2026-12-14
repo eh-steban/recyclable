@@ -13,6 +13,7 @@ from pydantic import TypeAdapter
 from src.api.schemas.item_answer import (
     MAX_ITEM_LEN,
     MAX_LOCATION_LEN,
+    MAX_PROVIDER_LEN,
     ItemAnswerWire,
 )
 from src.domain.knowledge_base.rule import AcceptedStatus
@@ -34,6 +35,7 @@ from src.domain.retrieval.layered_answer import (
     MaterialRef,
     Note,
     NoteCode,
+    PlaceCandidates,
     PlaceRef,
     Reading,
     SourceRef,
@@ -85,17 +87,21 @@ DENVER_CAN = ItemLookup(
 
 
 class _FailingLookUp:
-    def execute(self, item: str, location: str) -> ItemLookup:
+    def execute(
+        self, item: str, location: str, provider: str | None = None
+    ) -> ItemLookup:
         raise RuntimeError("db.internal (10.0.0.5) SELECT secret FROM places")
 
 
 class _RecordingLookUp:
     def __init__(self, result: ItemLookup) -> None:
-        self.calls: list[tuple[str, str]] = []
+        self.calls: list[tuple[str, str, str | None]] = []
         self._result: ItemLookup = result
 
-    def execute(self, item: str, location: str) -> ItemLookup:
-        self.calls.append((item, location))
+    def execute(
+        self, item: str, location: str, provider: str | None = None
+    ) -> ItemLookup:
+        self.calls.append((item, location, provider))
         return self._result
 
 
@@ -151,6 +157,40 @@ async def test_over_length_location_is_rejected_before_lookup() -> None:
     assert look_up.calls == []
 
 
+async def test_over_length_provider_is_rejected_before_lookup() -> None:
+    look_up = _RecordingLookUp(DENVER_CAN)
+
+    async with mcp_session(_app(look_up)) as session:
+        result = await session.call_tool(
+            "check_item",
+            {
+                "item": "can",
+                "location": "Denver",
+                "provider": "x" * (MAX_PROVIDER_LEN + 1),
+            },
+        )
+
+    assert result.isError is True
+    assert result.structuredContent == {
+        "error": "provider_too_long",
+        "max_length": MAX_PROVIDER_LEN,
+    }
+    assert look_up.calls == []
+
+
+async def test_provider_reaches_the_lookup() -> None:
+    look_up = _RecordingLookUp(DENVER_CAN)
+
+    async with mcp_session(_app(look_up)) as session:
+        result = await session.call_tool(
+            "check_item",
+            {"item": "can", "location": "Denver", "provider": "Acme Hauling"},
+        )
+
+    assert result.isError is False
+    assert look_up.calls == [("can", "Denver", "Acme Hauling")]
+
+
 async def test_denver_item_returns_layered_answer() -> None:
     look_up = _RecordingLookUp(DENVER_CAN)
 
@@ -159,7 +199,7 @@ async def test_denver_item_returns_layered_answer() -> None:
             "check_item", {"item": "aluminum can", "location": "Denver"}
         )
 
-    assert look_up.calls == [("aluminum can", "Denver")]
+    assert look_up.calls == [("aluminum can", "Denver", None)]
     assert result.isError is False
     content = result.structuredContent
     assert content is not None
@@ -197,6 +237,32 @@ async def test_refusal_carries_its_reason() -> None:
             "qualifiers": [],
             "unrecognized": [],
         },
+    }
+
+
+async def test_zip_spanning_places_lists_them() -> None:
+    lookup = ItemLookup(
+        reading=Reading(item="can"),
+        outcome=PlaceCandidates(
+            places=(PlaceRef(name="Aurora", slug="aurora-co-us"), DENVER)
+        ),
+    )
+
+    content = await _content(lookup)
+
+    assert content == {
+        "kind": "place_candidates",
+        "reason": "ambiguous_place",
+        "reading": {
+            "item": "can",
+            "layers": [],
+            "qualifiers": [],
+            "unrecognized": [],
+        },
+        "places": [
+            {"name": "Aurora", "slug": "aurora-co-us"},
+            {"name": "Denver", "slug": "denver-co-us"},
+        ],
     }
 
 
@@ -314,6 +380,28 @@ async def test_basis_note_names_the_material() -> None:
             "code": "basis",
             "material": {"name": "aluminum can", "slug": "aluminum-can"},
         }
+    ]
+
+
+async def test_place_and_hauler_notes_are_codes() -> None:
+    lookup = ItemLookup(
+        reading=Reading(item="aluminum can"),
+        outcome=dataclasses.replace(
+            CAN_ANSWER,
+            notes=(
+                Note(NoteCode.LEFT_TO_CITY),
+                Note(NoteCode.PROGRAM_MAY_DIFFER),
+                Note(NoteCode.HAULER_MAY_DIFFER),
+            ),
+        ),
+    )
+
+    content = await _content(lookup)
+
+    assert content["notes"] == [
+        {"code": "left_to_city"},
+        {"code": "program_may_differ"},
+        {"code": "hauler_may_differ"},
     ]
 
 

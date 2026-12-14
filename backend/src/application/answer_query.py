@@ -31,7 +31,10 @@ from src.domain.retrieval.evaluated_answer import (
     NoEvaluation,
 )
 from src.domain.retrieval.item_verdict import NotCovered
-from src.domain.retrieval.location_resolver import resolve_location
+from src.domain.retrieval.location_resolver import (
+    PlaceDirectory,
+    resolve_location,
+)
 from src.domain.retrieval.query import Query
 from src.domain.retrieval.retrieval_llm import SONNET_MODEL_ID
 from src.domain.retrieval.retrieval_service_port import RetrievalServicePort
@@ -126,10 +129,12 @@ class AnswerQuery:
         retrieval_service: RetrievalServicePort,
         audit_repo: AnswerAuditRecordRepo,
         jurisdiction_repo: JurisdictionRepo,
+        place_directory: PlaceDirectory,
     ) -> None:
         self._retrieval_service = retrieval_service
         self._audit_repo = audit_repo
         self._jurisdiction_repo = jurisdiction_repo
+        self._directory = place_directory
 
     def execute(self, command: AnswerQueryCommand) -> Answer:
         """Run the ask flow and return a wire Answer."""
@@ -141,19 +146,14 @@ class AnswerQuery:
         # Mint identity before any I/O (available on all paths).
         record_id = self._audit_repo.next_identity()
 
-        slug = resolve_location(command.location_input)
+        # Only a stored place answers here; any other location refuses as
+        # out of jurisdiction downstream.
+        places = resolve_location(command.location_input, self._directory)
         jurisdiction: Jurisdiction | None = (
-            self._jurisdiction_repo.find_by_slug(slug) if slug else None
+            self._jurisdiction_repo.find_by_slug(places[0].slug)
+            if len(places) == 1
+            else None
         )
-        if slug is not None and jurisdiction is None:
-            # A configured slug with no knowledge-base row is a misconfig:
-            # the location resolved but the jurisdiction was never seeded.
-            # The user path still refuses (out-of-jurisdiction downstream).
-            logger.warning(
-                "slug resolved but no jurisdiction row: slug=%r location=%r",
-                slug,
-                command.location_input,
-            )
 
         # LLM call outside transaction boundary (repositories.md Principle 9).
         start = datetime.now(tz=UTC)

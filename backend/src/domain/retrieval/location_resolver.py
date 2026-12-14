@@ -1,68 +1,65 @@
-#: Canonical slug for Denver; matches the seed row's slug column.
+"""A Colorado city or ZIP read to its places (D22, D62).
+
+Colorado's places and the places each ZIP's ZCTA spans come from the
+Census file the infra layer loads into a `PlaceDirectory`. A place's
+slug is its name lowercased and hyphenated, with `-co-us` appended; a
+stored place holds the same slug.
+"""
+
+import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+
+from src.domain.retrieval.layered_answer import PlaceRef
+
 DENVER_SLUG: str = "denver-co-us"
+# The state place every Colorado place's layer sits on.
+COLORADO_SLUG: str = "colorado-us"
 
-# ---------------------------------------------------------------------------
-# City-name aliases (spec § Location resolver)
-# ---------------------------------------------------------------------------
-
-_CITY_NAME_ALIASES: frozenset[str] = frozenset(
-    {
-        "denver",
-        "denver, co",
-        "denver, colorado",
-        "city and county of denver",
-    }
-)
-
-# ---------------------------------------------------------------------------
-# Denver ZIP set verbatim from spec § Location resolver
-# Source: https://en.wikipedia.org/wiki/Denver
-# ---------------------------------------------------------------------------
+_ZIP = re.compile(r"(\d{5})(?:-\d{4})?")
+_STATE_SUFFIX = re.compile(r",\s*(?:co|colorado)$")
+_NAME_PREFIX = re.compile(r"^(?:city and county of|city of|town of)\s+")
+_NOT_SLUG = re.compile(r"[^a-z0-9]+")
+_SPACES = re.compile(r"\s+")
 
 
-def _zip_range(start: int, end: int) -> frozenset[str]:
-    return frozenset(str(z) for z in range(start, end + 1))
+@dataclass(frozen=True, slots=True)
+class PlaceDirectory:
+    """Colorado's places by lowercased name, and each ZCTA's places in
+    the file's order."""
+
+    names: Mapping[str, str]
+    zctas: Mapping[str, tuple[str, ...]]
+
+    @classmethod
+    def of(cls, rows: Iterable[tuple[str, str]]) -> PlaceDirectory:
+        """From (ZCTA, place name) rows."""
+        names: dict[str, str] = {}
+        zctas: dict[str, dict[str, None]] = {}
+        for zcta, place in rows:
+            _ = names.setdefault(place.casefold(), place)
+            zctas.setdefault(zcta, {})[place] = None
+        return cls(
+            names=names,
+            zctas={zcta: tuple(places) for zcta, places in zctas.items()},
+        )
 
 
-# 80012, 80014, 80022, 80033 and 80123 also span other places, so they
-# resolve to none rather than to Denver (D22).
-_DENVER_ZIPS: frozenset[str] = (
-    _zip_range(80201, 80212)
-    | _zip_range(80214, 80239)
-    | frozenset({"80241"})
-    | _zip_range(80243, 80244)
-    | _zip_range(80246, 80252)
-    | _zip_range(80256, 80257)
-    | _zip_range(80259, 80261)
-    | _zip_range(80263, 80266)
-    | frozenset({"80271"})
-    | _zip_range(80273, 80274)
-    | _zip_range(80279, 80281)
-    | _zip_range(80290, 80291)
-    | _zip_range(80293, 80295)
-    | frozenset({"80299"})
-)
+def _slug(name: str) -> str:
+    return _NOT_SLUG.sub("-", name.lower()).strip("-") + "-co-us"
 
 
-def resolve_location(location_input: str) -> str | None:
-    """Resolve a user-supplied location string to a canonical jurisdiction slug.
-
-    Case-insensitive, whitespace-trimmed match against the Denver alias
-    set. Returns None for anything not in the set.
-
-    Args:
-        location_input: raw location text from the user (city name or ZIP).
-
-    Returns:
-        DENVER_SLUG on a hit (city-name alias or Denver ZIP); None on a
-        miss. The caller looks up the real Jurisdiction via JurisdictionRepo
-        using the returned slug.
-    """
-    normalised = location_input.strip().lower()
-    if not normalised:
-        return None
-    if normalised in _CITY_NAME_ALIASES:
-        return DENVER_SLUG
-    if normalised in _DENVER_ZIPS:
-        return DENVER_SLUG
-    return None
+def resolve_location(
+    location: str, directory: PlaceDirectory
+) -> tuple[PlaceRef, ...]:
+    """The places a location names: one for a city or a ZIP within one
+    place, several for a ZIP spanning places, none for anything else."""
+    text = _SPACES.sub(" ", location.strip().casefold())
+    zip_match = _ZIP.fullmatch(text)
+    if zip_match is not None:
+        names = directory.zctas.get(zip_match.group(1), ())
+    else:
+        text = _NAME_PREFIX.sub("", _STATE_SUFFIX.sub("", text))
+        name = directory.names.get(text)
+        names = () if name is None else (name,)
+    return tuple(PlaceRef(name=n, slug=_slug(n)) for n in names)

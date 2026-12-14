@@ -35,6 +35,7 @@ from src.domain.retrieval.evaluated_answer import (
     NoEvaluation,
     NoEvaluationReason,
 )
+from src.domain.retrieval.layer_selection import STATE_LIST_REQUIRED_FROM
 from src.domain.retrieval.layered_answer import (
     Action,
     AnswerStatus,
@@ -46,6 +47,8 @@ from src.domain.retrieval.layered_answer import (
     MaterialRef,
     Note,
     NoteCode,
+    PlaceCandidates,
+    PlaceRef,
 )
 from tests.utils.builders.knowledge_base import (
     make_jurisdiction,
@@ -53,6 +56,7 @@ from tests.utils.builders.knowledge_base import (
     make_rule,
     make_source_document,
 )
+from tests.utils.builders.places import make_place_directory
 from tests.utils.fakes.catch_all_repo import MemCatchAllRepo
 from tests.utils.fakes.ingestion_repo import MemIngestionRepo
 from tests.utils.fakes.jurisdiction_repo import MemJurisdictionRepo
@@ -80,17 +84,18 @@ class _World:
         dataclasses.field(default_factory=dict)
     )
 
-    def look_up(self) -> LookUpItem:
+    def look_up(self, today: date = TODAY) -> LookUpItem:
         return LookUpItem(
             jurisdiction_repo=self.places,
             rule_repo=self.rules,
             source_repo=self.sources,
             catch_all_repo=self.catch_alls,
+            place_directory=make_place_directory(),
             material_normalizer=MaterialNormalizerService(
                 alias_search=MemMaterialAliasSearch([], self.similar),
                 material_lookup=self.materials,
             ),
-            today=lambda: TODAY,
+            today=lambda: today,
         )
 
     def material(
@@ -134,13 +139,18 @@ class _World:
         return rule
 
     def state_rule(
-        self, material: Material, status: AcceptedStatus, quote: str
+        self,
+        material: Material,
+        status: AcceptedStatus,
+        quote: str,
+        disposition: Disposition = Disposition.CURBSIDE_RECYCLE,
     ) -> Rule:
         rule = make_rule(
             jurisdiction_id=self.colorado.id,
             material_id=material.id,
             source_document_id=self.state_list.id,
             accepted_status=status,
+            disposition=disposition,
             source_quote=quote,
         )
         self.rules.save(rule)
@@ -500,22 +510,6 @@ def test_answers_with_no_model_and_worker_down() -> None:
     assert [s.quote for s in answer.layers] == ["Aluminum cans"]
 
 
-@pytest.mark.parametrize(
-    "location",
-    ["Boulder", "Austin, TX", "", "80012", "80014", "80022", "80033", "80123"],
-)
-def test_location_outside_denver_is_refused(location: str) -> None:
-    world = _world()
-    can = world.material("aluminum-can", "aluminum can")
-    _ = world.denver_rule(can, AcceptedStatus.ACCEPTED, "Aluminum cans")
-
-    result = world.look_up().execute("aluminum can", location)
-
-    assert result.outcome == NoEvaluation(
-        reason=NoEvaluationReason.OUT_OF_JURISDICTION
-    )
-
-
 class _Sealed:
     """Writes are refused once `sealed` is set, after the test's setup."""
 
@@ -637,7 +631,7 @@ def test_greasy_pizza_box_quotes_denver_exception_with_state_beneath() -> None:
     ]
     assert result.reading.qualifiers == ("greasy",)
     assert result.reading.unrecognized == ()
-    assert answer.notes == ()
+    assert answer.notes == (Note(NoteCode.HAULER_MAY_DIFFER),)
 
 
 def test_a_qualified_rule_naming_the_qualifier_decides_its_layer() -> None:
@@ -722,7 +716,7 @@ def test_canonical_name_words_and_stopwords_are_not_checked() -> None:
 
     answer = _answer(result)
     assert answer.status is AnswerStatus.ACCEPTED
-    assert answer.notes == ()
+    assert answer.notes == (Note(NoteCode.HAULER_MAY_DIFFER),)
     assert result.reading.unrecognized == ()
 
 
@@ -1013,3 +1007,167 @@ def test_misspelled_item_notes_its_unknown_word() -> None:
     assert answer.status is AnswerStatus.ACCEPTED
     assert result.reading.unrecognized == ("lid",)
     assert Note(NoteCode.UNVERIFIED_WORD, word="lid") in answer.notes
+
+
+def test_zip_spanning_places_lists_the_candidate_places() -> None:
+    world = _world()
+    can = world.material("aluminum-can", "aluminum can")
+    _ = world.denver_rule(can, AcceptedStatus.ACCEPTED, "Aluminum cans")
+
+    result = world.look_up().execute("aluminum can", "80012")
+
+    assert result.outcome == PlaceCandidates(
+        places=(
+            PlaceRef(name="Aurora", slug="aurora-co-us"),
+            PlaceRef(name="Denver", slug="denver-co-us"),
+        )
+    )
+    assert result.reading.layers == ()
+
+
+@pytest.mark.parametrize("location", ["Austin, TX", "10001", "Denver, TX", ""])
+def test_location_outside_colorado_is_refused(location: str) -> None:
+    world = _world()
+    can = world.material("aluminum-can", "aluminum can")
+    _ = world.denver_rule(can, AcceptedStatus.ACCEPTED, "Aluminum cans")
+
+    result = world.look_up().execute("aluminum can", location)
+
+    assert result.outcome == NoEvaluation(
+        reason=NoEvaluationReason.OUT_OF_JURISDICTION
+    )
+
+
+def test_denver_zip_answers_from_denver() -> None:
+    world = _world()
+    can = world.material("aluminum-can", "aluminum can")
+    _ = world.denver_rule(can, AcceptedStatus.ACCEPTED, "Aluminum cans")
+
+    answer = _answer(world.look_up().execute("aluminum can", "80202"))
+
+    assert answer.place == PlaceRef(name="Denver", slug="denver-co-us")
+    assert answer.deciding_layer is Layer.LOCAL
+
+
+BOULDER = PlaceRef(name="Boulder", slug="boulder-co-us")
+
+
+def _boulder(
+    status: AcceptedStatus,
+    disposition: Disposition = Disposition.CURBSIDE_RECYCLE,
+    today: date = TODAY,
+) -> LayeredAnswer:
+    """An item only the state lists, looked up in Boulder, a Colorado
+    city with no stored place."""
+    world = _world()
+    tub = world.material("pp-rigid", "Polypropylene rigid", "yogurt tub")
+    _ = world.state_rule(tub, status, "PP rigid packaging", disposition)
+    answer = _answer(world.look_up(today).execute("yogurt tub", "Boulder"))
+    assert answer.place == BOULDER
+    assert [(s.layer, s.place) for s in answer.layers] == [
+        (Layer.STATE, PlaceRef(name="Colorado", slug="colorado-us"))
+    ]
+    assert not any(n.code is NoteCode.CITY_HELP for n in answer.notes)
+    return answer
+
+
+def test_city_without_local_layer_state_list_item_makes_no_cart_claim() -> None:
+    answer = _boulder(AcceptedStatus.ACCEPTED)
+
+    assert answer.status is AnswerStatus.NOT_CONFIRMED
+    assert answer.deciding_layer is None
+    assert answer.action is None
+    assert Note(NoteCode.PROGRAM_MAY_DIFFER) in answer.notes
+    assert (
+        Note(NoteCode.STATE_REQUIRES_COLLECTION, by=STATE_LIST_REQUIRED_FROM)
+        in answer.notes
+    )
+
+
+@pytest.mark.parametrize("today", [STATE_LIST_REQUIRED_FROM, date(2031, 6, 1)])
+def test_city_without_local_layer_state_list_item_from_phase_in_state_decides(
+    today: date,
+) -> None:
+    answer = _boulder(AcceptedStatus.ACCEPTED, today=today)
+
+    assert answer.status is AnswerStatus.ACCEPTED
+    assert answer.deciding_layer is Layer.STATE
+    assert answer.action == Action(disposition="recycling")
+    assert Note(NoteCode.PROGRAM_MAY_DIFFER) in answer.notes
+
+
+@pytest.mark.parametrize("today", [TODAY, STATE_LIST_REQUIRED_FROM])
+def test_city_without_local_layer_city_option_item_is_left_to_city(
+    today: date,
+) -> None:
+    answer = _boulder(AcceptedStatus.CONDITIONAL, today=today)
+
+    assert answer.status is AnswerStatus.NOT_CONFIRMED
+    assert answer.deciding_layer is None
+    assert answer.action is None
+    assert Note(NoteCode.LEFT_TO_CITY) in answer.notes
+    assert Note(NoteCode.PROGRAM_MAY_DIFFER) in answer.notes
+
+
+@pytest.mark.parametrize("today", [TODAY, STATE_LIST_REQUIRED_FROM])
+def test_city_without_local_layer_not_collected_item_state_decides_rejected(
+    today: date,
+) -> None:
+    answer = _boulder(AcceptedStatus.REJECTED, Disposition.UNKNOWN, today)
+
+    assert answer.status is AnswerStatus.REJECTED
+    assert answer.deciding_layer is Layer.STATE
+    assert answer.action is None
+    assert Note(NoteCode.PROGRAM_MAY_DIFFER) in answer.notes
+
+
+def test_neighbor_local_rule_never_appears() -> None:
+    world = _world()
+    can = world.material("aluminum-can", "aluminum can")
+    _ = world.denver_rule(can, AcceptedStatus.ACCEPTED, "Denver takes cans")
+    _ = world.state_rule(can, AcceptedStatus.ACCEPTED, "Metal cans")
+
+    answer = _answer(world.look_up().execute("aluminum can", "Boulder"))
+
+    assert answer.place == BOULDER
+    assert [s.quote for s in answer.layers] == ["Metal cans"]
+    assert all(s.place.slug != "denver-co-us" for s in answer.layers)
+
+
+def _denver_can() -> _World:
+    world = _world()
+    can = world.material("aluminum-can", "aluminum can")
+    _ = world.denver_rule(can, AcceptedStatus.ACCEPTED, "Aluminum cans")
+    _ = world.state_rule(can, AcceptedStatus.ACCEPTED, "Metal cans")
+    return world
+
+
+def test_unknown_provider_answers_from_state_and_local_with_note() -> None:
+    world = _denver_can()
+
+    with_provider = _answer(
+        world.look_up().execute("aluminum can", "Denver", "Acme Hauling")
+    )
+    without = _answer(world.look_up().execute("aluminum can", "Denver"))
+
+    assert with_provider == without
+    assert with_provider.deciding_layer is Layer.LOCAL
+    assert [s.layer for s in with_provider.layers] == [Layer.LOCAL, Layer.STATE]
+    assert Note(NoteCode.HAULER_MAY_DIFFER) in with_provider.notes
+
+
+def test_no_provider_answers_with_note() -> None:
+    answer = _answer(_denver_can().look_up().execute("aluminum can", "Denver"))
+
+    assert answer.notes == (Note(NoteCode.HAULER_MAY_DIFFER),)
+
+
+def test_city_with_neither_its_place_nor_its_state_stored_is_no_evidence() -> (
+    None
+):
+    world = dataclasses.replace(_world(), places=MemJurisdictionRepo())
+    _ = world.material("aluminum-can", "aluminum can")
+
+    result = world.look_up().execute("aluminum can", "Boulder")
+
+    assert result.outcome == NoEvaluation(reason=NoEvaluationReason.NO_EVIDENCE)

@@ -8,6 +8,7 @@ Tests substitute fakes via `app.dependency_overrides`.
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
+from functools import cache
 
 from fastapi import Depends
 from sqlalchemy.orm import Session
@@ -31,6 +32,7 @@ from src.domain.knowledge_base.material_normalizer import (
 from src.domain.knowledge_base.material_repo import MaterialRepo
 from src.domain.knowledge_base.rule_repo import RuleRepo
 from src.domain.knowledge_base.source_repo import SourceRepo
+from src.domain.retrieval.location_resolver import PlaceDirectory
 from src.domain.retrieval.retrieval_service import RetrievalService
 from src.domain.retrieval.retrieval_service_port import RetrievalServicePort
 from src.infra.db.repos.answer_audit_record_repo import PgAnswerAuditRecordRepo
@@ -45,6 +47,7 @@ from src.infra.db.repos.source_document_repo import PgSourceDocumentRepo
 from src.infra.db.session import get_engine, get_session
 from src.infra.external.anthropic_client import AnthropicClient
 from src.infra.external.jev_client import TypesafeJevClient
+from src.infra.places.census_places import load_places
 
 # ---------------------------------------------------------------------------
 # Session
@@ -54,6 +57,13 @@ from src.infra.external.jev_client import TypesafeJevClient
 def get_db() -> Generator[Session]:
     """Yield a request-scoped DB session."""
     yield from get_session()
+
+
+@cache
+def get_place_directory() -> PlaceDirectory:
+    """Colorado's places, read once; the app loads them at startup so a
+    bad file stops it there (TR-19)."""
+    return load_places()
 
 
 @contextmanager
@@ -66,6 +76,7 @@ def open_look_up_item() -> Generator[LookUpItem]:
             rule_repo=PgRuleRepo(session),
             source_repo=PgSourceDocumentRepo(session),
             catch_all_repo=PgCatchAllRepo(session),
+            place_directory=get_place_directory(),
             material_normalizer=MaterialNormalizerService(
                 alias_search=PgMaterialAliasSearch(session),
                 material_lookup=PgMaterialRepo(session),
@@ -163,6 +174,7 @@ def get_answer_query(
         retrieval_service=retrieval_service,
         audit_repo=audit_repo,
         jurisdiction_repo=jurisdiction_repo,
+        place_directory=get_place_directory(),
     )
 
 

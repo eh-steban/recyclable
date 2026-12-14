@@ -44,6 +44,7 @@ from src.domain.retrieval.evaluated_answer import (
     NoEvaluationReason,
 )
 from src.main import app
+from tests.utils.builders.places import make_place_directory
 from tests.utils.fakes.jurisdiction_repo import MemJurisdictionRepo
 
 # ---------------------------------------------------------------------------
@@ -487,6 +488,7 @@ def test_ask_no_evaluation_wire_via_real_mapper() -> None:
         # "TestCity" resolves to None, so find_by_slug is never reached;
         # an empty repo is sufficient for the OOJ wire path.
         jurisdiction_repo=MemJurisdictionRepo(),
+        place_directory=make_place_directory(),
     )
 
     def _override() -> AnswerQuery:

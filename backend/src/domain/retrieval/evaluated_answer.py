@@ -53,6 +53,7 @@ class NoEvaluationReason(StrEnum):
     STATUS_NOT_STATED = "status_not_stated"
     INCOMPLETE_ANSWER = "incomplete_answer"
     UNCOVERED_QUALIFIER = "uncovered_qualifier"
+    AMBIGUOUS_PLACE = "ambiguous_place"
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,7 +61,10 @@ class NoEvaluation:
     """The retrieval service refused to evaluate this query.
 
     reason explains why:
-    - OUT_OF_JURISDICTION: location not in the supported alias set.
+    - OUT_OF_JURISDICTION: the location is no Colorado place.
+    - AMBIGUOUS_PLACE: the location is a ZIP spanning several places;
+      the lookup lists them as PlaceCandidates, never a NoEvaluation
+      (AC-35, D22).
     - NO_EVIDENCE: no current rule covers the item.
     - STATUS_NOT_STATED: every current rule on the item's matched
       materials states accepted status UNKNOWN: the source names the item

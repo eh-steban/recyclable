@@ -38,6 +38,7 @@ from tests.utils.builders.knowledge_base import (
 
 DENVER = PlaceRef(name="Denver", slug="denver-co-us")
 COLORADO = PlaceRef(name="Colorado", slug="colorado-us")
+BOULDER = PlaceRef(name="Boulder", slug="boulder-co-us")
 DENVER_ID = JurisdictionId(uuid.uuid4())
 COLORADO_ID = JurisdictionId(uuid.uuid4())
 HELP = "https://denvergov.org/311"
@@ -124,6 +125,23 @@ def _select(
         HELP,
         SOURCES,
         today,
+    )
+
+
+def _select_without_local_layer(
+    state: MatchedRule, today: date = BEFORE_2030
+) -> LayeredAnswer:
+    """Boulder: a Colorado city with no stored place, so no local layer."""
+    return _answer(
+        select_layers(
+            LayerRules(place=BOULDER, rules=()),
+            LayerRules(place=COLORADO, rules=(state,)),
+            None,
+            False,
+            None,
+            SOURCES,
+            today,
+        )
     )
 
 
@@ -453,3 +471,65 @@ def test_state_list_decides_from_phase_in() -> None:
     assert answer.deciding_layer is Layer.STATE
     assert answer.action == Action(disposition="recycling")
     assert answer.notes == ()
+
+
+def test_city_without_local_layer_state_list_item_makes_no_cart_claim() -> None:
+    answer = _select_without_local_layer(_state(AcceptedStatus.ACCEPTED))
+
+    assert answer.place == BOULDER
+    assert answer.status is AnswerStatus.NOT_CONFIRMED
+    assert answer.deciding_layer is None
+    assert answer.action is None
+    assert [s.layer for s in answer.layers] == [Layer.STATE]
+    assert set(answer.notes) == {
+        Note(NoteCode.NOT_CONFIRMED),
+        Note(NoteCode.STATE_REQUIRES_COLLECTION, by=STATE_LIST_REQUIRED_FROM),
+        Note(NoteCode.PROGRAM_MAY_DIFFER),
+    }
+
+
+@pytest.mark.parametrize("today", [FROM_2030, date(2031, 6, 1)])
+def test_city_without_local_layer_state_list_item_from_phase_in_state_decides(
+    today: date,
+) -> None:
+    answer = _select_without_local_layer(
+        _state(AcceptedStatus.ACCEPTED), today=today
+    )
+
+    assert answer.status is AnswerStatus.ACCEPTED
+    assert answer.deciding_layer is Layer.STATE
+    assert answer.action == Action(disposition="recycling")
+    assert answer.notes == (Note(NoteCode.PROGRAM_MAY_DIFFER),)
+
+
+@pytest.mark.parametrize("today", [BEFORE_2030, FROM_2030])
+def test_city_without_local_layer_city_option_item_is_left_to_city(
+    today: date,
+) -> None:
+    answer = _select_without_local_layer(
+        _state(AcceptedStatus.CONDITIONAL), today=today
+    )
+
+    assert answer.status is AnswerStatus.NOT_CONFIRMED
+    assert answer.deciding_layer is None
+    assert answer.action is None
+    assert [s.layer for s in answer.layers] == [Layer.STATE]
+    assert set(answer.notes) == {
+        Note(NoteCode.NOT_CONFIRMED),
+        Note(NoteCode.LEFT_TO_CITY),
+        Note(NoteCode.PROGRAM_MAY_DIFFER),
+    }
+
+
+@pytest.mark.parametrize("today", [BEFORE_2030, FROM_2030])
+def test_city_without_local_layer_not_collected_item_state_decides_rejected(
+    today: date,
+) -> None:
+    answer = _select_without_local_layer(
+        _state(AcceptedStatus.REJECTED, Disposition.UNKNOWN), today=today
+    )
+
+    assert answer.status is AnswerStatus.REJECTED
+    assert answer.deciding_layer is Layer.STATE
+    assert answer.action is None
+    assert answer.notes == (Note(NoteCode.PROGRAM_MAY_DIFFER),)

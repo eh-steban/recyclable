@@ -3,12 +3,15 @@
 Startup checks (run when the ASGI lifespan starts):
   - ANTHROPIC_API_KEY must be non-empty in the environment.
   - DATABASE_URL must be non-empty in the environment.
+  - Colorado's places file must load (TR-19).
 
-Both are read from os.environ directly so that an unset var is caught
-even if config.py provides a default (D6: boot check must not be made
-inert by a settings-object fallback). Per spec § Boot-check specification.
+The two variables are read from os.environ directly so that an unset
+var is caught even if config.py provides a default (D6: boot check must
+not be made inert by a settings-object fallback). Per spec § Boot-check
+specification.
 
-On failure the lifespan raises RuntimeError with a descriptive message.
+On failure the lifespan raises RuntimeError with a descriptive message,
+or PlacesFileError naming the file and line.
 uvicorn surfaces the traceback and exits non-zero; TestClient surfaces
 it as an exception when raise_server_exceptions=True.
 
@@ -27,7 +30,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from fastapi import FastAPI
 from mcp.server.fastmcp import FastMCP
 
-from src.api.deps import open_look_up_item
+from src.api.deps import get_place_directory, open_look_up_item
 from src.api.mcp.server import LookUpProvider, build_mcp_server
 from src.api.routes.admin import AdminRequestError, admin_error_response
 from src.api.routes.admin import router as admin_router
@@ -55,6 +58,7 @@ def _lifespan(
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         _check_boot_config()
+        _ = get_place_directory()
         logger.info("startup checks passed")
         async with mcp.session_manager.run():
             yield

@@ -43,6 +43,9 @@ class NoteCode(StrEnum):
     OPTIONS = "options"
     UNVERIFIED_WORD = "unverified_word"
     BASIS = "basis"
+    PROGRAM_MAY_DIFFER = "program_may_differ"
+    LEFT_TO_CITY = "left_to_city"
+    HAULER_MAY_DIFFER = "hauler_may_differ"
 
 
 # Where an item goes, in the words of the answer (Reference data).
@@ -144,6 +147,13 @@ class Candidates:
 
 
 @dataclass(frozen=True, slots=True)
+class PlaceCandidates:
+    """The places a ZIP spans; none is chosen (AC-35, D22)."""
+
+    places: tuple[PlaceRef, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class LayerReading:
     """The material one layer matched, and the alias it matched by; None
     when it matched the material's own name or by similarity."""
@@ -166,7 +176,7 @@ class Reading:
 @dataclass(frozen=True, slots=True)
 class ItemLookup:
     reading: Reading
-    outcome: LayeredAnswer | Candidates | NoEvaluation
+    outcome: LayeredAnswer | Candidates | PlaceCandidates | NoEvaluation
 
 
 @dataclass(frozen=True, slots=True)

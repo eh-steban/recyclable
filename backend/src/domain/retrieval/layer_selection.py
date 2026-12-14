@@ -48,13 +48,14 @@ def select_layers(
     state_rules: LayerRules,
     catch_all: CatchAllLine | None,
     place_has_rules: bool,
-    help_url: str,
+    help_url: str | None,
     sources: Mapping[SourceId, SourceDocument],
     today: date,
 ) -> LayeredAnswer | NoEvaluation:
     """`local_rules` and `state_rules` hold the current unqualified rules
     on each layer's matched materials; `catch_all` is the place's own
-    catch-all line, its source among `sources`."""
+    catch-all line, its source among `sources`. `help_url` is None only
+    for a place with no stored place, so no local layer."""
     if not local_rules.rules and not state_rules.rules:
         return NoEvaluation(reason=NoEvaluationReason.NO_EVIDENCE)
     local = _stated(local_rules.rules)
@@ -104,6 +105,10 @@ def select_layers(
         return _decided(place, Layer.LOCAL, local_res, both, notes)
 
     assert state_res is not None
+    if help_url is None:
+        return _without_local_layer(
+            place, state_res, state_statements, notes, before_phase_in
+        )
     state_status = state_res.status
     if state_status is AcceptedStatus.ACCEPTED and not before_phase_in:
         return _decided(place, Layer.STATE, state_res, state_statements, notes)
@@ -146,6 +151,36 @@ def select_layers(
         layers=(*beside, *state_statements),
         action=None,
         notes=notes,
+    )
+
+
+def _without_local_layer(
+    place: PlaceRef,
+    state: LayerResolution,
+    statements: tuple[LayerStatement, ...],
+    notes: tuple[Note, ...],
+    before_phase_in: bool,
+) -> LayeredAnswer:
+    """The state layer alone, which never speaks for the city's cart on a
+    list item before the phase-in or on an item left to each city (D12,
+    D51, D53)."""
+    notes += (Note(NoteCode.PROGRAM_MAY_DIFFER),)
+    if state.status is AcceptedStatus.REJECTED or (
+        state.status is AcceptedStatus.ACCEPTED and not before_phase_in
+    ):
+        return _decided(place, Layer.STATE, state, statements, notes)
+    claim = (
+        _state_requires_collection()
+        if state.status is AcceptedStatus.ACCEPTED
+        else Note(NoteCode.LEFT_TO_CITY)
+    )
+    return LayeredAnswer(
+        place=place,
+        status=AnswerStatus.NOT_CONFIRMED,
+        deciding_layer=None,
+        layers=statements,
+        action=None,
+        notes=(Note(NoteCode.NOT_CONFIRMED), claim, *notes),
     )
 
 

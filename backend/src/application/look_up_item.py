@@ -51,10 +51,15 @@ from src.domain.retrieval.layered_answer import (
     MaterialRef,
     Note,
     NoteCode,
+    PlaceCandidates,
     PlaceRef,
     Reading,
 )
-from src.domain.retrieval.location_resolver import resolve_location
+from src.domain.retrieval.location_resolver import (
+    COLORADO_SLUG,
+    PlaceDirectory,
+    resolve_location,
+)
 from src.domain.retrieval.qualifiers import (
     QUALIFIER_STOPWORDS,
     analogy_words,
@@ -101,49 +106,71 @@ class LookUpItem:
         rule_repo: RuleRepo,
         source_repo: SourceRepo,
         catch_all_repo: CatchAllRepo,
+        place_directory: PlaceDirectory,
         material_normalizer: MaterialNormalizer,
         today: Callable[[], date],
     ) -> None:
         self._places: JurisdictionRepo = jurisdiction_repo
+        self._directory: PlaceDirectory = place_directory
         self._rules: RuleRepo = rule_repo
         self._sources: SourceRepo = source_repo
         self._catch_alls: CatchAllRepo = catch_all_repo
         self._normalizer: MaterialNormalizer = material_normalizer
         self._today: Callable[[], date] = today
 
-    def execute(self, item: str, location: str) -> ItemLookup:
+    def execute(
+        self, item: str, location: str, provider: str | None = None
+    ) -> ItemLookup:
+        """No provider rules are stored (D61), so a provider changes no
+        answer; every answer notes a hauler may differ (AC-37, AC-58)."""
         started = time.perf_counter()
         result = self._look_up(item, location)
         logger.info(
-            "look_up_item: outcome=%s item_len=%d unrecognized=%d"
-            + " duration_ms=%.1f",
+            "look_up_item: outcome=%s item_len=%d has_provider=%s"
+            + " unrecognized=%d duration_ms=%.1f",
             _kind(result.outcome),
             len(item),
+            provider is not None,
             len(result.reading.unrecognized),
             (time.perf_counter() - started) * 1000,
         )
         return result
 
     def _look_up(self, item: str, location: str) -> ItemLookup:
-        slug = resolve_location(location)
-        layers = self._places.find_layers(slug) if slug is not None else []
-        if not layers:
+        places = resolve_location(location, self._directory)
+        if len(places) > 1:
+            return ItemLookup(Reading(item), PlaceCandidates(places))
+        if not places:
             return ItemLookup(
                 Reading(item),
                 NoEvaluation(reason=NoEvaluationReason.OUT_OF_JURISDICTION),
             )
-        local = layers[0]
-        state = next(
-            (p for p in layers[1:] if p.type is JurisdictionType.STATE), None
-        )
-        matches = [match_on_layer(item, Layer.LOCAL, local, self._normalizer)]
-        if state is not None:
-            matches.append(
-                match_on_layer(item, Layer.STATE, state, self._normalizer)
+        layers = self._places.find_layers(places[0].slug)
+        if layers:
+            local: Jurisdiction | None = layers[0]
+            place = _ref(layers[0])
+            state = next(
+                (p for p in layers[1:] if p.type is JurisdictionType.STATE),
+                None,
+            )
+        else:
+            # A Colorado place with no stored place has no local layer; the
+            # state layer alone answers (AC-32, INV-PROD-002).
+            local, place = None, places[0]
+            state = self._places.find_by_slug(COLORADO_SLUG)
+        matches = [
+            match_on_layer(item, layer, on, self._normalizer)
+            for layer, on in ((Layer.LOCAL, local), (Layer.STATE, state))
+            if on is not None
+        ]
+        if not matches:
+            return ItemLookup(
+                Reading(item),
+                NoEvaluation(reason=NoEvaluationReason.NO_EVIDENCE),
             )
         if all(isinstance(m.match, Uncertain) for m in matches):
             return _not_found(item, matches)
-        return _Reader(self, item, local, state, matches).read()
+        return _Reader(self, item, place, local, state, matches).read()
 
     def rules_on(self, place: Jurisdiction, material: Material) -> list[Rule]:
         return self._rules.find_all_for(place.id, material.id)
@@ -153,22 +180,31 @@ class LookUpItem:
 
     def assemble(
         self,
-        local: Jurisdiction,
+        place: PlaceRef,
+        local: Jurisdiction | None,
         state: Jurisdiction | None,
         local_rules: tuple[MatchedRule, ...],
         state_rules: tuple[MatchedRule, ...],
     ) -> LayeredAnswer | NoEvaluation:
         """The layered answer from each layer's deciding rules."""
-        own_sources = self._sources.find_for_jurisdiction(local.id)
+        own_sources = (
+            []
+            if local is None
+            else self._sources.find_for_jurisdiction(local.id)
+        )
         catch_all = self._catch_all(own_sources)
         sources = self._sources_of(local_rules + state_rules, own_sources)
         answer = select_layers(
-            LayerRules(place=_ref(local), rules=local_rules),
+            LayerRules(place=place, rules=local_rules),
             # With no state layer stored, the state place is never stated.
-            LayerRules(place=_ref(state or local), rules=state_rules),
+            LayerRules(
+                place=place if state is None else _ref(state),
+                rules=state_rules,
+            ),
             catch_all,
-            bool(self._rules.find_for_jurisdiction(local.id)),
-            local.help_url,
+            local is not None
+            and bool(self._rules.find_for_jurisdiction(local.id)),
+            None if local is None else local.help_url,
             sources,
             self._today(),
         )
@@ -222,13 +258,15 @@ class _Reader:
         self,
         use_case: LookUpItem,
         item: str,
-        local: Jurisdiction,
+        place: PlaceRef,
+        local: Jurisdiction | None,
         state: Jurisdiction | None,
         matches: Sequence[_LayerMatch],
     ) -> None:
         self._use_case: LookUpItem = use_case
         self._item: str = item
-        self._local: Jurisdiction = local
+        self._place: PlaceRef = place
+        self._local: Jurisdiction | None = local
         self._state: Jurisdiction | None = state
         self._vague: list[tuple[_LayerMatch, Ambiguous]] = [
             (m, m.match) for m in matches if isinstance(m.match, Ambiguous)
@@ -244,9 +282,11 @@ class _Reader:
         # Each candidate's rules on the layer that gives the candidates and
         # on every layer not resolved to a material, so a candidate's answer
         # is the one its own lookup gives (INV-PROD-002).
-        places = {Layer.LOCAL: local} | (
-            {} if state is None else {Layer.STATE: state}
-        )
+        places = {
+            layer: on
+            for layer, on in ((Layer.LOCAL, local), (Layer.STATE, state))
+            if on is not None
+        }
         self._candidate_rules: list[tuple[Material, _ByLayer]] = (
             [
                 (
@@ -334,7 +374,7 @@ class _Reader:
             # The candidates come from one layer (D56).
             layer = self._vague[0][0].layer
             return Candidates(
-                place=_ref(self._local),
+                place=self._place,
                 candidates=tuple(
                     candidate
                     for material, rules in self._candidate_rules
@@ -348,7 +388,7 @@ class _Reader:
                 continue
             material = _material_ref(self._resolved[layer].material)
             return Candidates(
-                place=_ref(self._local),
+                place=self._place,
                 candidates=tuple(
                     Candidate(
                         material,
@@ -427,11 +467,18 @@ class _Reader:
             return tuple(MatchedRule(rule=r, material=material) for r in rules)
 
         answer = self._use_case.assemble(
-            self._local, self._state, matched(Layer.LOCAL), matched(Layer.STATE)
+            self._place,
+            self._local,
+            self._state,
+            matched(Layer.LOCAL),
+            matched(Layer.STATE),
         )
-        if isinstance(answer, NoEvaluation) or not notes:
+        if isinstance(answer, NoEvaluation):
             return answer
-        return dataclasses.replace(answer, notes=answer.notes + notes)
+        return dataclasses.replace(
+            answer,
+            notes=(*answer.notes, *notes, Note(NoteCode.HAULER_MAY_DIFFER)),
+        )
 
 
 def _lines(pick: _Pick) -> list[tuple[str | None, tuple[Rule, ...]]]:
@@ -488,11 +535,15 @@ def _not_found(item: str, matches: Sequence[_LayerMatch]) -> ItemLookup:
     )
 
 
-def _kind(outcome: LayeredAnswer | Candidates | NoEvaluation) -> str:
+def _kind(
+    outcome: LayeredAnswer | Candidates | PlaceCandidates | NoEvaluation,
+) -> str:
     if isinstance(outcome, NoEvaluation):
         return outcome.reason
     if isinstance(outcome, Candidates):
         return "candidates"
+    if isinstance(outcome, PlaceCandidates):
+        return NoEvaluationReason.AMBIGUOUS_PLACE
     return outcome.status
 
 

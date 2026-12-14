@@ -19,9 +19,11 @@ from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from src.api.schemas.item_answer import (
     MAX_ITEM_LEN,
     MAX_LOCATION_LEN,
+    MAX_PROVIDER_LEN,
     ItemTooLongWire,
     LocationTooLongWire,
     LookupFailedWire,
+    ProviderTooLongWire,
 )
 from src.application.mappers.item_answer_to_wire import item_answer_to_wire
 from src.domain.retrieval.layered_answer import ItemLookup
@@ -32,18 +34,21 @@ MCP_PATH = "/mcp"
 
 
 class ItemLookUp(Protocol):
-    def execute(self, item: str, location: str) -> ItemLookup: ...
+    def execute(
+        self, item: str, location: str, provider: str | None = None
+    ) -> ItemLookup: ...
 
 
 # Opens a lookup on its own read-only session, closed when the call ends.
 LookUpProvider = Callable[[], AbstractContextManager[ItemLookUp]]
 
 _DESCRIPTION = (
-    "What to do with an item in a place: each layer's rule (state, local)"
-    " with its quote, source and dated label, which layer decides, and the"
-    " action; the candidates for a vague item; the closest known items for"
-    " one not found; or a refusal with its reason. Each carries how the"
-    " item was read. Codes only, no prose."
+    "What to do with an item in a Colorado city or ZIP, optionally with"
+    " the hauler: each layer's rule (state, local) with its quote, source"
+    " and dated label, which layer decides, and the action; the candidates"
+    " for a vague item; the candidate places for a ZIP spanning several;"
+    " the closest known items for one not found; or a refusal with its"
+    " reason. Each carries how the item was read. Codes only, no prose."
 )
 
 
@@ -61,7 +66,9 @@ def build_mcp_server(look_up: LookUpProvider) -> FastMCP:
         ),
     )
 
-    async def check_item(item: str, location: str) -> CallToolResult:
+    async def check_item(
+        item: str, location: str, provider: str | None = None
+    ) -> CallToolResult:
         if len(item) > MAX_ITEM_LEN:
             logger.info("check_item: item_too_long item_len=%d", len(item))
             return _result(ItemTooLongWire().model_dump(), is_error=True)
@@ -70,8 +77,15 @@ def build_mcp_server(look_up: LookUpProvider) -> FastMCP:
                 "check_item: location_too_long location_len=%d", len(location)
             )
             return _result(LocationTooLongWire().model_dump(), is_error=True)
+        if provider is not None and len(provider) > MAX_PROVIDER_LEN:
+            logger.info(
+                "check_item: provider_too_long provider_len=%d", len(provider)
+            )
+            return _result(ProviderTooLongWire().model_dump(), is_error=True)
         try:
-            result = await run_in_threadpool(_look_up, look_up, item, location)
+            result = await run_in_threadpool(
+                _look_up, look_up, item, location, provider
+            )
             wire = item_answer_to_wire(result).model_dump(mode="json")
         except Exception:
             # The SDK would put the exception text in the public result.
@@ -92,9 +106,11 @@ def build_mcp_server(look_up: LookUpProvider) -> FastMCP:
     return server
 
 
-def _look_up(look_up: LookUpProvider, item: str, location: str) -> ItemLookup:
+def _look_up(
+    look_up: LookUpProvider, item: str, location: str, provider: str | None
+) -> ItemLookup:
     with look_up() as use_case:
-        return use_case.execute(item, location)
+        return use_case.execute(item, location, provider)
 
 
 def _result(

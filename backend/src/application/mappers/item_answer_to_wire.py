@@ -9,14 +9,18 @@ from src.api.schemas.item_answer import (
     CandidatesWire,
     CandidateWire,
     CityHelpNote,
+    HaulerMayDifferNote,
     LayerReadingWire,
     LayerWire,
+    LeftToCityNote,
     MaterialWire,
     NotConfirmedNote,
     NoteWire,
     NotFoundWire,
     OptionsNote,
+    PlaceCandidatesWire,
     PlaceWire,
+    ProgramMayDifferNote,
     ReadingWire,
     RefusalBodyWire,
     RefusalWire,
@@ -40,6 +44,7 @@ from src.domain.retrieval.layered_answer import (
     MaterialRef,
     Note,
     NoteCode,
+    PlaceCandidates,
     PlaceRef,
     Reading,
 )
@@ -47,9 +52,19 @@ from src.domain.retrieval.layered_answer import (
 
 def item_answer_to_wire(
     result: ItemLookup,
-) -> AnswerWire | CandidatesWire | NotFoundWire | RefusalWire:
+) -> (
+    AnswerWire
+    | CandidatesWire
+    | PlaceCandidatesWire
+    | NotFoundWire
+    | RefusalWire
+):
     reading = _reading(result.reading)
     outcome = result.outcome
+    if isinstance(outcome, PlaceCandidates):
+        return PlaceCandidatesWire(
+            reading=reading, places=[_place(p) for p in outcome.places]
+        )
     if isinstance(outcome, Candidates):
         return CandidatesWire(
             place=_place(outcome.place),
@@ -200,3 +215,9 @@ def _note(note: Note) -> NoteWire:
             if note.material is None:
                 raise ValueError("the note names the basis material")
             return BasisNote(material=_material(note.material))
+        case NoteCode.PROGRAM_MAY_DIFFER:
+            return ProgramMayDifferNote()
+        case NoteCode.LEFT_TO_CITY:
+            return LeftToCityNote()
+        case NoteCode.HAULER_MAY_DIFFER:
+            return HaulerMayDifferNote()

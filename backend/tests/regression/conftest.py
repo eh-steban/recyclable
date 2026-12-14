@@ -66,6 +66,7 @@ _LIVE_EVALS = frozenset(
         "test_live_gold_baseline.py",
         "test_live_extraction_eval.py",
         "test_live_gold_match.py",
+        "test_lookup_gold_eval.py",
     }
 )
 

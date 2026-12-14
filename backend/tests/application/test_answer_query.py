@@ -56,6 +56,7 @@ from tests.utils.builders import (
     make_rule,
     make_source_document,
 )
+from tests.utils.builders.places import make_place_directory
 from tests.utils.fakes.answer_audit_record_repo import MemAnswerAuditRecordRepo
 from tests.utils.fakes.anthropic_client import FakeAnthropicClient
 from tests.utils.fakes.jurisdiction_repo import MemJurisdictionRepo
@@ -144,6 +145,7 @@ def _build_service(
         retrieval_service=retrieval_svc,
         audit_repo=_audit_repo,
         jurisdiction_repo=j_repo,
+        place_directory=make_place_directory(),
     )
     return svc, _audit_repo, _jurisdiction
 
@@ -296,6 +298,7 @@ def test_slug_resolved_but_missing_jurisdiction_row_emits_ooj() -> None:
         retrieval_service=retrieval_svc,
         audit_repo=audit_repo,
         jurisdiction_repo=empty_j_repo,
+        place_directory=make_place_directory(),
     )
 
     answer = svc.execute(
@@ -596,6 +599,7 @@ def test_save_raises_propagates() -> None:
         retrieval_service=retrieval_svc,
         audit_repo=broken_repo,  # type: ignore[arg-type]
         jurisdiction_repo=j_repo,
+        place_directory=make_place_directory(),
     )
 
     with pytest.raises(RuntimeError, match="DB write failed"):
@@ -779,6 +783,7 @@ def test_construction_time_fallback_wire_matches_persisted_record() -> None:
         retrieval_service=fake_svc,
         audit_repo=audit_repo,
         jurisdiction_repo=j_repo,
+        place_directory=make_place_directory(),
     )
 
     answer = svc.execute(
