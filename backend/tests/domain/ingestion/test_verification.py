@@ -200,17 +200,44 @@ def test_a_rule_anchors_on_its_source_wording_not_its_sections_header() -> None:
     assert passage.text == "Books"
 
 
+def test_a_support_close_only_to_a_stock_phrase_is_dropped() -> None:
+    passages = SourcePassages(
+        "If an item is not listed, do not put it in the recycling."
+    )
+    propane = RuleProposal.from_extracted(
+        ExtractedRule(
+            material="propane tank",
+            source_wording="Propane tanks",
+            stated_support="propane tanks go in the recycling",
+            accepted_status=AcceptedStatus.ACCEPTED,
+            disposition=Disposition.CURBSIDE_RECYCLE,
+        )
+    )
+
+    assert anchor_rule(passages, propane) is None
+
+
 def test_a_rule_whose_wording_is_not_on_the_page_anchors_on_its_support() -> (
     None
 ):
-    passages = SourcePassages(_PAPER_NOT_ACCEPTED)
-    support = passages.best("Books are not accepted")
-    assert support is not None
+    passages = SourcePassages(
+        _PAPER_NOT_ACCEPTED + "\nBooks are not accepted in any cart."
+    )
 
     anchored = anchor_rule(passages, _books("Hardcover and paperback books"))
 
     assert anchored is not None
-    assert anchored[1] == support.passage
+    assert anchored[1].text == "Books are not accepted in any cart."
+
+
+def test_a_support_close_only_to_its_sections_header_is_dropped() -> None:
+    passages = SourcePassages(
+        "Paper. Not Accepted: Paper towels; Wrapping paper."
+    )
+
+    assert (
+        anchor_rule(passages, _books("Hardcover and paperback books")) is None
+    )
 
 
 def test_jev_reads_the_notes_copied_into_a_rule() -> None:

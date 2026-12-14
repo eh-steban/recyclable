@@ -9,6 +9,7 @@ same proposal; the outage window and its 24-hour cap follow D41.
 
 import dataclasses
 import logging
+import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Final
@@ -42,6 +43,8 @@ from src.domain.ingestion.proposals import (
 )
 
 logger = logging.getLogger(__name__)
+
+_WORD: Final = re.compile(r"[a-z0-9]{3,}")
 
 MAX_JEV_FAILURES: Final = 3
 # TODO: verify -- the backoff values are a plan choice, not measured.
@@ -207,7 +210,22 @@ def _rule_passage(
     wording = passages.best(rule.source_wording)
     if wording is not None and wording.ratio >= WORDING_MIN_RATIO:
         return wording.passage
-    return passages.anchor(rule.stated_support, min_ratio)
+    support = passages.anchor(rule.stated_support, min_ratio)
+    if support is None or not _names_material(support.text, rule.material):
+        return None
+    return support
+
+
+def _words(text: str) -> set[str]:
+    found: list[str] = _WORD.findall(text.casefold())
+    return {word.removesuffix("s") for word in found}
+
+
+def _names_material(text: str, material: str) -> bool:
+    """A paraphrase close to a header or a stock phrase ("do not put it in
+    the recycling") is close to no line about the item: the passage must
+    name a word of the material."""
+    return not _words(material).isdisjoint(_words(text))
 
 
 def anchor_rule(
