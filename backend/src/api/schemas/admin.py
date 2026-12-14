@@ -161,6 +161,33 @@ class RuleCorrectionWire(BaseModel):
     stated_support: _Text
 
 
+class CandidateWire(BaseModel):
+    id: str
+    url: str
+    title: str | None
+    state: Literal["listed", "refused", "approved"]
+    official: bool | None
+    layer: Literal["state", "local"] | None
+    domain_class: Literal["gov", "hauler", "news", "other"] | None
+    trust_weight: int | None
+    refusal: str | None
+    found_at: datetime
+
+
+class CandidatesWire(BaseModel):
+    place: str
+    candidates: list[CandidateWire]
+
+
+class CandidateApprovalWire(BaseModel):
+    """Registration's region and, for a PDF, its pages."""
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
+    region: str
+    pages: str | None = None
+
+
 class AdminErrorWire(BaseModel):
     """`{"error": code}`; `detail` names the conflicting key."""
 
@@ -172,7 +199,10 @@ class AdminErrorWire(BaseModel):
         "rule_not_pending",
         "rule_not_current",
         "approval_conflict",
+        "candidate_not_listed",
+        "registration_refused",
         "not_anchored",
+        "invalid_registration",
         "jev_unavailable",
     ]
     detail: str | None = None

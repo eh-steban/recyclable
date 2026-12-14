@@ -1,5 +1,6 @@
 """Fakes for the SourceFetcher and SourceReader ports."""
 
+from collections.abc import Mapping
 from typing import final
 
 from src.domain.ingestion.source_fetcher import (
@@ -12,7 +13,10 @@ from src.domain.ingestion.source_fetcher import (
 
 @final
 class FakeSourceFetcher:
-    """Serves a fixed body for every address, or refuses every fetch."""
+    """Serves a fixed body for every address, or refuses every fetch.
+
+    `refusals` refuses only the addresses it names.
+    """
 
     def __init__(
         self,
@@ -20,16 +24,19 @@ class FakeSourceFetcher:
         *,
         content_type: str = "text/plain",
         refusal: FetchError | None = None,
+        refusals: Mapping[str, FetchError] | None = None,
     ) -> None:
         self._body = body
         self._content_type = content_type
         self._refusal = refusal
+        self._refusals = refusals or {}
         self.fetched: list[str] = []
 
     def fetch(self, url: str) -> SourceFetchResult:
         self.fetched.append(url)
-        if self._refusal is not None:
-            raise self._refusal
+        refusal = self._refusals.get(url, self._refusal)
+        if refusal is not None:
+            raise refusal
         return SourceFetchResult(
             url=url, body=self._body, content_type=self._content_type
         )

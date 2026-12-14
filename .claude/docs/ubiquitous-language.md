@@ -84,6 +84,8 @@ term marked *(proposed)* is not yet the vocabulary.
 
 **Candidate rule** *(proposed)* -- a rule that extraction proposes from one source document, carrying the source quote it rests on. It is not a rule yet: it becomes one only after it passes verification and review.
 
+**Source candidate** *(proposed)* -- a page discovery found for a place, read through the fetcher and sorted: official or not, its layer, and its domain class, whose trust weight ranks it (gov above hauler above news). Nothing is extracted from it; only the owner's approval makes it a registered source. A candidate whose address the fetcher refused keeps the refusal and nothing read from it.
+
 **Verification result** *(proposed)* -- an independent check's verdict on whether a candidate rule says what its source quote says: pass or fail, with a probability. It checks agreement with the source, not that the source is current; freshness comes from when the source was last seen and last verified.
 
 **Review queue** *(proposed)* -- the candidate rules waiting for a person's decision: the ones flagged after failing verification three times, and whichever verified ones the review policy still sends to a person.

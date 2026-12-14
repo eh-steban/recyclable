@@ -24,6 +24,7 @@ _TRUNCATE_TABLES = [
     "alias_proposals",
     "rule_proposals",
     "ingestion_batches",
+    "discovery_candidates",
     "registered_sources",
     "answer_audit_records",
     "regression_cases",

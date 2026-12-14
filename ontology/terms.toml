@@ -400,6 +400,20 @@ distinct_from = [
 pending = "feature/02-ingestion, not yet merged"
 
 [[section.term]]
+name = "Source candidate"
+status = "proposed"
+definition = '''
+a page discovery found for a place, read through the fetcher and sorted: official or not, its layer, and its domain class, whose trust weight ranks it (gov above hauler above news). Nothing is extracted from it; only the owner's approval makes it a registered source. A candidate whose address the fetcher refused keeps the refusal and nothing read from it.
+'''
+distinct_from = [
+  { term = "Candidate rule", note = "a candidate rule is proposed from a source; a source candidate is a page that may become a source" },
+]
+binds = [
+  { kind = "table", ref = "discovery_candidates" },
+  { kind = "symbol", ref = "backend/src/domain/ingestion/discovery.py:SourceCandidate" },
+]
+
+[[section.term]]
 name = "Verification result"
 status = "proposed"
 definition = '''

@@ -7,6 +7,7 @@ Supported subcommands:
 - ``places``  -- add a place, optionally beneath a parent place
 - ``sources`` -- register a source for ingestion
 - ``ingest``  -- extract a registered source into a pending batch
+- ``discover`` -- find and sort candidate sources for a place
 - ``export-approved`` -- write the approved data to a file
 - ``load-approved``   -- load an approved-data file
 """
@@ -22,6 +23,7 @@ _LAZY_SUBCOMMANDS = {
     "places": ("places", "main"),
     "sources": ("sources", "main"),
     "ingest": ("ingest", "main"),
+    "discover": ("discover", "main"),
     "export-approved": ("approved_data", "export_main"),
     "load-approved": ("approved_data", "load_main"),
 }
@@ -44,6 +46,7 @@ def main() -> None:
             "  places  -- add a place, optionally beneath a parent place\n"
             "  sources -- register a source for ingestion\n"
             "  ingest  -- extract a registered source into a pending batch\n"
+            "  discover -- find and sort candidate sources for a place\n"
             "  export-approved -- write the approved data to a file\n"
             "  load-approved   -- load an approved-data file\n"
         )

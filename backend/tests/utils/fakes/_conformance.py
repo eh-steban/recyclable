@@ -35,3 +35,16 @@ if TYPE_CHECKING:
     _audit: AnswerAuditRecordRepo = MemAnswerAuditRecordRepo()
     _alias_search: MaterialAliasSearch = MemMaterialAliasSearch([])
     _catch_all: CatchAllRepo = MemCatchAllRepo()
+
+if TYPE_CHECKING:
+    from src.domain.ingestion.candidate_repo import CandidateRepo
+    from src.domain.ingestion.discovery import CandidateSorter, SourceSearch
+    from tests.utils.fakes.discovery import (
+        FakeCandidateSorter,
+        FakeSourceSearch,
+        MemCandidateRepo,
+    )
+
+    _candidate: CandidateRepo = MemCandidateRepo()
+    _search: SourceSearch = FakeSourceSearch([])
+    _sorter: CandidateSorter = FakeCandidateSorter({})

@@ -15,11 +15,18 @@ from contextlib import contextmanager
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
-from src.api.deps import get_change_rule, get_read_batches, get_review_batch
+from src.api.deps import (
+    get_change_rule,
+    get_read_batches,
+    get_review_batch,
+    get_review_candidates,
+)
 from src.api.schemas.admin import (
     AdminErrorWire,
     BatchDetailWire,
     BatchListWire,
+    CandidateApprovalWire,
+    CandidatesWire,
     LiveRulesWire,
     RuleCorrectionWire,
 )
@@ -28,16 +35,27 @@ from src.application.mappers.batch_to_wire import (
     batch_detail_to_wire,
     batch_summary_to_wire,
 )
+from src.application.mappers.candidates_to_wire import candidates_to_wire
 from src.application.mappers.live_rules_to_wire import (
     correction_from_wire,
     live_rules_to_wire,
 )
 from src.application.read_batches import ReadBatches
 from src.application.review_batch import ReviewBatch
+from src.application.review_candidates import (
+    ApproveCandidateCommand,
+    ReviewCandidates,
+)
 from src.domain.exceptions import (
     ApprovalConflictError,
     EntityNotFoundError,
     RuleNotCurrentError,
+    SourceDocumentPlaceConflictError,
+    SourceLayerPlaceError,
+)
+from src.domain.ingestion.discovery import (
+    CandidateNotListedError,
+    SourceCandidateId,
 )
 from src.domain.ingestion.jev import JevUnavailable
 from src.domain.ingestion.proposals import (
@@ -86,9 +104,11 @@ _ERRORS: dict[int | str, dict[str, object]] = {
         "model": AdminErrorWire,
         "description": (
             "batch_wrong_state, run_not_finished, alias_not_rejected,"
-            + " rule_not_pending, rule_not_current or approval_conflict"
+            + " rule_not_pending, rule_not_current, approval_conflict,"
+            + " candidate_not_listed or registration_refused"
         ),
     },
+    422: {"model": AdminErrorWire, "description": "invalid_registration"},
     503: {"model": AdminErrorWire, "description": "jev_unavailable"},
 }
 
@@ -122,6 +142,11 @@ def _refusals(subject: str) -> Generator[None]:
     except JevUnavailable as exc:
         logger.warning("admin: Jev unavailable %s: %s", subject, exc)
         raise AdminRequestError(503, "jev_unavailable", str(exc)) from exc
+    except CandidateNotListedError as exc:
+        raise AdminRequestError(409, "candidate_not_listed", str(exc)) from exc
+    except (SourceDocumentPlaceConflictError, SourceLayerPlaceError) as exc:
+        logger.warning("admin: registration refused %s: %s", subject, exc)
+        raise AdminRequestError(409, "registration_refused", str(exc)) from exc
 
 
 def _detail(batch_id: uuid.UUID, reader: ReadBatches) -> BatchDetailWire:
@@ -280,3 +305,42 @@ def propose_correction(
             RuleId(rule_id), correction_from_wire(body)
         )
     return _detail(batch.id.value, reader)
+
+
+@router.get(
+    "/jurisdictions/{jurisdiction_slug}/candidates",
+    response_model=CandidatesWire,
+    responses=_ERRORS,
+)
+def list_candidates(
+    jurisdiction_slug: str,
+    review: ReviewCandidates = Depends(get_review_candidates),
+) -> CandidatesWire:
+    with _refusals(f"jurisdiction={jurisdiction_slug}"):
+        return candidates_to_wire(review.list(jurisdiction_slug))
+
+
+@router.post(
+    "/candidates/{candidate_id}/approve",
+    response_model=CandidatesWire,
+    responses=_ERRORS,
+)
+def approve_candidate(
+    candidate_id: uuid.UUID,
+    body: CandidateApprovalWire,
+    review: ReviewCandidates = Depends(get_review_candidates),
+) -> CandidatesWire:
+    logger.info("admin: approve candidate=%s", candidate_id)
+    command = ApproveCandidateCommand(
+        candidate_id=SourceCandidateId(candidate_id),
+        region=body.region,
+        pages=body.pages,
+    )
+    with _refusals(f"candidate={candidate_id}"):
+        try:
+            approved = review.approve(command)
+        except ValueError as exc:
+            raise AdminRequestError(
+                422, "invalid_registration", str(exc)
+            ) from exc
+        return candidates_to_wire(review.list_for(approved))

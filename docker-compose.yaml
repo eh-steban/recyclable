@@ -68,6 +68,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set ANTHROPIC_API_KEY in .env}
       # Optional: only ingestion asks Jev.
       TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
+      # Optional: only source discovery searches with Exa.
+      EXA_API_KEY: ${EXA_API_KEY:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # Mounts the /admin routes; local stack only (INV-AUTH-003, D16).
       ADMIN_ENABLED: "true"
