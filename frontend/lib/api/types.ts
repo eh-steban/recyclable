@@ -170,6 +170,74 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/batches/{batch_id}/rules/{rule_id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve Rule */
+    post: operations["approve_rule_admin_batches__batch_id__rules__rule_id__approve_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/jurisdictions/{jurisdiction_slug}/rules": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Live Rules */
+    get: operations["live_rules_admin_jurisdictions__jurisdiction_slug__rules_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/rules/{rule_id}/retire": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Retire Rule */
+    post: operations["retire_rule_admin_rules__rule_id__retire_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/rules/{rule_id}/corrections": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Propose Correction */
+    post: operations["propose_correction_admin_rules__rule_id__corrections_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/health": {
     parameters: {
       query?: never;
@@ -205,7 +273,11 @@ export interface components {
         | "batch_wrong_state"
         | "run_not_finished"
         | "alias_not_rejected"
-        | "approval_conflict";
+        | "rule_not_pending"
+        | "rule_not_current"
+        | "approval_conflict"
+        | "not_anchored"
+        | "jev_unavailable";
       /** Detail */
       detail?: string | null;
     };
@@ -464,6 +536,40 @@ export interface components {
       /** Slug */
       slug: string;
     };
+    /** LiveRuleWire */
+    LiveRuleWire: {
+      /** Id */
+      id: string;
+      /** Material */
+      material: string;
+      /** Material Slug */
+      material_slug: string;
+      /** Qualifier */
+      qualifier: string | null;
+      /** Accepted Status */
+      accepted_status: string;
+      /** Disposition */
+      disposition: string;
+      /** Quote */
+      quote: string;
+      /** Source Url */
+      source_url: string;
+      /** Steps */
+      steps: string[];
+      /** Effective From */
+      effective_from: string | null;
+      /** Confidence */
+      confidence: string;
+      /** Extraction Id */
+      extraction_id: string | null;
+    };
+    /** LiveRulesWire */
+    LiveRulesWire: {
+      /** Place */
+      place: string;
+      /** Rules */
+      rules: components["schemas"]["LiveRuleWire"][];
+    };
     /**
      * MaterialDetailWire
      * @description Material identity block for the material page.
@@ -514,6 +620,38 @@ export interface components {
       children: string[];
       /** State */
       state: string;
+    };
+    /**
+     * RuleCorrectionWire
+     * @description The owner's corrected version of a live rule.
+     */
+    RuleCorrectionWire: {
+      /**
+       * Accepted Status
+       * @enum {string}
+       */
+      accepted_status: "accepted" | "rejected" | "conditional" | "unknown";
+      /**
+       * Disposition
+       * @enum {string}
+       */
+      disposition:
+        | "curbside_recycle"
+        | "dropoff"
+        | "compost"
+        | "landfill"
+        | "hazardous_waste"
+        | "donate"
+        | "unknown";
+      qualifier?: components["schemas"]["_Text"] | null;
+      /** Effective From */
+      effective_from?: string | null;
+      /**
+       * Steps
+       * @default []
+       */
+      steps: components["schemas"]["_Text"][];
+      stated_support: components["schemas"]["_Text"];
     };
     /** RuleProposalWire */
     RuleProposalWire: {
@@ -585,6 +723,7 @@ export interface components {
       /** Context */
       ctx?: Record<string, never>;
     };
+    _Text: string;
   };
   responses: never;
   parameters: never;
@@ -766,7 +905,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
       409: {
         headers: {
           [name: string]: unknown;
@@ -782,6 +921,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
     };
@@ -815,7 +963,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
       409: {
         headers: {
           [name: string]: unknown;
@@ -831,6 +979,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
     };
@@ -865,7 +1022,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
       409: {
         headers: {
           [name: string]: unknown;
@@ -881,6 +1038,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
     };
@@ -915,7 +1081,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
       409: {
         headers: {
           [name: string]: unknown;
@@ -931,6 +1097,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
     };
@@ -965,7 +1140,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
       409: {
         headers: {
           [name: string]: unknown;
@@ -981,6 +1156,252 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  approve_rule_admin_batches__batch_id__rules__rule_id__approve_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+        rule_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchDetailWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  live_rules_admin_jurisdictions__jurisdiction_slug__rules_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        jurisdiction_slug: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LiveRulesWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  retire_rule_admin_rules__rule_id__retire_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        rule_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LiveRulesWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  propose_correction_admin_rules__rule_id__corrections_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        rule_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RuleCorrectionWire"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchDetailWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
     };

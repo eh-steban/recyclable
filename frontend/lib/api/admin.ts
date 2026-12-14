@@ -16,6 +16,9 @@ type WireParentProposal = components["schemas"]["ParentProposalWire"];
 type WireCatchAllProposal = components["schemas"]["CatchAllProposalWire"];
 type WireJevRead = components["schemas"]["JevReadWire"];
 type WireAdminError = components["schemas"]["AdminErrorWire"];
+type WireLiveRule = components["schemas"]["LiveRuleWire"];
+type WireLiveRules = components["schemas"]["LiveRulesWire"];
+type WireRuleCorrection = components["schemas"]["RuleCorrectionWire"];
 
 // -- Presentation-context types -----------------------------------------------
 
@@ -128,11 +131,52 @@ export interface BatchReview {
   replacedRuleIds: string[];
 }
 
-type ReviewError = WireAdminError["error"] | "network_error" | "internal_error";
+export interface LiveRule {
+  id: string;
+  material: string;
+  materialSlug: string;
+  qualifier: string | null;
+  acceptedStatus: string;
+  disposition: string;
+  quote: string;
+  sourceUrl: string;
+  steps: string[];
+  effectiveFrom: string | null;
+  /** 'low' on a rule approved while flagged failed. */
+  confidence: string;
+  /** Null only on a hand-seeded rule. */
+  extractionId: string | null;
+}
+
+export interface LiveRules {
+  place: string;
+  rules: LiveRule[];
+}
+
+/** The owner's corrected version of a live rule. */
+export interface RuleCorrection {
+  acceptedStatus: WireRuleCorrection["accepted_status"];
+  disposition: WireRuleCorrection["disposition"];
+  qualifier: string | null;
+  effectiveFrom: string | null;
+  steps: string[];
+  statedSupport: string;
+}
+
+/** `invalid_input` is a body the backend's own validation refused. */
+type ReviewError =
+  | WireAdminError["error"]
+  | "invalid_input"
+  | "network_error"
+  | "internal_error";
+
+type Refusal = { ok: false; error: ReviewError; detail: string | null };
 
 /** Outcome of one review step; the page re-reads the batch on success. */
-export type ReviewResult =
-  { ok: true } | { ok: false; error: ReviewError; detail: string | null };
+export type ReviewResult = { ok: true } | Refusal;
+
+/** A stored correction comes back as its batch, to review before approval. */
+export type CorrectionResult = { ok: true; batch: BatchReview } | Refusal;
 
 // -- Translation functions ----------------------------------------------------
 
@@ -240,6 +284,38 @@ function translateBatchReview(w: WireBatchDetail): BatchReview {
   };
 }
 
+function translateLiveRule(w: WireLiveRule): LiveRule {
+  return {
+    id: w.id,
+    material: w.material,
+    materialSlug: w.material_slug,
+    qualifier: w.qualifier,
+    acceptedStatus: w.accepted_status,
+    disposition: w.disposition,
+    quote: w.quote,
+    sourceUrl: w.source_url,
+    steps: [...w.steps],
+    effectiveFrom: w.effective_from,
+    confidence: w.confidence,
+    extractionId: w.extraction_id,
+  };
+}
+
+function translateLiveRules(w: WireLiveRules): LiveRules {
+  return { place: w.place, rules: w.rules.map(translateLiveRule) };
+}
+
+function toWireCorrection(c: RuleCorrection): WireRuleCorrection {
+  return {
+    accepted_status: c.acceptedStatus,
+    disposition: c.disposition,
+    qualifier: c.qualifier,
+    effective_from: c.effectiveFrom,
+    steps: [...c.steps],
+    stated_support: c.statedSupport,
+  };
+}
+
 // -- Fetch helpers ------------------------------------------------------------
 
 export async function fetchBatches(): Promise<BatchSummary[]> {
@@ -265,6 +341,21 @@ export async function fetchBatch(batchId: string): Promise<BatchReview | null> {
   return translateBatchReview(data);
 }
 
+/** Null when there is no place with that slug. */
+export async function fetchLiveRules(slug: string): Promise<LiveRules | null> {
+  const { data, error, response } = await apiClient.GET(
+    "/admin/jurisdictions/{jurisdiction_slug}/rules",
+    { params: { path: { jurisdiction_slug: slug } } },
+  );
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok || error || !data) {
+    throw new Error(`fetchLiveRules(${slug}): HTTP ${response.status}`);
+  }
+  return translateLiveRules(data);
+}
+
 // -- Review steps -------------------------------------------------------------
 
 const ADMIN_ERRORS: ReadonlySet<string> = new Set<WireAdminError["error"]>([
@@ -272,7 +363,11 @@ const ADMIN_ERRORS: ReadonlySet<string> = new Set<WireAdminError["error"]>([
   "batch_wrong_state",
   "run_not_finished",
   "alias_not_rejected",
+  "rule_not_pending",
+  "rule_not_current",
   "approval_conflict",
+  "not_anchored",
+  "jev_unavailable",
 ]);
 
 function isAdminError(body: unknown): body is WireAdminError {
@@ -285,11 +380,11 @@ function isAdminError(body: unknown): body is WireAdminError {
   );
 }
 
-async function review(
+async function call<T>(
   step: string,
-  send: () => Promise<{ error?: unknown; response: Response }>,
-): Promise<ReviewResult> {
-  let outcome: { error?: unknown; response: Response };
+  send: () => Promise<{ data?: T; error?: unknown; response: Response }>,
+): Promise<{ ok: true; data: T | undefined } | Refusal> {
+  let outcome: { data?: T; error?: unknown; response: Response };
   try {
     outcome = await send();
   } catch (err) {
@@ -297,7 +392,7 @@ async function review(
     return { ok: false, error: "network_error", detail: null };
   }
   if (outcome.response.ok) {
-    return { ok: true };
+    return { ok: true, data: outcome.data };
   }
   const body = outcome.error;
   if (isAdminError(body)) {
@@ -307,10 +402,22 @@ async function review(
     });
     return { ok: false, error: body.error, detail: body.detail ?? null };
   }
+  if (outcome.response.status === 422) {
+    console.warn(`${step}: input refused`, { status: 422 });
+    return { ok: false, error: "invalid_input", detail: null };
+  }
   console.error(`${step}: unexpected response`, {
     status: outcome.response.status,
   });
   return { ok: false, error: "internal_error", detail: null };
+}
+
+async function review(
+  step: string,
+  send: () => Promise<{ error?: unknown; response: Response }>,
+): Promise<ReviewResult> {
+  const result = await call(step, send);
+  return result.ok ? { ok: true } : result;
 }
 
 export function sendApproveBatch(batchId: string): Promise<ReviewResult> {
@@ -352,4 +459,43 @@ export function sendApproveAlias(
       params: { path: { batch_id: batchId, alias_id: aliasId } },
     }),
   );
+}
+
+export function sendApproveRule(
+  batchId: string,
+  ruleId: string,
+): Promise<ReviewResult> {
+  return review("sendApproveRule", () =>
+    apiClient.POST("/admin/batches/{batch_id}/rules/{rule_id}/approve", {
+      params: { path: { batch_id: batchId, rule_id: ruleId } },
+    }),
+  );
+}
+
+export function sendRetireRule(ruleId: string): Promise<ReviewResult> {
+  return review("sendRetireRule", () =>
+    apiClient.POST("/admin/rules/{rule_id}/retire", {
+      params: { path: { rule_id: ruleId } },
+    }),
+  );
+}
+
+export async function sendProposeCorrection(
+  ruleId: string,
+  correction: RuleCorrection,
+): Promise<CorrectionResult> {
+  const result = await call("sendProposeCorrection", () =>
+    apiClient.POST("/admin/rules/{rule_id}/corrections", {
+      params: { path: { rule_id: ruleId } },
+      body: toWireCorrection(correction),
+    }),
+  );
+  if (!result.ok) {
+    return result;
+  }
+  if (!result.data) {
+    console.error("sendProposeCorrection: success with no body");
+    return { ok: false, error: "internal_error", detail: null };
+  }
+  return { ok: true, batch: translateBatchReview(result.data) };
 }

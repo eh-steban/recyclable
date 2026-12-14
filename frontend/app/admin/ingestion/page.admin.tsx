@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { fetchBatches } from "@/lib/api";
+import Link from "next/link";
+import { DENVER_SLUG, fetchBatches } from "@/lib/api";
 import { BatchList } from "@/components/batch-review";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,12 @@ export default async function AdminIngestionPage() {
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
       <h1 className="mb-4 text-xl font-semibold">Ingestion batches</h1>
+      <Link
+        href={`/admin/ingestion/rules/${DENVER_SLUG}`}
+        className="mb-4 inline-block text-sm text-blue-700 hover:underline"
+      >
+        Live rules for Denver
+      </Link>
       <BatchList batches={batches} />
     </main>
   );

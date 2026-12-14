@@ -10,22 +10,41 @@ vi.mock("@/lib/api/admin", () => ({
   sendRejectRule: vi.fn(),
   sendRejectAlias: vi.fn(),
   sendApproveAlias: vi.fn(),
+  sendApproveRule: vi.fn(),
+  sendRetireRule: vi.fn(),
+  sendProposeCorrection: vi.fn(),
 }));
 
 import { revalidatePath } from "next/cache";
 import {
   sendApproveAlias,
   sendApproveBatch,
+  sendApproveRule,
+  sendProposeCorrection,
   sendRejectAlias,
   sendRejectRule,
+  sendRetireRule,
 } from "@/lib/api/admin";
 import {
   approveAlias,
   approveBatch,
+  approveRule,
+  proposeCorrection,
   rejectAlias,
   rejectRule,
+  retireRule,
 } from "@/app/admin/ingestion/actions";
-import { BATCH_ID } from "@/tests/fixtures/batches";
+import { BATCH_ID, makeBatchReview } from "@/tests/fixtures/batches";
+import { LIVE_RULE_ID, PLACE_SLUG } from "@/tests/fixtures/live-rules";
+
+const CORRECTION = {
+  acceptedStatus: "accepted" as const,
+  disposition: "curbside_recycle" as const,
+  qualifier: null,
+  effectiveFrom: null,
+  steps: [],
+  statedSupport: "Aluminum cans are accepted in the purple cart.",
+};
 
 describe("admin review actions", () => {
   beforeEach(() => {
@@ -86,5 +105,101 @@ describe("admin review actions", () => {
 
     expect(sendApproveAlias).toHaveBeenCalledWith(BATCH_ID, "alias-1");
     expect(revalidatePath).toHaveBeenCalledWith(`/admin/ingestion/${BATCH_ID}`);
+  });
+});
+
+describe("rule-by-rule actions", () => {
+  beforeEach(() => {
+    vi.mocked(revalidatePath).mockReset();
+    host.value = "localhost:3000";
+  });
+
+  it.each([
+    ["approveRule", () => approveRule(BATCH_ID, "rule-1"), sendApproveRule],
+    ["retireRule", () => retireRule(PLACE_SLUG, LIVE_RULE_ID), sendRetireRule],
+    [
+      "proposeCorrection",
+      () => proposeCorrection(LIVE_RULE_ID, CORRECTION),
+      sendProposeCorrection,
+    ],
+  ] as const)(
+    "%s refuses a request addressed to another host",
+    async (_name, action, send) => {
+      host.value = "attacker.example";
+      vi.mocked(send).mockClear();
+
+      await expect(action()).rejects.toThrow("this machine only");
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
+  it("approves one rule and re-reads its batch and the live rules", async () => {
+    vi.mocked(sendApproveRule).mockResolvedValue({ ok: true });
+
+    const result = await approveRule(BATCH_ID, "rule-1");
+
+    expect(result).toEqual({ ok: true });
+    expect(sendApproveRule).toHaveBeenCalledWith(BATCH_ID, "rule-1");
+    expect(revalidatePath).toHaveBeenCalledWith(`/admin/ingestion/${BATCH_ID}`);
+    expect(revalidatePath).toHaveBeenCalledWith(
+      "/admin/ingestion/rules/[slug]",
+      "page",
+    );
+  });
+
+  it("retires a rule and re-reads the place's live rules", async () => {
+    vi.mocked(sendRetireRule).mockResolvedValue({ ok: true });
+
+    const result = await retireRule(PLACE_SLUG, LIVE_RULE_ID);
+
+    expect(result).toEqual({ ok: true });
+    expect(sendRetireRule).toHaveBeenCalledWith(LIVE_RULE_ID);
+    expect(revalidatePath).toHaveBeenCalledWith(
+      `/admin/ingestion/rules/${PLACE_SLUG}`,
+    );
+  });
+
+  it("re-reads nothing when retiring is refused", async () => {
+    vi.mocked(sendRetireRule).mockResolvedValue({
+      ok: false,
+      error: "rule_not_current",
+      detail: null,
+    });
+
+    const result = await retireRule(PLACE_SLUG, LIVE_RULE_ID);
+
+    expect(result).toEqual({
+      ok: false,
+      error: "rule_not_current",
+      detail: null,
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("proposes a correction and lists its new batch", async () => {
+    const batch = makeBatchReview({ origin: "correction" });
+    vi.mocked(sendProposeCorrection).mockResolvedValue({ ok: true, batch });
+
+    const result = await proposeCorrection(LIVE_RULE_ID, CORRECTION);
+
+    expect(result).toEqual({ ok: true, batch });
+    expect(sendProposeCorrection).toHaveBeenCalledWith(
+      LIVE_RULE_ID,
+      CORRECTION,
+    );
+    expect(revalidatePath).toHaveBeenCalledWith("/admin/ingestion");
+  });
+
+  it("re-reads nothing when a correction is not anchored", async () => {
+    vi.mocked(sendProposeCorrection).mockResolvedValue({
+      ok: false,
+      error: "not_anchored",
+      detail: null,
+    });
+
+    const result = await proposeCorrection(LIVE_RULE_ID, CORRECTION);
+
+    expect(result).toEqual({ ok: false, error: "not_anchored", detail: null });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

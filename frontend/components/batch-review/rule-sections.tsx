@@ -1,10 +1,10 @@
 import type { RuleProposal } from "@/lib/api";
-import { rejectRule } from "@/app/admin/ingestion/actions";
+import { approveRule, rejectRule } from "@/app/admin/ingestion/actions";
 import { JevRead } from "./jev-read";
 import { ReviewButton } from "./review-button";
 import { Section, SourceLink } from "./section";
 
-const REJECTABLE = new Set(["pending", "failed"]);
+const UNDECIDED = new Set(["pending", "failed"]);
 
 interface RuleSectionsProps {
   batchId: string;
@@ -22,12 +22,18 @@ export function RuleSections({
 }: RuleSectionsProps) {
   const failed = rules.filter((r) => r.state === "failed");
   const rest = rules.filter((r) => r.state !== "failed");
-  const reject = (rule: RuleProposal) =>
-    batchPending && REJECTABLE.has(rule.state) ? (
-      <ReviewButton
-        label="Reject rule"
-        step={rejectRule.bind(null, batchId, rule.id)}
-      />
+  const controls = (rule: RuleProposal) =>
+    batchPending && UNDECIDED.has(rule.state) ? (
+      <>
+        <ReviewButton
+          label="Approve rule alone"
+          step={approveRule.bind(null, batchId, rule.id)}
+        />
+        <ReviewButton
+          label="Reject rule"
+          step={rejectRule.bind(null, batchId, rule.id)}
+        />
+      </>
     ) : null;
 
   return (
@@ -35,14 +41,14 @@ export function RuleSections({
       <Section title="Failed rules" isEmpty={failed.length === 0}>
         <ul>
           {failed.map((rule) => (
-            <RuleItem key={rule.id} rule={rule} control={reject(rule)} />
+            <RuleItem key={rule.id} rule={rule} control={controls(rule)} />
           ))}
         </ul>
       </Section>
       <Section title="Rules" isEmpty={rest.length === 0}>
         <ul>
           {rest.map((rule) => (
-            <RuleItem key={rule.id} rule={rule} control={reject(rule)} />
+            <RuleItem key={rule.id} rule={rule} control={controls(rule)} />
           ))}
         </ul>
       </Section>
@@ -60,7 +66,7 @@ export function RuleSections({
   );
 }
 
-function RuleItem({
+export function RuleItem({
   rule,
   control,
 }: {

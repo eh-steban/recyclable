@@ -11,18 +11,28 @@ vi.mock("@/lib/api/client", () => ({
 import {
   fetchBatch,
   fetchBatches,
+  fetchLiveRules,
   sendApproveAlias,
   sendApproveBatch,
+  sendApproveRule,
+  sendProposeCorrection,
   sendRejectAlias,
   sendRejectRule,
+  sendRetireRule,
 } from "@/lib/api/admin";
 import {
   BATCH_ID,
+  SOURCE_URL,
   makeWireAliasProposal,
   makeWireBatchDetail,
   makeWireBatchSummary,
   makeWireRuleProposal,
 } from "@/tests/fixtures/batches";
+import {
+  LIVE_RULE_ID,
+  PLACE_SLUG,
+  makeWireLiveRule,
+} from "@/tests/fixtures/live-rules";
 
 function ok(data: unknown) {
   return { data, error: undefined, response: { ok: true, status: 200 } };
@@ -296,6 +306,238 @@ describe("review steps", () => {
     mockPOST.mockRejectedValue(new TypeError("fetch failed"));
 
     const result = await sendApproveBatch(BATCH_ID);
+
+    expect(result).toEqual({ ok: false, error: "network_error", detail: null });
+  });
+});
+
+describe("fetchLiveRules", () => {
+  beforeEach(() => {
+    mockGET.mockReset();
+  });
+
+  it("translates the place and each current rule", async () => {
+    mockGET.mockResolvedValue(
+      ok({
+        place: "City and County of Denver",
+        rules: [
+          makeWireLiveRule({
+            qualifier: "greasy",
+            steps: ["All items should be empty."],
+            effective_from: "2027-01-01",
+            confidence: "low",
+            extraction_id: null,
+          }),
+        ],
+      }),
+    );
+
+    const live = await fetchLiveRules(PLACE_SLUG);
+
+    expect(mockGET).toHaveBeenCalledWith(
+      "/admin/jurisdictions/{jurisdiction_slug}/rules",
+      { params: { path: { jurisdiction_slug: PLACE_SLUG } } },
+    );
+    expect(live?.place).toBe("City and County of Denver");
+    expect(live?.rules[0]).toEqual({
+      id: LIVE_RULE_ID,
+      material: "aluminum can",
+      materialSlug: "aluminum-cans",
+      qualifier: "greasy",
+      acceptedStatus: "accepted",
+      disposition: "curbside_recycle",
+      quote: "Aluminum beverage cans",
+      sourceUrl: SOURCE_URL,
+      steps: ["All items should be empty."],
+      effectiveFrom: "2027-01-01",
+      confidence: "low",
+      extractionId: null,
+    });
+  });
+
+  it("returns null for a place the backend does not have", async () => {
+    mockGET.mockResolvedValue(refused(404, { error: "not_found" }));
+
+    await expect(fetchLiveRules("nowhere")).resolves.toBeNull();
+  });
+
+  it("throws on a server error", async () => {
+    mockGET.mockResolvedValue(refused(500, { error: "internal_error" }));
+
+    await expect(fetchLiveRules(PLACE_SLUG)).rejects.toThrow(/HTTP 500/);
+  });
+});
+
+describe("rule-by-rule steps", () => {
+  beforeEach(() => {
+    mockPOST.mockReset();
+  });
+
+  it("approves one rule at its route", async () => {
+    mockPOST.mockResolvedValue(ok(makeWireBatchDetail()));
+
+    const result = await sendApproveRule(BATCH_ID, "rule-1");
+
+    expect(result).toEqual({ ok: true });
+    expect(mockPOST).toHaveBeenCalledWith(
+      "/admin/batches/{batch_id}/rules/{rule_id}/approve",
+      { params: { path: { batch_id: BATCH_ID, rule_id: "rule-1" } } },
+    );
+  });
+
+  it("carries rule_not_pending when the rule is already decided", async () => {
+    mockPOST.mockResolvedValue(refused(409, { error: "rule_not_pending" }));
+
+    const result = await sendApproveRule(BATCH_ID, "rule-1");
+
+    expect(result).toEqual({
+      ok: false,
+      error: "rule_not_pending",
+      detail: null,
+    });
+  });
+
+  it("retires a live rule at its route", async () => {
+    mockPOST.mockResolvedValue(
+      ok({ place: "City and County of Denver", rules: [] }),
+    );
+
+    const result = await sendRetireRule(LIVE_RULE_ID);
+
+    expect(result).toEqual({ ok: true });
+    expect(mockPOST).toHaveBeenCalledWith("/admin/rules/{rule_id}/retire", {
+      params: { path: { rule_id: LIVE_RULE_ID } },
+    });
+  });
+
+  it("carries rule_not_current when the rule is already retired", async () => {
+    mockPOST.mockResolvedValue(refused(409, { error: "rule_not_current" }));
+
+    const result = await sendRetireRule(LIVE_RULE_ID);
+
+    expect(result).toEqual({
+      ok: false,
+      error: "rule_not_current",
+      detail: null,
+    });
+  });
+});
+
+describe("sendProposeCorrection", () => {
+  const correction = {
+    acceptedStatus: "accepted" as const,
+    disposition: "curbside_recycle" as const,
+    qualifier: null,
+    effectiveFrom: null,
+    steps: ["Rinse the can."],
+    statedSupport: "Aluminum cans are accepted in the purple cart.",
+  };
+
+  beforeEach(() => {
+    mockPOST.mockReset();
+  });
+
+  it("posts the correction in the wire shape", async () => {
+    mockPOST.mockResolvedValue(
+      ok(makeWireBatchDetail({ origin: "correction" })),
+    );
+
+    await sendProposeCorrection(LIVE_RULE_ID, {
+      ...correction,
+      qualifier: "greasy",
+      effectiveFrom: "2027-01-01",
+    });
+
+    expect(mockPOST).toHaveBeenCalledWith(
+      "/admin/rules/{rule_id}/corrections",
+      {
+        params: { path: { rule_id: LIVE_RULE_ID } },
+        body: {
+          accepted_status: "accepted",
+          disposition: "curbside_recycle",
+          qualifier: "greasy",
+          effective_from: "2027-01-01",
+          steps: ["Rinse the can."],
+          stated_support: "Aluminum cans are accepted in the purple cart.",
+        },
+      },
+    );
+  });
+
+  it("returns the correction batch with its found quote and Jev's read", async () => {
+    mockPOST.mockResolvedValue(
+      ok(
+        makeWireBatchDetail({
+          origin: "correction",
+          rules: [
+            makeWireRuleProposal({
+              quote: "Aluminum cans go in the purple cart",
+              state: "failed",
+              jev_read: {
+                model: "jev-1.13.0",
+                answers: [
+                  { question: "same_meaning", choice: "no", probability: 0.71 },
+                ],
+              },
+              replaces_rule_id: LIVE_RULE_ID,
+            }),
+          ],
+        }),
+      ),
+    );
+
+    const result = await sendProposeCorrection(LIVE_RULE_ID, correction);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.batch.id).toBe(BATCH_ID);
+    expect(result.batch.rules[0].quote).toBe(
+      "Aluminum cans go in the purple cart",
+    );
+    expect(result.batch.rules[0].state).toBe("failed");
+    expect(result.batch.rules[0].jevRead?.answers[0].choice).toBe("no");
+    expect(result.batch.rules[0].replacesRuleId).toBe(LIVE_RULE_ID);
+  });
+
+  it("carries not_anchored when no passage is close to the support", async () => {
+    mockPOST.mockResolvedValue(refused(422, { error: "not_anchored" }));
+
+    const result = await sendProposeCorrection(LIVE_RULE_ID, correction);
+
+    expect(result).toEqual({ ok: false, error: "not_anchored", detail: null });
+  });
+
+  it("carries jev_unavailable when Jev did not answer", async () => {
+    mockPOST.mockResolvedValue(refused(503, { error: "jev_unavailable" }));
+
+    const result = await sendProposeCorrection(LIVE_RULE_ID, correction);
+
+    expect(result).toEqual({
+      ok: false,
+      error: "jev_unavailable",
+      detail: null,
+    });
+  });
+
+  it("reports a body the backend refused as invalid_input", async () => {
+    mockPOST.mockResolvedValue(
+      refused(422, {
+        detail: [{ loc: ["body", "stated_support"], msg: "too short" }],
+      }),
+    );
+
+    const result = await sendProposeCorrection(LIVE_RULE_ID, {
+      ...correction,
+      statedSupport: "",
+    });
+
+    expect(result).toEqual({ ok: false, error: "invalid_input", detail: null });
+  });
+
+  it("reports a network failure as network_error", async () => {
+    mockPOST.mockRejectedValue(new TypeError("fetch failed"));
+
+    const result = await sendProposeCorrection(LIVE_RULE_ID, correction);
 
     expect(result).toEqual({ ok: false, error: "network_error", detail: null });
   });

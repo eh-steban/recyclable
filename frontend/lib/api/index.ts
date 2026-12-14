@@ -28,8 +28,11 @@ export type {
   BatchSummary,
   CatchAllProposal,
   JevRead,
+  LiveRule,
+  LiveRules,
   ParentProposal,
   ReviewResult,
+  RuleCorrection,
   RuleProposal,
 } from "./admin";
-export { fetchBatch, fetchBatches } from "./admin";
+export { fetchBatch, fetchBatches, fetchLiveRules } from "./admin";

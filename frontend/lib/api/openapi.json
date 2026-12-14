@@ -225,7 +225,7 @@
             }
           },
           "409": {
-            "description": "batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict",
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -240,6 +240,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
                 }
               }
             }
@@ -288,7 +298,7 @@
             }
           },
           "409": {
-            "description": "batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict",
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -303,6 +313,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
                 }
               }
             }
@@ -361,7 +381,7 @@
             }
           },
           "409": {
-            "description": "batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict",
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -376,6 +396,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
                 }
               }
             }
@@ -434,7 +464,7 @@
             }
           },
           "409": {
-            "description": "batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict",
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -449,6 +479,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
                 }
               }
             }
@@ -507,7 +547,7 @@
             }
           },
           "409": {
-            "description": "batch_wrong_state, run_not_finished, alias_not_rejected or approval_conflict",
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -522,6 +562,327 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/batches/{batch_id}/rules/{rule_id}/approve": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Approve Rule",
+        "operationId": "approve_rule_admin_batches__batch_id__rules__rule_id__approve_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetailWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/jurisdictions/{jurisdiction_slug}/rules": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Live Rules",
+        "operationId": "live_rules_admin_jurisdictions__jurisdiction_slug__rules_get",
+        "parameters": [
+          {
+            "name": "jurisdiction_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Jurisdiction Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveRulesWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/rules/{rule_id}/retire": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Retire Rule",
+        "operationId": "retire_rule_admin_rules__rule_id__retire_post",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveRulesWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/rules/{rule_id}/corrections": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Propose Correction",
+        "operationId": "propose_correction_admin_rules__rule_id__corrections_post",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleCorrectionWire"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetailWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
                 }
               }
             }
@@ -563,7 +924,11 @@
               "batch_wrong_state",
               "run_not_finished",
               "alias_not_rejected",
-              "approval_conflict"
+              "rule_not_pending",
+              "rule_not_current",
+              "approval_conflict",
+              "not_anchored",
+              "jev_unavailable"
             ],
             "title": "Error"
           },
@@ -1233,6 +1598,120 @@
         "title": "JurisdictionWire",
         "description": "Jurisdiction shape for SEO pages.\n\nRicher than JurisdictionRefWire from answer.md: includes slug for\nin-page link construction."
       },
+      "LiveRuleWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "material": {
+            "type": "string",
+            "title": "Material"
+          },
+          "material_slug": {
+            "type": "string",
+            "title": "Material Slug"
+          },
+          "qualifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualifier"
+          },
+          "accepted_status": {
+            "type": "string",
+            "title": "Accepted Status"
+          },
+          "disposition": {
+            "type": "string",
+            "title": "Disposition"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "effective_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective From"
+          },
+          "confidence": {
+            "type": "string",
+            "title": "Confidence"
+          },
+          "extraction_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraction Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "material",
+          "material_slug",
+          "qualifier",
+          "accepted_status",
+          "disposition",
+          "quote",
+          "source_url",
+          "steps",
+          "effective_from",
+          "confidence",
+          "extraction_id"
+        ],
+        "title": "LiveRuleWire"
+      },
+      "LiveRulesWire": {
+        "properties": {
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/LiveRuleWire"
+            },
+            "type": "array",
+            "title": "Rules"
+          }
+        },
+        "type": "object",
+        "required": [
+          "place",
+          "rules"
+        ],
+        "title": "LiveRulesWire"
+      },
       "MaterialDetailWire": {
         "properties": {
           "id": {
@@ -1354,6 +1833,75 @@
           "state"
         ],
         "title": "ParentProposalWire"
+      },
+      "RuleCorrectionWire": {
+        "properties": {
+          "accepted_status": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "rejected",
+              "conditional",
+              "unknown"
+            ],
+            "title": "Accepted Status"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "curbside_recycle",
+              "dropoff",
+              "compost",
+              "landfill",
+              "hazardous_waste",
+              "donate",
+              "unknown"
+            ],
+            "title": "Disposition"
+          },
+          "qualifier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/_Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effective_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective From"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/_Text"
+            },
+            "type": "array",
+            "title": "Steps",
+            "default": []
+          },
+          "stated_support": {
+            "$ref": "#/components/schemas/_Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "accepted_status",
+          "disposition",
+          "stated_support"
+        ],
+        "title": "RuleCorrectionWire",
+        "description": "The owner's corrected version of a live rule."
       },
       "RuleProposalWire": {
         "properties": {
@@ -1597,6 +2145,10 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "_Text": {
+        "type": "string",
+        "minLength": 1
       }
     }
   }

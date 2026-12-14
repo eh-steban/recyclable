@@ -5,9 +5,14 @@ import { headers } from "next/headers";
 import {
   sendApproveAlias,
   sendApproveBatch,
+  sendApproveRule,
+  sendProposeCorrection,
   sendRejectAlias,
   sendRejectRule,
+  sendRetireRule,
+  type CorrectionResult,
   type ReviewResult,
+  type RuleCorrection,
 } from "@/lib/api/admin";
 import { isLocalHost } from "@/lib/admin/local-host";
 
@@ -52,4 +57,42 @@ export async function approveAlias(
 ): Promise<ReviewResult> {
   await requireLocal();
   return reread(batchId, await sendApproveAlias(batchId, aliasId));
+}
+
+/** Approving a correction changes some place's live rules too. */
+export async function approveRule(
+  batchId: string,
+  ruleId: string,
+): Promise<ReviewResult> {
+  await requireLocal();
+  const result = reread(batchId, await sendApproveRule(batchId, ruleId));
+  if (result.ok) {
+    revalidatePath("/admin/ingestion/rules/[slug]", "page");
+  }
+  return result;
+}
+
+export async function retireRule(
+  slug: string,
+  ruleId: string,
+): Promise<ReviewResult> {
+  await requireLocal();
+  const result = await sendRetireRule(ruleId);
+  if (result.ok) {
+    revalidatePath(`/admin/ingestion/rules/${slug}`);
+  }
+  return result;
+}
+
+/** The old rule stays current until the correction is approved (AC-87). */
+export async function proposeCorrection(
+  ruleId: string,
+  correction: RuleCorrection,
+): Promise<CorrectionResult> {
+  await requireLocal();
+  const result = await sendProposeCorrection(ruleId, correction);
+  if (result.ok) {
+    revalidatePath("/admin/ingestion");
+  }
+  return result;
 }

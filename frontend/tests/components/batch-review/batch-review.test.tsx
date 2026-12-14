@@ -17,11 +17,13 @@ vi.mock("@/app/admin/ingestion/actions", () => ({
   rejectRule: vi.fn(),
   rejectAlias: vi.fn(),
   approveAlias: vi.fn(),
+  approveRule: vi.fn(),
 }));
 
 import {
   approveAlias,
   approveBatch,
+  approveRule,
   rejectAlias,
   rejectRule,
 } from "@/app/admin/ingestion/actions";
@@ -35,6 +37,8 @@ beforeEach(() => {
   vi.mocked(rejectAlias).mockResolvedValue({ ok: true });
   vi.mocked(approveAlias).mockReset();
   vi.mocked(approveAlias).mockResolvedValue({ ok: true });
+  vi.mocked(approveRule).mockReset();
+  vi.mocked(approveRule).mockResolvedValue({ ok: true });
 });
 
 function section(name: string): HTMLElement {
@@ -230,6 +234,88 @@ describe("BatchReview -- rules", () => {
 
     expect(
       screen.queryByRole("button", { name: "Reject rule" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("approves a pending rule alone", async () => {
+    const user = userEvent.setup();
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          rules: [makeRuleProposal({ id: "rule-7", state: "pending" })],
+        })}
+      />,
+    );
+
+    await user.click(
+      within(section("Rules")).getByRole("button", {
+        name: "Approve rule alone",
+      }),
+    );
+
+    expect(approveRule).toHaveBeenCalledWith(BATCH_ID, "rule-7");
+  });
+
+  it("approves a failed rule alone", async () => {
+    const user = userEvent.setup();
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          rules: [makeRuleProposal({ id: "rule-8", state: "failed" })],
+        })}
+      />,
+    );
+
+    await user.click(
+      within(section("Failed rules")).getByRole("button", {
+        name: "Approve rule alone",
+      }),
+    );
+
+    expect(approveRule).toHaveBeenCalledWith(BATCH_ID, "rule-8");
+  });
+
+  it("says the rule is already decided when approval alone is refused", async () => {
+    vi.mocked(approveRule).mockResolvedValue({
+      ok: false,
+      error: "rule_not_pending",
+      detail: null,
+    });
+    const user = userEvent.setup();
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          rules: [makeRuleProposal({ state: "pending" })],
+        })}
+      />,
+    );
+
+    await user.click(
+      within(section("Rules")).getByRole("button", {
+        name: "Approve rule alone",
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /already been decided/i,
+    );
+  });
+
+  it("offers no approve-alone on a decided rule or an approved batch", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          state: "approved",
+          rules: [
+            makeRuleProposal({ id: "rule-1", state: "approved" }),
+            makeRuleProposal({ id: "rule-2", state: "rejected" }),
+          ],
+        })}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Approve rule alone" }),
     ).not.toBeInTheDocument();
   });
 });
