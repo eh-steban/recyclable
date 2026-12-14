@@ -31,7 +31,7 @@ from src.domain.knowledge_base.rule import AcceptedStatus
 
 logger = logging.getLogger(__name__)
 
-EXTRACTION_PROMPT_VERSION: Final = "extract_rules_v2"
+EXTRACTION_PROMPT_VERSION: Final = "extract_rules_v3"
 # The Denver page holds about 90 rules, each with copied notes.
 _MAX_TOKENS: Final = 32_000
 _TIMEOUT_S: Final = 600.0
@@ -54,19 +54,39 @@ Rules
 one rule per line, never two rules from one line and never one rule from \
 two lines. Items a line lists with semicolons are separate lines. A paper \
 list separated by commas makes one rule per item.
+- A line about a whole class of items ("We accept metal containers, such \
+as cans and trays"; "Metal items other than containers are not \
+accepted") is a rule too, beside the rules on the items the source lists \
+in that class: it answers for the items the list does not name. Its \
+material is the class: "metal container" for the first, and the excluded \
+class, "non-container metal", for the second.
+- A line accepting small items that ride on the material its section \
+covers ("Paper clips and labels are accepted" in a cardboard section) is a \
+note: copy it as a step into each rule it covers. It is also one rule per \
+attached item, the one exception to one rule per line: material the \
+attached item, qualifier "attached to <the material it rides on>" \
+("attached to cardboard"), accepted, recycling. When another line on the \
+source says how to handle the loose item, the attachment line is a note \
+only.
 - material: name the material by what it is made of and its form, lower \
 case and singular ("aluminum can", "steel can", "carton", "plastic \
 bottle"). What it held never goes in the material's name; it goes in an \
-alias.
+alias. When a line names its items by examples ("Jars for jam, sauce, and \
+pickles"), the material is the form ("glass jar").
 - material_slug: the materials already stored are listed in the user \
 message, one per line as "slug: name". When the rule is about one of them, \
 give that slug, even when your material name differs from the stored name \
 ("aluminum-cans" for an "aluminum can" rule when "aluminum-cans: Aluminum \
 beverage can" is listed); otherwise null. Never give a slug that is not \
 listed.
-- qualifier: when two lines on the source are about the same material, the \
-words that tell them apart ("up to 5 gallons", "over 5 gallons"); \
-otherwise null.
+- qualifier: when two lines on the source are about the same material, \
+the source's own words that tell them apart, as short as the source allows \
+and lower case ("up to 5 gallons", "over 5 gallons"); otherwise null. What \
+an item held always goes in the material's aliases. It is also the \
+qualifier when it is what tells this line apart from another line on the \
+same material: a single thing held ("Empty vitamin bottles" gives \
+"vitamin"), or the examples a line names, the last two joined by "or" \
+("jam, sauce or pickles").
 - source_wording: the line exactly as the source words it.
 - stated_support: in your own words, what the source says that supports \
 the rule.

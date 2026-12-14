@@ -109,6 +109,24 @@ def test_the_prompt_carries_the_layer_and_the_source_text() -> None:
         "never a rule",
         # D5 and D42: the disposition words.
         "hazardous waste",
+        # D48: an attachment line is a note and one rule per attached item,
+        # unless the source has its own line for the loose item.
+        "copy it as a step into each rule it covers",
+        "one rule per attached item",
+        '"attached to <the material it rides on>"',
+        "When another line on the source says how to handle the loose item",
+        "the attachment line is a note only",
+        # D49: a general line about a class of items is a rule.
+        "line about a whole class of items",
+        "is a rule too, beside the rules on the items",
+        'the excluded class, "non-container metal"',
+        # D43: the qualifier is the source's words, as short as it allows.
+        "the source's own words",
+        "as short as the source allows",
+        "What an item held always goes in the material's aliases",
+        "It is also the qualifier when it is what tells this line apart",
+        '"Empty vitamin bottles" gives "vitamin"',
+        '"jam, sauce or pickles"',
     ],
 )
 def test_the_prompt_states_the_decided_extraction_rules(
@@ -119,8 +137,25 @@ def test_the_prompt_states_the_decided_extraction_rules(
     assert instruction in build_extraction_prompt(request).system
 
 
+@pytest.mark.parametrize(
+    "denver_words",
+    [
+        "Stamps, staples, tape, sticky notes",
+        "Solid Waste",
+        "milk, juice, soda",
+        "plastic containers, like bottles, tubs, jugs",
+        "not containers",
+        "attached to bottles",
+    ],
+)
+def test_the_prompt_stays_general(denver_words: str) -> None:
+    request, _ = _denver_request()
+
+    assert denver_words not in build_extraction_prompt(request).system
+
+
 def test_the_prompt_version_is_pinned() -> None:
-    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v2"
+    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v3"
 
 
 def test_the_prompt_lists_each_stored_material_by_slug_and_name() -> None:
