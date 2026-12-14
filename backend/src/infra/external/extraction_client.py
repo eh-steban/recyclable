@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from src.domain.ingestion.extraction_llm import (
     ExtractedAlias,
+    ExtractedNote,
     ExtractedParent,
     ExtractedRule,
     Extraction,
@@ -31,8 +32,8 @@ from src.domain.knowledge_base.rule import AcceptedStatus
 
 logger = logging.getLogger(__name__)
 
-EXTRACTION_PROMPT_VERSION: Final = "extract_rules_v4"
-# The Denver page holds about 90 rules, each with copied notes.
+EXTRACTION_PROMPT_VERSION: Final = "extract_rules_v5"
+# The Denver page holds about 90 rules.
 _MAX_TOKENS: Final = 32_000
 _TIMEOUT_S: Final = 600.0
 # About 50k tokens: well inside every candidate's context, and it keeps a
@@ -62,10 +63,10 @@ material is the class: "metal container" for the first, and the excluded \
 class, "non-container metal", for the second.
 - A line accepting small items that ride on the material its section \
 covers ("Paper clips and labels are accepted" in a cardboard section) is a \
-note: copy it as a step into each rule it covers. It is also one rule per \
-attached item, the one exception to one rule per line: material the \
-attached item, qualifier "attached to <the material it rides on>" \
-("attached to cardboard"), accepted, recycling. When another line on the \
+note. It is also one rule per attached item, the one exception to one \
+rule per line: material the attached item, qualifier \
+"attached to <the material it rides on>" ("attached to cardboard"), \
+accepted, recycling. When another line on the \
 source says how to handle the loose item, the attachment line is a note \
 only.
 - material: name the material by what it is made of and its form, lower \
@@ -96,14 +97,21 @@ drop-off, hazardous waste, donation or unknown. For a rejected item, use \
 the place the source names; trash when the source tells people to throw \
 out what it does not take; unknown when it names no place, or when the \
 item is dangerous to put in the trash (tanks, light bulbs).
-- steps: each preparation step the source states for the item, in your \
-own words. A note that covers a section or the whole page ("All items \
-should be empty") applies to each rule there: copy the note into the steps \
-of every rule it covers. Such a note, including a size or condition limit \
-("Items smaller than a credit card are too small"), is never a rule of its \
-own: there is no material called "small item".
+- steps: each preparation step the source states for this item, in your \
+own words; never a note.
 - effective_from: the date the source says the rule applies from, as \
 YYYY-MM-DD, or null.
+
+Notes
+- A line that covers a section or the whole page rather than one item \
+("All items should be empty") is a note. List each note once under notes, \
+never in a rule's steps. wording: the line exactly as the source words it. \
+covers: "page" when it covers the whole page; otherwise the heading of the \
+section it covers, exactly as the source words it. A note that covers \
+several sections but not the whole page is listed once per section.
+- A note, including a size or condition limit ("Items smaller than a \
+credit card are too small"), is never a rule of its own: there is no \
+material called "small item".
 
 Aliases
 - Propose the names people would type for each material, drawn from the \
@@ -130,6 +138,7 @@ Reply with one JSON object and nothing else:
 "disposition": "recycling", "steps": ["..."], "effective_from": null}}], \
 "aliases": [{{"alias": "...", "material": "...", "reason": "..."}}], \
 "parent_materials": [{{"name": "...", "children": ["...", "..."]}}], \
+"notes": [{{"wording": "...", "covers": "page"}}], \
 "catch_all": {{"stated_support": "..."}} or null}}
 """
 
@@ -256,10 +265,16 @@ class _CatchAllPayload(_Payload):
     stated_support: str
 
 
+class _NotePayload(_Payload):
+    wording: str
+    covers: str
+
+
 class _ExtractionPayload(_Payload):
     rules: list[_RulePayload]
     aliases: list[_AliasPayload] = []
     parent_materials: list[_ParentPayload] = []
+    notes: list[_NotePayload] = []
     catch_all: _CatchAllPayload | None = None
 
 
@@ -317,6 +332,10 @@ def _to_extraction(payload: _ExtractionPayload) -> Extraction:
             payload.catch_all.stated_support
             if payload.catch_all is not None
             else None
+        ),
+        notes=tuple(
+            ExtractedNote(wording=note.wording, covers=note.covers)
+            for note in payload.notes
         ),
     )
 
@@ -395,11 +414,12 @@ class AnthropicExtractionClient:
         )
         logger.info(
             "extract: done model=%s rules=%d aliases=%d parents=%d"
-            + " catch_all=%s duration_s=%.1f",
+            + " notes=%d catch_all=%s duration_s=%.1f",
             self._model_id,
             len(extraction.rules),
             len(extraction.aliases),
             len(extraction.parents),
+            len(extraction.notes),
             extraction.catch_all is not None,
             time.monotonic() - started,
         )

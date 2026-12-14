@@ -9,13 +9,14 @@ same proposal; the outage window and its 24-hour cap follow D41.
 
 import dataclasses
 import logging
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Final
 
 from src.domain.exceptions import DomainError
 from src.domain.ingestion.anchoring import (
     ANCHOR_MIN_RATIO,
+    WORDING_MIN_RATIO,
     Passage,
     SourcePassages,
 )
@@ -29,6 +30,7 @@ from src.domain.ingestion.jev import (
     JevRead,
     JevUnavailable,
 )
+from src.domain.ingestion.notes import AnchoredNote, anchor_notes, with_notes
 from src.domain.ingestion.proposals import (
     AliasProposal,
     AliasProposalState,
@@ -158,13 +160,27 @@ def _quote(
     return None if passage is None else passage.text
 
 
+def _rule_passage(
+    passages: SourcePassages, rule: RuleProposal, min_ratio: float
+) -> Passage | None:
+    """D51: the line the rule's source wording is, when it is on the page;
+    else the passage its stated support rewords."""
+    wording = passages.best(rule.source_wording)
+    if wording is not None and wording.ratio >= WORDING_MIN_RATIO:
+        return wording.passage
+    return passages.anchor(rule.stated_support, min_ratio)
+
+
 def anchor_rule(
     passages: SourcePassages,
     rule: RuleProposal,
     min_ratio: float = ANCHOR_MIN_RATIO,
+    *,
+    notes: Sequence[AnchoredNote] = (),
 ) -> tuple[RuleProposal, Passage] | None:
-    """The rule quoted from its passage, steps too, or None if invented."""
-    passage = passages.anchor(rule.stated_support, min_ratio)
+    """The rule quoted from its passage, steps too, and given the notes
+    covering it (D52); or None if invented."""
+    passage = _rule_passage(passages, rule, min_ratio)
     if passage is None:
         return None
     steps = tuple(
@@ -174,7 +190,7 @@ def anchor_rule(
         for step in rule.steps
     )
     anchored = dataclasses.replace(rule, quote=passage.text, steps=steps)
-    return anchored, passage
+    return with_notes(anchored, passage, notes), passage
 
 
 def rule_state(
@@ -269,6 +285,7 @@ class VerificationLoop:
         self._outage_since = None
         proposed = BatchProposals.from_extraction(extraction)
         passages = SourcePassages(source_text)
+        notes = anchor_notes(passages, extraction.notes, self._anchor_min_ratio)
         order = {rule.id: n for n, rule in enumerate(proposed.rules)}
         kept: list[RuleProposal] = []
         dropped: list[RuleProposal] = []
@@ -276,7 +293,9 @@ class VerificationLoop:
         while queue:
             rejected: list[RuleProposal] = []
             for rule in queue:
-                anchored = anchor_rule(passages, rule, self._anchor_min_ratio)
+                anchored = anchor_rule(
+                    passages, rule, self._anchor_min_ratio, notes=notes
+                )
                 if anchored is None:
                     dropped.append(
                         dataclasses.replace(

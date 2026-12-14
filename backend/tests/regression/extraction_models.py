@@ -10,8 +10,11 @@ import json
 from dataclasses import dataclass
 from datetime import date
 
+from pydantic import TypeAdapter
+
 from src.domain.ingestion.anchoring import SourcePassages
 from src.domain.ingestion.extraction_llm import DISPOSITION_WORDS, Extraction
+from src.domain.ingestion.notes import anchor_notes
 from src.domain.ingestion.proposals import RuleProposal
 from src.domain.ingestion.verification import anchor_rule
 from tests.regression.extraction_scoring import (
@@ -28,6 +31,7 @@ from tests.regression.extraction_scoring import (
 from tests.regression.extraction_set import ExtractionSet
 
 _WORDS = {disposition: word for word, disposition in DISPOSITION_WORDS.items()}
+_SAVED: TypeAdapter[Extraction] = TypeAdapter(Extraction)
 
 
 def scored_output(
@@ -85,13 +89,15 @@ def score_model_output(
     source_text: str,
 ) -> ExtractionReport:
     """One model's extraction scored as a run would keep it: each rule and
-    step quoted from the passage anchoring finds, so steps are scored too.
-    A rule anchoring finds no passage for keeps its source wording."""
+    step quoted from the passage anchoring finds, and the notes covering it
+    copied into its steps, so steps are scored too. A rule anchoring finds
+    no passage for keeps its source wording."""
     passages = SourcePassages(source_text)
+    notes = anchor_notes(passages, extraction.notes)
     rules: list[ScoredRule] = []
     for extracted in extraction.rules:
         rule = RuleProposal.from_extracted(extracted)
-        anchored = anchor_rule(passages, rule)
+        anchored = anchor_rule(passages, rule, notes=notes)
         rules.append(
             scored_proposal(
                 source_url, rule if anchored is None else anchored[0]
@@ -99,6 +105,24 @@ def score_model_output(
         )
     _, aliases = scored_output(extraction, source_url)
     return score_extraction(extraction_set, rules, aliases)
+
+
+def saved_extraction(saved: str) -> Extraction:
+    """An extraction as the live eval saves it; an output saved before
+    prompt v5 has no notes."""
+    return _SAVED.validate_json(saved)
+
+
+def rescore_saved_output(
+    extraction_set: ExtractionSet,
+    saved: str,
+    source_url: str,
+    source_text: str,
+) -> ExtractionReport:
+    """A saved output scored again offline, as `score_model_output` would."""
+    return score_model_output(
+        extraction_set, saved_extraction(saved), source_url, source_text
+    )
 
 
 def for_source(extraction_set: ExtractionSet, url: str) -> ExtractionSet:

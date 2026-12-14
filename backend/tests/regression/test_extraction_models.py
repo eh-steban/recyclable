@@ -1,8 +1,11 @@
 """Offline checks of the per-model extraction report (no model call)."""
 
+import dataclasses
+import json
 from dataclasses import replace
 from datetime import date
 
+from src.domain.ingestion.extraction_llm import ExtractedNote, Extraction
 from src.domain.ingestion.model_choice import (
     HAIKU_MODEL_ID,
     OPUS_MODEL_ID,
@@ -15,6 +18,8 @@ from tests.regression.extraction_models import (
     ModelResult,
     for_source,
     model_report,
+    rescore_saved_output,
+    saved_extraction,
     score_model_output,
     scored_output,
     scored_proposal,
@@ -153,3 +158,93 @@ def test_the_report_names_the_models_that_cleared_the_bar() -> None:
     )
 
     assert models_clearing_bar(report) == frozenset({OPUS_MODEL_ID})
+
+
+_METALS_NOTE = "All items should be empty and free of food residue."
+
+
+def _without_step(extraction: Extraction, step: str) -> Extraction:
+    return replace(
+        extraction,
+        rules=tuple(
+            replace(rule, steps=tuple(s for s in rule.steps if s != step))
+            for rule in extraction.rules
+        ),
+    )
+
+
+def test_a_listed_note_is_scored_in_each_rule_it_covers() -> None:
+    denver_set = for_source(load_extraction_set(), DENVER_PAGE)
+    copied = denver_page_extraction()
+    listed = replace(
+        _without_step(copied, _METALS_NOTE),
+        notes=(ExtractedNote(_METALS_NOTE, covers="Metals. Accepted"),),
+    )
+    unlisted = _without_step(copied, _METALS_NOTE)
+
+    report = score_model_output(denver_set, listed, DENVER_PAGE, _denver_text())
+
+    assert report == score_model_output(
+        denver_set, copied, DENVER_PAGE, _denver_text()
+    )
+    assert report != score_model_output(
+        denver_set, unlisted, DENVER_PAGE, _denver_text()
+    )
+
+
+# A rule as prompt v4's eval run saved it: no notes, the code's enum values.
+_SAVED_V4 = {
+    "rules": [
+        {
+            "material": "aluminum can",
+            "source_wording": "Aluminum beverage cans",
+            "stated_support": "Aluminum beverage cans are accepted.",
+            "accepted_status": "accepted",
+            "disposition": "curbside_recycle",
+            "steps": [_METALS_NOTE],
+            "effective_from": None,
+            "qualifier": None,
+            "material_slug": None,
+        }
+    ],
+    "aliases": [
+        {"material": "aluminum can", "alias": "soda can", "reason": "Soda."}
+    ],
+    "parents": [{"name": "metal can", "children": ["aluminum can"]}],
+    "catch_all": None,
+}
+
+
+def test_a_saved_output_without_notes_loads_with_none() -> None:
+    extraction = saved_extraction(json.dumps(_SAVED_V4))
+
+    [rule] = extraction.rules
+    assert rule.material == "aluminum can"
+    assert rule.steps == (_METALS_NOTE,)
+    assert extraction.notes == ()
+    assert extraction.parents[0].children == ("aluminum can",)
+
+
+def test_a_saved_output_round_trips_as_the_live_eval_writes_it() -> None:
+    extraction = replace(
+        denver_page_extraction(),
+        notes=(ExtractedNote(_METALS_NOTE, covers="Metals. Accepted"),),
+    )
+    saved = json.dumps(dataclasses.asdict(extraction), default=str)
+
+    assert saved_extraction(saved) == extraction
+
+
+def test_a_saved_output_is_rescored_as_a_run_would_store_it() -> None:
+    denver_set = for_source(load_extraction_set(), DENVER_PAGE)
+    extraction = denver_page_extraction()
+    saved = json.dumps(dataclasses.asdict(extraction), default=str)
+
+    report = rescore_saved_output(
+        denver_set, saved, DENVER_PAGE, _denver_text()
+    )
+
+    assert report == score_model_output(
+        denver_set, extraction, DENVER_PAGE, _denver_text()
+    )
+    assert report.clears_bar

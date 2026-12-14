@@ -1,13 +1,15 @@
 """The verification loop: anchoring, Jev's reads, retries and outages."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from src.domain.ingestion.anchoring import SourcePassages
 from src.domain.ingestion.extraction_llm import (
     ExtractedAlias,
+    ExtractedNote,
     ExtractedParent,
     ExtractedRule,
     Extraction,
@@ -25,6 +27,7 @@ from src.domain.ingestion.verification import (
     RULE_QUESTIONS,
     JevOutageError,
     VerificationLoop,
+    anchor_rule,
 )
 from src.domain.knowledge_base.rule import AcceptedStatus, Disposition
 from tests.utils.fakes.jev_judge import JEV_TEST_MODEL, FakeJevJudge, no, yes
@@ -79,12 +82,14 @@ def _extraction(
     *rules: ExtractedRule,
     aliases: tuple[ExtractedAlias, ...] = (),
     catch_all: str | None = None,
+    notes: tuple[ExtractedNote, ...] = (),
 ) -> Extraction:
     return Extraction(
         rules=rules,
         aliases=aliases,
         parents=(ExtractedParent("metal can", ("aluminum can", "steel can")),),
         catch_all=catch_all,
+        notes=notes,
     )
 
 
@@ -166,6 +171,81 @@ def test_a_copied_note_is_anchored_to_the_notes_own_passage() -> None:
 
     [step] = _only(proposals.rules).steps
     assert step.quote == _NOTE
+
+
+def _books(wording: str = "Books") -> RuleProposal:
+    return RuleProposal.from_extracted(
+        ExtractedRule(
+            material="book",
+            source_wording=wording,
+            stated_support="Books are not accepted",
+            accepted_status=AcceptedStatus.REJECTED,
+            disposition=Disposition.LANDFILL,
+        )
+    )
+
+
+_PAPER_NOT_ACCEPTED = (
+    "Paper. Not Accepted: Paper towels and napkins; Wrapping paper; Books;"
+    + " Plastic or wax-line to-go containers."
+)
+
+
+def test_a_rule_anchors_on_its_source_wording_not_its_sections_header() -> None:
+    anchored = anchor_rule(SourcePassages(_PAPER_NOT_ACCEPTED), _books())
+
+    assert anchored is not None
+    rule, passage = anchored
+    assert rule.quote == "Books"
+    assert passage.text == "Books"
+
+
+def test_a_rule_whose_wording_is_not_on_the_page_anchors_on_its_support() -> (
+    None
+):
+    passages = SourcePassages(_PAPER_NOT_ACCEPTED)
+    support = passages.best("Books are not accepted")
+    assert support is not None
+
+    anchored = anchor_rule(passages, _books("Hardcover and paperback books"))
+
+    assert anchored is not None
+    assert anchored[1] == support.passage
+
+
+def test_jev_reads_the_notes_copied_into_a_rule() -> None:
+    judge = FakeJevJudge()
+    rule = replace(_steel_can(), steps=())
+    note = ExtractedNote(_NOTE, covers="Metals. Accepted")
+
+    proposals = _Run().verify(judge, _extraction(rule, notes=(note,)))
+
+    [step] = _only(proposals.rules).steps
+    assert step.quote == _NOTE
+    [call] = judge.calls
+    assert call.state["notes"] == _NOTE
+    assert _NOTE.casefold() in call.state["rule"].casefold()
+
+
+def test_a_note_reaches_a_rule_extracted_again() -> None:
+    verdicts = iter([no] * len(RULE_QUESTIONS) + [yes] * len(RULE_QUESTIONS))
+
+    def no_then_yes(state: Mapping[str, str], key: str) -> JevAnswer:
+        return next(verdicts)(state, key)
+
+    judge = FakeJevJudge(no_then_yes)
+    rule = replace(_steel_can(), steps=())
+    run = _Run()
+    run.reextractions.append(_extraction(rule))
+
+    proposals = run.verify(
+        judge,
+        _extraction(rule, notes=(ExtractedNote(_NOTE, covers="page"),)),
+    )
+
+    [step] = _only(proposals.rules).steps
+    assert step.quote == _NOTE
+    assert [call.state["notes"] for call in judge.calls] == [_NOTE, _NOTE]
 
 
 # -- Jev's read (AC-06, AC-39, AC-40) -----------------------------------------
@@ -391,7 +471,12 @@ def test_a_re_extracted_version_close_to_no_passage_is_dropped() -> None:
     judge = FakeJevJudge(no)
     run = _Run()
     run.reextractions.append(
-        _extraction(_steel_can("Steel cans go to the scrap yard on Fridays."))
+        _extraction(
+            replace(
+                _steel_can("Steel cans go to the scrap yard on Fridays."),
+                source_wording="Steel cans: scrap yard, Fridays",
+            )
+        )
     )
 
     proposals = run.verify(judge, _extraction(_steel_can()))

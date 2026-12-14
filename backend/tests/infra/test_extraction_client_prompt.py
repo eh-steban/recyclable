@@ -103,15 +103,18 @@ def test_the_prompt_carries_the_layer_and_the_source_text() -> None:
         "what it is made of and its form",
         # D28: one line, one rule.
         "one rule per line",
-        # D30: notes copied into every rule they cover.
-        "copy the note into the steps of every rule it covers",
+        # D52: each note listed once, verbatim, with what it covers.
+        "List each note once under notes",
+        "the line exactly as the source words it",
+        '"page" when it covers the whole page',
+        "never in a rule's steps",
         # D31: the catch-all line is never a rule.
         "never a rule",
         # D5 and D42: the disposition words.
         "hazardous waste",
         # D48: an attachment line is a note and one rule per attached item,
         # unless the source has its own line for the loose item.
-        "copy it as a step into each rule it covers",
+        "the attachment line is a note",
         "one rule per attached item",
         '"attached to <the material it rides on>"',
         "When another line on the source says how to handle the loose item",
@@ -157,7 +160,13 @@ def test_the_prompt_stays_general(denver_words: str) -> None:
 
 
 def test_the_prompt_version_is_pinned() -> None:
-    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v4"
+    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v5"
+
+
+def test_the_prompt_no_longer_asks_the_model_to_copy_notes() -> None:
+    request, _ = _denver_request()
+
+    assert "copy" not in build_extraction_prompt(request).system
 
 
 def test_the_prompt_lists_each_stored_material_by_slug_and_name() -> None:

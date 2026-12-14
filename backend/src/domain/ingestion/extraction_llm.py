@@ -25,6 +25,9 @@ DISPOSITION_WORDS: Final[Mapping[str, Disposition]] = {
 }
 
 
+NOTE_COVERS_PAGE: Final = "page"
+
+
 def disposition_from_word(word: str) -> Disposition:
     try:
         return DISPOSITION_WORDS[word]
@@ -114,12 +117,28 @@ class ExtractedParent:
 
 
 @dataclass(frozen=True, slots=True)
+class ExtractedNote:
+    """A line covering a section or the whole page, listed once (D52).
+
+    `covers` is NOTE_COVERS_PAGE or the heading of the section it covers.
+    """
+
+    wording: str
+    covers: str
+
+    def __post_init__(self) -> None:
+        _require(self.wording, "wording")
+        _require(self.covers, "covers")
+
+
+@dataclass(frozen=True, slots=True)
 class Extraction:
     rules: tuple[ExtractedRule, ...]
     aliases: tuple[ExtractedAlias, ...]
     parents: tuple[ExtractedParent, ...]
     # The stated support for the source's catch-all line (D31), if any.
     catch_all: str | None
+    notes: tuple[ExtractedNote, ...] = ()
 
 
 class ExtractionLLM(Protocol):

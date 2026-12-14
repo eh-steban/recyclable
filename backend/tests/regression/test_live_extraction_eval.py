@@ -38,6 +38,7 @@ from src.domain.ingestion.model_choice import (
     choose_extraction_model,
     models_clearing_bar,
 )
+from src.domain.ingestion.notes import anchor_notes
 from src.domain.ingestion.proposals import RuleProposal
 from src.domain.ingestion.registered_source import SourceLayer
 from src.domain.ingestion.verification import (
@@ -141,12 +142,13 @@ def _judge_source(
         )
     )
     passages = SourcePassages(source.text)
+    notes = anchor_notes(passages, extraction.notes)
     judged: list[JudgedRule] = []
     for extracted in extraction.rules:
         rule = RuleProposal.from_extracted(extracted)
         best = passages.best(rule.stated_support)
         ratio = 0.0 if best is None else best.ratio
-        anchored = anchor_rule(passages, rule)
+        anchored = anchor_rule(passages, rule, notes=notes)
         if anchored is None:
             judged.append(
                 JudgedRule(scored_proposal(source.url, rule), ratio, None)

@@ -8,6 +8,7 @@ import pytest
 
 from src.domain.ingestion.extraction_llm import (
     ExtractedAlias,
+    ExtractedNote,
     ExtractedParent,
     ExtractionError,
     ExtractionRequest,
@@ -113,6 +114,26 @@ def test_a_reply_with_no_catch_all_proposes_none() -> None:
     assert extraction.catch_all is None
 
 
+def test_a_reply_lists_each_note_once_with_what_it_covers() -> None:
+    notes = [
+        {"wording": "All items should be empty.", "covers": "Metals. Accepted"},
+        {"wording": "Items under 2 inches are too small.", "covers": "page"},
+    ]
+
+    extraction = _client(json.dumps(_reply(notes=notes))).extract(_REQUEST)
+
+    assert extraction.notes == (
+        ExtractedNote("All items should be empty.", "Metals. Accepted"),
+        ExtractedNote("Items under 2 inches are too small.", "page"),
+    )
+
+
+def test_a_reply_without_notes_has_none() -> None:
+    extraction = _client(json.dumps(_reply())).extract(_REQUEST)
+
+    assert extraction.notes == ()
+
+
 def test_d5_words_map_to_the_code_dispositions() -> None:
     payload = _reply(
         rules=[
@@ -183,6 +204,8 @@ def test_d5_words_map_to_the_code_dispositions() -> None:
                 ]
             )
         ),
+        json.dumps(_reply(notes=[{"wording": " ", "covers": "page"}])),
+        json.dumps(_reply(notes=[{"wording": "Rinse items."}])),
     ],
     ids=[
         "prose",
@@ -191,6 +214,8 @@ def test_d5_words_map_to_the_code_dispositions() -> None:
         "unknown-disposition",
         "blank-material",
         "childless-parent",
+        "blank-note",
+        "note-covering-nothing",
     ],
 )
 def test_an_unusable_reply_is_an_extraction_error(text: str) -> None:

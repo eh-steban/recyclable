@@ -19,6 +19,8 @@ from src.domain.quote_normalize import normalize
 
 # TODO: verify -- Task 3.5 sets it from the eval run's calibration.
 ANCHOR_MIN_RATIO: Final = 0.6
+# A rule's source wording this close to a passage is on the page (D51).
+WORDING_MIN_RATIO: Final = 0.9
 MAX_RUN_LINES: Final = 3
 # A window over this many characters keeps to the neighbouring lines of
 # the prompt's sense, and is cut to this length where those run long, so
@@ -173,6 +175,23 @@ class SourcePassages:
         if found is None or found.ratio < min_ratio:
             return None
         return found.passage
+
+    def section(self, heading: str) -> tuple[Passage, ...]:
+        """The lines that begin with the heading, as a word or more.
+
+        The reader sets a section on one line led by its heading
+        ("Metals. Not Accepted: Scrap metal; ..."), so "Metals" is the
+        lines of both "Metals. Accepted" and "Metals. Not Accepted".
+        """
+        key = _key(heading.strip(_TRIM))
+        if not key:
+            return ()
+        return tuple(
+            line
+            for line in self._lines
+            if (found := _key(line.text)).startswith(key)
+            and not found[len(key) : len(key) + 1].isalnum()
+        )
 
     def window(self, passage: Passage) -> str:
         """The passage's lines and one line on each side (D13)."""

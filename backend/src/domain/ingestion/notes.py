@@ -1,0 +1,75 @@
+"""Notes: lines that cover a section or the whole page (D52).
+
+The model lists each note once; code anchors it and copies it into the
+steps of every rule it covers, before Jev reads the rule (D30). A note
+covers the page, or the rules whose passage lies in a line its section
+heading leads (`SourcePassages.section`).
+"""
+
+import dataclasses
+import logging
+from collections.abc import Iterable
+from dataclasses import dataclass
+
+from src.domain.ingestion.anchoring import (
+    ANCHOR_MIN_RATIO,
+    Passage,
+    SourcePassages,
+)
+from src.domain.ingestion.extraction_llm import NOTE_COVERS_PAGE, ExtractedNote
+from src.domain.ingestion.proposals import ProposedStep, RuleProposal
+from src.domain.knowledge_base.rule import AcceptedStatus
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class AnchoredNote:
+    wording: str
+    passage: Passage
+    # The lines of the section it covers; None when it covers the page.
+    section: tuple[Passage, ...] | None
+
+    def covers(self, passage: Passage) -> bool:
+        if self.section is None:
+            return True
+        return any(
+            line.start <= passage.start < line.end for line in self.section
+        )
+
+
+def anchor_notes(
+    passages: SourcePassages,
+    notes: Iterable[ExtractedNote],
+    min_ratio: float = ANCHOR_MIN_RATIO,
+) -> tuple[AnchoredNote, ...]:
+    """Each note on its own passage; a note close to none is left out."""
+    anchored: list[AnchoredNote] = []
+    for note in notes:
+        passage = passages.anchor(note.wording, min_ratio)
+        if passage is None:
+            logger.warning("notes: no passage for note %r", note.wording)
+            continue
+        page = note.covers.strip().casefold() == NOTE_COVERS_PAGE
+        section = None if page else passages.section(note.covers)
+        if section == ():
+            logger.warning("notes: no section headed %r", note.covers)
+        anchored.append(AnchoredNote(note.wording, passage, section))
+    return tuple(anchored)
+
+
+def with_notes(
+    rule: RuleProposal, passage: Passage, notes: Iterable[AnchoredNote]
+) -> RuleProposal:
+    """The rule, its steps followed by each note covering its passage. A
+    rejected rule takes no notes: nothing is prepared for a bin that does
+    not take it."""
+    if rule.accepted_status is AcceptedStatus.REJECTED:
+        return rule
+    steps = list(rule.steps)
+    quoted = {step.quote for step in steps}
+    for note in notes:
+        if note.covers(passage) and note.passage.text not in quoted:
+            steps.append(ProposedStep(note.wording, note.passage.text))
+            quoted.add(note.passage.text)
+    return dataclasses.replace(rule, steps=tuple(steps))
