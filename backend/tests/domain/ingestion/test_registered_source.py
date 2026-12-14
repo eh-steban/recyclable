@@ -8,6 +8,7 @@ from src.domain.ingestion.registered_source import (
     RegisteredSource,
     RegisteredSourceId,
     SourceLayer,
+    page_numbers,
 )
 from src.domain.knowledge_base.jurisdiction import JurisdictionId
 
@@ -62,3 +63,10 @@ def test_a_page_range_is_accepted(pages: str) -> None:
 def test_a_malformed_page_range_is_refused(pages: str) -> None:
     with pytest.raises(ValueError, match="pages"):
         _ = _source(pages=pages)
+
+
+@pytest.mark.parametrize(
+    ("pages", "numbers"), [("102-106", [102, 103, 104, 105, 106]), ("7", [7])]
+)
+def test_a_page_range_names_its_pages(pages: str, numbers: list[int]) -> None:
+    assert list(page_numbers(pages)) == numbers

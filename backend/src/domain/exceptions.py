@@ -124,3 +124,24 @@ class RuleNotCurrentError(DomainError):
 
 class ApprovalConflictError(DomainError):
     """Approval would leave two current rules on one key (INV-DATA-002)."""
+
+
+class PlaceParentLoopError(DomainError):
+    """A place's parent is the place itself or a place beneath it (TR-19)."""
+
+    def __init__(self, slug: str, parent_slug: str) -> None:
+        super().__init__(
+            f"{parent_slug} cannot be the parent of {slug}: it is {slug}"
+            + " or a place beneath it"
+        )
+
+
+class SourceLayerPlaceError(DomainError):
+    """A state-layer source registered to a place that is not a state
+    (TR-20, INV-PROD-002)."""
+
+    def __init__(self, url: str, place_slug: str, place_type: str) -> None:
+        super().__init__(
+            f"{url} is a state-layer source; {place_slug} is a {place_type},"
+            + " not a state: register it to the state"
+        )

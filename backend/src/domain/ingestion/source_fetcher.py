@@ -48,4 +48,8 @@ class SourceFetcher(Protocol):
 
 
 class SourceReader(Protocol):
-    def read(self, fetched: SourceFetchResult) -> SourceReading: ...
+    def read(
+        self, fetched: SourceFetchResult, pages: str | None = None
+    ) -> SourceReading:
+        """`pages`, a range like 102-106, limits a PDF to those pages."""
+        ...

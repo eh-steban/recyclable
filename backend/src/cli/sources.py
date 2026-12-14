@@ -26,6 +26,7 @@ from src.application.register_source import (
 from src.domain.exceptions import (
     EntityNotFoundError,
     SourceDocumentPlaceConflictError,
+    SourceLayerPlaceError,
 )
 from src.domain.ingestion.registered_source import (
     RegisteredSource,
@@ -104,6 +105,7 @@ def main(argv: list[str] | None = None) -> None:
     except (
         EntityNotFoundError,
         SourceDocumentPlaceConflictError,
+        SourceLayerPlaceError,
         ValueError,
     ) as exc:
         print(f"Error: {exc}", file=sys.stderr)

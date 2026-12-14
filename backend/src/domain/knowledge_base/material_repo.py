@@ -19,6 +19,10 @@ class MaterialRepo(Repo[Material, MaterialId], Protocol):
 
     def all_materials(self) -> list[Material]: ...
 
+    def find_with_current_rule(self) -> list[Material]:
+        """The materials at least one current rule is about."""
+        ...
+
     def save_alias(self, alias: MaterialAlias) -> None:
         """Store the alias; an alias the material already has is kept,
         taking the alias's proposal only when it had none."""

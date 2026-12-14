@@ -65,8 +65,12 @@ class Jurisdiction:
     supported_status: SupportedStatus
     created_at: datetime
     updated_at: datetime
+    # The place whose layer this one sits on, e.g. Colorado for Denver.
+    parent_id: JurisdictionId | None = None
 
     def __post_init__(self) -> None:
+        if self.parent_id == self.id:
+            raise ValueError("a place cannot be its own parent")
         if len(self.country) != 2:  # noqa: PLR2004
             raise ValueError(
                 f"country must be a 2-character ISO code, got: {self.country!r}"

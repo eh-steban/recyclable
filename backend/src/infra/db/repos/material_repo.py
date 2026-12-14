@@ -15,6 +15,7 @@ from src.domain.knowledge_base.material import (
 )
 from src.infra.db.models.material import MaterialORM
 from src.infra.db.models.material_alias import MaterialAliasORM
+from src.infra.db.models.rule import RuleORM
 from src.infra.db.repos._exceptions import translate_repo_exceptions
 
 logger = logging.getLogger(__name__)
@@ -127,6 +128,19 @@ class PgMaterialRepo:
     def all_materials(self) -> list[Material]:
         logger.debug("all_materials")
         stmt = select(MaterialORM)
+        rows = self._session.execute(stmt).scalars().all()
+        return [self._to_domain(row) for row in rows]
+
+    def find_with_current_rule(self) -> list[Material]:
+        logger.debug("find_with_current_rule")
+        current = select(RuleORM.material_id).where(
+            RuleORM.superseded_by.is_(None), RuleORM.retired_at.is_(None)
+        )
+        stmt = (
+            select(MaterialORM)
+            .where(MaterialORM.id.in_(current))
+            .order_by(MaterialORM.slug)
+        )
         rows = self._session.execute(stmt).scalars().all()
         return [self._to_domain(row) for row in rows]
 

@@ -21,14 +21,25 @@ from tests.regression.extraction_models import (
     rescore_saved_output,
     saved_extraction,
     score_model_output,
+    score_model_outputs,
     scored_output,
     scored_proposal,
 )
-from tests.regression.extraction_scoring import score_extraction
+from tests.regression.extraction_scoring import (
+    ExtractedAlias as ScoredAlias,
+)
+from tests.regression.extraction_scoring import (
+    ExtractedRule as ScoredRule,
+)
+from tests.regression.extraction_scoring import (
+    ExtractionReport,
+    score_extraction,
+)
 from tests.regression.extraction_set import load_extraction_set
 from tests.utils.fakes.extraction_llm import (
     DENVER_PAGE,
     denver_page_extraction,
+    source_extraction,
 )
 
 
@@ -111,7 +122,7 @@ def test_a_model_whose_steps_match_no_passage_is_never_chosen() -> None:
     assert entry["clears_bar"] is False
     stored = model_report(
         [ModelResult(HAIKU_MODEL_ID, report)],
-        source_url=DENVER_PAGE,
+        sources=[DENVER_PAGE],
         prompt_version="extract_rules_v4",
         scored_on=date(2026, 12, 14),
     )
@@ -152,7 +163,7 @@ def test_the_report_names_the_models_that_cleared_the_bar() -> None:
             ModelResult("claude-sonnet-5-5", None, error="reply was not JSON"),
             ModelResult(OPUS_MODEL_ID, passing),
         ],
-        source_url=DENVER_PAGE,
+        sources=[DENVER_PAGE],
         prompt_version="extract_rules_v1",
         scored_on=date(2026, 12, 13),
     )
@@ -248,3 +259,72 @@ def test_a_saved_output_is_rescored_as_a_run_would_store_it() -> None:
         denver_set, extraction, DENVER_PAGE, _denver_text()
     )
     assert report.clears_bar
+
+
+def _all_sources_report() -> ExtractionReport:
+    """Every eval source's expected output, scored unanchored as one
+    model's output."""
+    extraction_set = load_extraction_set()
+    rules: list[ScoredRule] = []
+    aliases: list[ScoredAlias] = []
+    for source in extraction_set.sources:
+        source_rules, source_aliases = scored_output(
+            source_extraction(source.url), source.url
+        )
+        rules.extend(source_rules)
+        aliases.extend(source_aliases)
+    return score_extraction(extraction_set, rules, aliases)
+
+
+def test_all_three_sources_scored_against_themselves_clear_the_bar() -> None:
+    extraction_set = load_extraction_set()
+
+    report = _all_sources_report()
+
+    assert len(extraction_set.sources) == 3
+    assert report.found.total == len(extraction_set.rules)
+    assert report.invented == ()
+    assert report.missed_ids == ()
+    assert report.clears_bar
+
+
+def test_a_model_s_outputs_are_scored_against_every_source_s_cases() -> None:
+    extraction_set = load_extraction_set()
+    outputs = [
+        (source.url, source.text, source_extraction(source.url))
+        for source in extraction_set.sources
+    ]
+
+    report = score_model_outputs(extraction_set, outputs)
+
+    assert report.found.total == len(extraction_set.rules)
+    assert report.anchored.total == sum(
+        len(extraction.rules) for _, _, extraction in outputs
+    )
+    assert {r.source for r in report.invented} <= {
+        s.url for s in extraction_set.sources
+    }
+
+
+def test_the_cheapest_model_clearing_the_full_set_is_chosen() -> None:
+    extraction_set = load_extraction_set()
+    passing = _all_sources_report()
+    failing = score_model_outputs(extraction_set, [])
+
+    report = model_report(
+        [
+            ModelResult(HAIKU_MODEL_ID, failing),
+            ModelResult(SONNET_MODEL_ID, passing),
+            ModelResult(OPUS_MODEL_ID, passing),
+        ],
+        sources=[s.url for s in extraction_set.sources],
+        prompt_version="extract_rules_v7",
+        scored_on=date(2026, 12, 14),
+    )
+
+    assert json.loads(report)["sources"] == [
+        s.url for s in extraction_set.sources
+    ]
+    assert choose_extraction_model(models_clearing_bar(report)) == (
+        SONNET_MODEL_ID
+    )

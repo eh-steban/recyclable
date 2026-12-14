@@ -9,6 +9,7 @@ rule without its extraction record or source loads nothing (TR-17,
 INV-DATA-001).
 """
 
+import dataclasses
 import json
 import logging
 import uuid
@@ -35,6 +36,7 @@ from src.domain.ingestion.registered_source import (
     RegisteredSource,
     SourceLayer,
 )
+from src.domain.knowledge_base.jurisdiction import JurisdictionType
 from src.domain.knowledge_base.material import (
     MaterialAlias,
     MaterialCategory,
@@ -462,3 +464,35 @@ def test_lines_told_apart_by_qualifier_come_back_from_the_file(
     assert {
         (r.qualifier, r.extraction_id) for r in _current_rules(db_engine)
     } == {(line.qualifier, line.id) for line in lines}
+
+
+@pytest.mark.integration
+def test_a_place_s_parent_comes_back_from_the_file(
+    approved: _Approved,
+    db_engine: Engine,
+    tmp_path: Path,
+    truncate_all: Callable[[], None],
+) -> None:
+    """Denver's rules alone bring Colorado, Denver's parent, into the file."""
+    _ = approved
+    with Session(db_engine) as session, session.begin():
+        places = PgJurisdictionRepo(session)
+        colorado = make_jurisdiction(
+            slug="colorado-us", name="Colorado", type=JurisdictionType.STATE
+        )
+        places.save(colorado)
+        denver = places.find_by_slug("denver-co-us")
+        assert denver is not None
+        places.save(dataclasses.replace(denver, parent_id=colorado.id))
+    out = tmp_path / "kb.json"
+    cli.export_approved(db_engine, out)
+    truncate_all()
+
+    _ = cli.load_approved(db_engine, out)
+
+    with Session(db_engine) as session:
+        layers = PgJurisdictionRepo(session).find_layers("denver-co-us")
+    assert [(p.slug, p.id) for p in layers] == [
+        ("denver-co-us", denver.id),
+        ("colorado-us", colorado.id),
+    ]

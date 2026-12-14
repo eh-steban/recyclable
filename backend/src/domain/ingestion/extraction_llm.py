@@ -11,6 +11,7 @@ from typing import Final, Protocol
 
 from src.domain.exceptions import DomainError
 from src.domain.ingestion.registered_source import SourceLayer
+from src.domain.ingestion.unserved_search_log import UnservedSearch
 from src.domain.knowledge_base.rule import AcceptedStatus, Disposition
 
 # D5's six words, and D42's `unknown`, as the code's dispositions.
@@ -143,6 +144,27 @@ class Extraction:
     notes: tuple[ExtractedNote, ...] = ()
 
 
+@dataclass(frozen=True, slots=True)
+class DemandRequest:
+    """Searches that found nothing, and the materials they may name."""
+
+    misses: tuple[UnservedSearch, ...]
+    materials: tuple[StoredMaterial, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class MissMaterial:
+    """The stored material a miss names, by slug, or none, and why."""
+
+    miss: str
+    material_slug: str | None
+    reason: str
+
+    def __post_init__(self) -> None:
+        _require(self.miss, "miss")
+        _require(self.reason, "reason")
+
+
 class ExtractionLLM(Protocol):
     @property
     def model_id(self) -> str: ...
@@ -150,6 +172,19 @@ class ExtractionLLM(Protocol):
     @property
     def prompt_version(self) -> str: ...
 
+    @property
+    def demand_prompt_version(self) -> str: ...
+
     def extract(self, request: ExtractionRequest) -> Extraction:
         """Raises ExtractionError when the model's reply is unusable."""
+        ...
+
+    def name_materials(
+        self, request: DemandRequest
+    ) -> tuple[MissMaterial, ...]:
+        """Which shown material each miss names, if any (AC-96).
+
+        Raises ExtractionError when the reply is unusable or names a
+        material it was not shown.
+        """
         ...

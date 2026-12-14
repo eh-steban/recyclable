@@ -7,6 +7,7 @@ share over the other fields alone as a diagnostic.
 """
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -92,6 +93,14 @@ def score_model_output(
     step quoted from the passage anchoring finds, and the notes covering it
     copied into its steps, so steps are scored too. A rule anchoring finds
     no passage for keeps its source wording."""
+    return score_model_outputs(
+        extraction_set, [(source_url, source_text, extraction)]
+    )
+
+
+def _anchored_rules(
+    extraction: Extraction, source_url: str, source_text: str
+) -> list[ScoredRule]:
     passages = SourcePassages(source_text)
     notes = anchor_notes(passages, extraction.notes)
     rules: list[ScoredRule] = []
@@ -103,7 +112,21 @@ def score_model_output(
                 source_url, rule if anchored is None else anchored[0]
             )
         )
-    _, aliases = scored_output(extraction, source_url)
+    return rules
+
+
+def score_model_outputs(
+    extraction_set: ExtractionSet,
+    outputs: Sequence[tuple[str, str, Extraction]],
+) -> ExtractionReport:
+    """One model's extractions of several sources, each given as its
+    address, its text and the extraction, scored together against the set
+    as `score_model_output` scores one."""
+    rules: list[ScoredRule] = []
+    aliases: list[ScoredAlias] = []
+    for source_url, source_text, extraction in outputs:
+        rules.extend(_anchored_rules(extraction, source_url, source_text))
+        aliases.extend(scored_output(extraction, source_url)[1])
     return score_extraction(extraction_set, rules, aliases)
 
 
@@ -174,13 +197,13 @@ class ModelResult:
 def model_report(
     results: list[ModelResult],
     *,
-    source_url: str,
+    sources: Sequence[str],
     prompt_version: str,
     scored_on: date,
 ) -> str:
     return json.dumps(
         {
-            "source": source_url,
+            "sources": list(sources),
             "prompt_version": prompt_version,
             "scored_on": scored_on.isoformat(),
             "models": [result.entry() for result in results],

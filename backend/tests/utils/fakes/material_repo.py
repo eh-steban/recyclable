@@ -10,12 +10,16 @@ from src.domain.knowledge_base.material import (
     MaterialId,
 )
 from tests.utils.fakes._base import InMemoryRepo
+from tests.utils.fakes.rule_repo import MemRuleRepo
 
 
 class MemMaterialRepo(InMemoryRepo[Material, MaterialId]):
-    def __init__(self) -> None:
+    """`rules`, when given, is what `find_with_current_rule` reads."""
+
+    def __init__(self, rules: MemRuleRepo | None = None) -> None:
         super().__init__()
         self._aliases: list[MaterialAlias] = []
+        self._rules: MemRuleRepo | None = rules
 
     @override
     def next_identity(self) -> MaterialId:
@@ -45,3 +49,9 @@ class MemMaterialRepo(InMemoryRepo[Material, MaterialId]):
 
     def all_materials(self) -> list[Material]:
         return list(self._store.values())
+
+    def find_with_current_rule(self) -> list[Material]:
+        if self._rules is None:
+            return []
+        ruled = {r.material_id for r in self._rules.find_current()}
+        return [m for m in self._store.values() if m.id in ruled]

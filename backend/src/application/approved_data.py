@@ -13,12 +13,12 @@ import logging
 import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from pydantic import ValidationError
 
 from src.application.approved_data_file import (
     ApprovedDataFile,
-    MaterialRow,
     alias_row,
     batch_of,
     batch_row,
@@ -39,7 +39,10 @@ from src.domain.ingestion.proposals import IngestionBatch, IngestionBatchId
 from src.domain.ingestion.registered_source import RegisteredSourceId
 from src.domain.knowledge_base.catch_all import CatchAllLine
 from src.domain.knowledge_base.catch_all_repo import CatchAllRepo
-from src.domain.knowledge_base.jurisdiction import JurisdictionId
+from src.domain.knowledge_base.jurisdiction import (
+    Jurisdiction,
+    JurisdictionId,
+)
 from src.domain.knowledge_base.jurisdiction_repo import JurisdictionRepo
 from src.domain.knowledge_base.material import (
     Material,
@@ -127,15 +130,10 @@ class ExportApprovedData:
                 key=str,
             )
         ]
-        place_ids = {s.jurisdiction_id.value for s in sources} | {
-            s.jurisdiction_id.value for s in registered
-        }
-        places = [
-            self._found(
-                repos.jurisdictions.find_by_id(JurisdictionId(i)), "place", i
-            )
-            for i in sorted(place_ids, key=str)
-        ]
+        places = self._places(
+            [s.jurisdiction_id for s in sources]
+            + [s.jurisdiction_id for s in registered]
+        )
         kept = frozenset(r.id.value for r in rules)
         logger.info(
             "export_approved: rules=%d aliases=%d catch_alls=%d batches=%d"
@@ -194,6 +192,23 @@ class ExportApprovedData:
                     line.batch_id,
                 )
         return [by_id[i] for i in sorted(by_id, key=str)]
+
+    def _places(self, ids: list[JurisdictionId]) -> list[Jurisdiction]:
+        """The places named, with every parent above them."""
+        found: dict[JurisdictionId, Jurisdiction] = {}
+        while ids:
+            place_id = ids.pop()
+            if place_id in found:
+                continue
+            place = self._found(
+                self._repos.jurisdictions.find_by_id(place_id),
+                "place",
+                place_id,
+            )
+            found[place_id] = place
+            if place.parent_id is not None:
+                ids.append(place.parent_id)
+        return sorted(found.values(), key=lambda p: str(p.id))
 
     def _materials(
         self, rules: list[Rule], aliases: list[MaterialAlias]
@@ -258,6 +273,11 @@ def _check(data: ApprovedDataFile) -> None:
             c.id in catch_alls and c.source_document_id in sources,
             f"catch-all line {c.id} lacks its proposal or source",
         )
+    for p in data.places:
+        need(
+            p.parent_id is None or p.parent_id in places,
+            f"place {p.slug} has no parent in the file",
+        )
     for s in data.sources:
         need(s.jurisdiction_id in places, f"source {s.url} has no place")
     for s in data.registered_sources:
@@ -279,16 +299,24 @@ def _check(data: ApprovedDataFile) -> None:
         )
 
 
-def _parents_first(rows: Iterable[MaterialRow]) -> list[MaterialRow]:
+class _HasParent(Protocol):
+    @property
+    def id(self) -> uuid.UUID: ...
+
+    @property
+    def parent_id(self) -> uuid.UUID | None: ...
+
+
+def _parents_first[R: _HasParent](rows: Iterable[R]) -> list[R]:
     pending = list(rows)
-    ordered: list[MaterialRow] = []
+    ordered: list[R] = []
     placed: set[uuid.UUID] = set()
     while pending:
         ready = [
             m for m in pending if m.parent_id is None or m.parent_id in placed
         ]
         if not ready:
-            raise ApprovedDataError("the file's materials form a parent loop")
+            raise ApprovedDataError("the file's rows form a parent loop")
         ordered.extend(ready)
         placed.update(m.id for m in ready)
         pending = [m for m in pending if m.id not in placed]
@@ -317,13 +345,18 @@ class LoadApprovedData:
         counts = LoadCounts()
 
         places: dict[uuid.UUID, JurisdictionId] = {}
-        for row in data.places:
+        for row in _parents_first(data.places):
             stored = repos.jurisdictions.find_by_id(
                 JurisdictionId(row.id)
             ) or repos.jurisdictions.find_by_slug(row.slug)
+            parent = (
+                places[row.parent_id] if row.parent_id is not None else None
+            )
             places[row.id] = self._keep_or_insert(
                 stored.id if stored else None,
-                lambda row=row: repos.jurisdictions.save(place_of(row)),
+                lambda row=row, parent=parent: repos.jurisdictions.save(
+                    place_of(row, parent)
+                ),
                 JurisdictionId(row.id),
                 "places",
                 counts,

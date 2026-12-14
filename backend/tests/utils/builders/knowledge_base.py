@@ -45,6 +45,7 @@ def make_jurisdiction(
     supported_status: SupportedStatus = SupportedStatus.SUPPORTED,
     created_at: datetime | None = None,
     updated_at: datetime | None = None,
+    parent_id: JurisdictionId | None = None,
 ) -> Jurisdiction:
     now = datetime.now(tz=UTC)
     return Jurisdiction(
@@ -56,6 +57,7 @@ def make_jurisdiction(
         supported_status=supported_status,
         created_at=created_at or now,
         updated_at=updated_at or now,
+        parent_id=parent_id,
     )
 
 

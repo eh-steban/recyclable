@@ -63,7 +63,7 @@ from src.infra.db.source_run_lock import PgSourceRunLock
 from src.infra.external.extraction_client import AnthropicExtractionClient
 from src.infra.external.jev_client import TypesafeJevClient
 from src.infra.external.source_fetcher import HttpSourceFetcher
-from src.infra.external.source_reader import HtmlSourceReader
+from src.infra.external.source_reader import SourceFormatReader
 
 logger = logging.getLogger(__name__)
 
@@ -264,7 +264,7 @@ def main(argv: list[str] | None = None) -> None:
         cast(str, args.source),
         get_engine(),
         fetcher=HttpSourceFetcher(),
-        reader=HtmlSourceReader(),
+        reader=SourceFormatReader(),
         llm=AnthropicExtractionClient.for_api(
             api_key=settings.anthropic_api_key, model_id=model_id
         ),

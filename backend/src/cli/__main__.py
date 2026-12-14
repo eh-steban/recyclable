@@ -4,6 +4,7 @@ Supported subcommands:
 
 - ``seed``    -- load a YAML seed dataset into Postgres
 - ``verify``  -- re-parse fixtures and run acceptance queries (read-only)
+- ``places``  -- add a place, optionally beneath a parent place
 - ``sources`` -- register a source for ingestion
 - ``ingest``  -- extract a registered source into a pending batch
 - ``export-approved`` -- write the approved data to a file
@@ -18,6 +19,7 @@ from typing import cast
 # Loaded by name, so a run imports only its own subcommand's dependencies:
 # subcommand -> (module under src.cli, its entry function).
 _LAZY_SUBCOMMANDS = {
+    "places": ("places", "main"),
     "sources": ("sources", "main"),
     "ingest": ("ingest", "main"),
     "export-approved": ("approved_data", "export_main"),
@@ -39,6 +41,7 @@ def main() -> None:
             "Subcommands:\n"
             "  seed    -- load a YAML seed dataset into Postgres\n"
             "  verify  -- re-parse fixtures and run acceptance queries\n"
+            "  places  -- add a place, optionally beneath a parent place\n"
             "  sources -- register a source for ingestion\n"
             "  ingest  -- extract a registered source into a pending batch\n"
             "  export-approved -- write the approved data to a file\n"

@@ -70,6 +70,7 @@ class PlaceRow(_Row):
     supported_status: SupportedStatus
     created_at: datetime
     updated_at: datetime
+    parent_id: uuid.UUID | None = None
 
 
 class SourceRow(_Row):
@@ -234,6 +235,7 @@ def place_row(place: Jurisdiction) -> PlaceRow:
         supported_status=place.supported_status,
         created_at=place.created_at,
         updated_at=place.updated_at,
+        parent_id=place.parent_id.value if place.parent_id else None,
     )
 
 
@@ -411,7 +413,7 @@ def catch_all_line_row(line: CatchAllLine) -> CatchAllLineRow:
 # -- rows to domain ------------------------------------------------------------
 
 
-def place_of(row: PlaceRow) -> Jurisdiction:
+def place_of(row: PlaceRow, parent: JurisdictionId | None) -> Jurisdiction:
     return Jurisdiction(
         id=JurisdictionId(row.id),
         name=row.name,
@@ -421,6 +423,7 @@ def place_of(row: PlaceRow) -> Jurisdiction:
         supported_status=row.supported_status,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        parent_id=parent,
     )
 
 

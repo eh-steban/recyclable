@@ -159,7 +159,9 @@ class IngestSource:
         self, registered: RegisteredSource, place: Jurisdiction, url: str
     ) -> IngestionBatch:
         started = time.monotonic()
-        reading = self._reader.read(self._fetcher.fetch(registered.url))
+        reading = self._reader.read(
+            self._fetcher.fetch(registered.url), registered.pages
+        )
         if not reading.text.strip():
             raise UnreadableSourceError(
                 f"cannot read {url!r}: the page has no text (a script-only"

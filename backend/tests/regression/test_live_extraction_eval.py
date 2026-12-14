@@ -1,12 +1,13 @@
-"""Live eval: Haiku, Sonnet and Opus each extract Denver's accepted-items page.
+"""Live eval: Haiku, Sonnet and Opus each extract every eval source.
 
 Run (billable; collected only when named, see conftest.py):
 
     docker compose exec -e ANTHROPIC_API_KEY app-backend pytest -s \\
-        tests/regression/test_live_extraction_eval.py::test_each_model_is_scored_on_the_denver_page
+        tests/regression/test_live_extraction_eval.py::test_each_model_is_scored_on_every_source
 
-Each model reads the page's snapshot from extraction-eval-sources.yaml,
-is scored against the page's eval cases, and its scores are written to
+Each model reads each source's snapshot from extraction-eval-sources.yaml
+(Denver's page and FAQ, and the state list's Tables 21-23), is scored
+against the whole eval set, and its scores are written to
 eval/extraction-models.json, which `ingest` reads to choose its model. A
 model missing the bar is the measurement, not a test failure.
 
@@ -29,6 +30,7 @@ from datetime import UTC, datetime
 from src.cli.ingest import MODEL_REPORT_PATH
 from src.domain.ingestion.anchoring import SourcePassages
 from src.domain.ingestion.extraction_llm import (
+    Extraction,
     ExtractionError,
     ExtractionRequest,
 )
@@ -53,9 +55,8 @@ from src.infra.external.extraction_client import (
 from src.infra.external.jev_client import TypesafeJevClient
 from tests.regression.extraction_models import (
     ModelResult,
-    for_source,
     model_report,
-    score_model_output,
+    score_model_outputs,
     scored_proposal,
 )
 from tests.regression.extraction_scoring import (
@@ -64,8 +65,11 @@ from tests.regression.extraction_scoring import (
     format_calibration,
     format_report,
 )
-from tests.regression.extraction_set import EvalSource, load_extraction_set
-from tests.utils.fakes.extraction_llm import DENVER_PAGE
+from tests.regression.extraction_set import (
+    EvalSource,
+    ExtractionSet,
+    load_extraction_set,
+)
 
 _API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 # Each model's raw extraction, kept so scoring can be redone offline.
@@ -77,44 +81,53 @@ if not _API_KEY:
     )
 
 
-def _run(model_id: str, request: ExtractionRequest) -> ModelResult:
-    denver_set = for_source(load_extraction_set(), DENVER_PAGE)
+# The place each eval source's layer names, as a run would display it.
+_PLACES = {
+    SourceLayer.LOCAL: "City and County of Denver, Colorado",
+    SourceLayer.STATE: "Colorado, United States",
+}
+
+
+def _request(source: EvalSource) -> ExtractionRequest:
+    layer = SourceLayer(source.layer)
+    return ExtractionRequest(
+        place=_PLACES[layer], layer=layer, source_text=source.text
+    )
+
+
+def _run(model_id: str, extraction_set: ExtractionSet) -> ModelResult:
     client = AnthropicExtractionClient.for_api(
         api_key=_API_KEY, model_id=model_id
     )
-    try:
-        extraction = client.extract(request)
-    except ExtractionError as exc:
-        print(f"{model_id}: extraction failed: {exc}")
-        return ModelResult(model_id, None, error=str(exc))
-    _OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
-    _ = (_OUTPUTS_DIR / f"{model_id}.json").write_text(
-        json.dumps(dataclasses.asdict(extraction), default=str, indent=1),
-        encoding="utf-8",
-    )
-    report = score_model_output(
-        denver_set, extraction, DENVER_PAGE, request.source_text
-    )
+    outputs: list[tuple[str, str, Extraction]] = []
+    for n, source in enumerate(extraction_set.sources, start=1):
+        try:
+            extraction = client.extract(_request(source))
+        except ExtractionError as exc:
+            print(f"{model_id}: extraction of {source.url} failed: {exc}")
+            return ModelResult(model_id, None, error=str(exc))
+        _OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
+        _ = (_OUTPUTS_DIR / f"{model_id}-source-{n}.json").write_text(
+            json.dumps(dataclasses.asdict(extraction), default=str, indent=1),
+            encoding="utf-8",
+        )
+        outputs.append((source.url, source.text, extraction))
+    report = score_model_outputs(extraction_set, outputs)
     print(f"== {model_id}\n{format_report(report)}")
     return ModelResult(model_id, report)
 
 
-def test_each_model_is_scored_on_the_denver_page() -> None:
-    source = load_extraction_set().source(DENVER_PAGE)
-    assert source is not None
-    request = ExtractionRequest(
-        place="City and County of Denver, Colorado",
-        layer=SourceLayer.LOCAL,
-        source_text=source.text,
-    )
+def test_each_model_is_scored_on_every_source() -> None:
+    extraction_set = load_extraction_set()
+    assert len(extraction_set.sources) == 3
 
-    results = [_run(model_id, request) for model_id in EXTRACTION_MODELS]
+    results = [_run(model_id, extraction_set) for model_id in EXTRACTION_MODELS]
 
     MODEL_REPORT_PATH.parent.mkdir(exist_ok=True)
     _ = MODEL_REPORT_PATH.write_text(
         model_report(
             results,
-            source_url=DENVER_PAGE,
+            sources=[s.url for s in extraction_set.sources],
             prompt_version=EXTRACTION_PROMPT_VERSION,
             scored_on=datetime.now(tz=UTC).date(),
         )
@@ -125,22 +138,10 @@ def test_each_model_is_scored_on_the_denver_page() -> None:
     assert [r.model_id for r in results] == list(EXTRACTION_MODELS)
 
 
-# The place each eval source's layer names, as a run would display it.
-_PLACES = {
-    SourceLayer.LOCAL: "City and County of Denver, Colorado",
-    SourceLayer.STATE: "Colorado, United States",
-}
-
-
 def _judge_source(
     client: AnthropicExtractionClient, judge: JevJudge, source: EvalSource
 ) -> list[JudgedRule]:
-    layer = SourceLayer(source.layer)
-    extraction = client.extract(
-        ExtractionRequest(
-            place=_PLACES[layer], layer=layer, source_text=source.text
-        )
-    )
+    extraction = client.extract(_request(source))
     passages = SourcePassages(source.text)
     notes = anchor_notes(passages, extraction.notes)
     judged: list[JudgedRule] = []

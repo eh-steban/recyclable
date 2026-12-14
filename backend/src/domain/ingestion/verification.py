@@ -146,6 +146,45 @@ def _siblings(
     )
 
 
+def _alias_state(
+    alias: AliasProposal, parents: Iterable[ParentMaterialProposal]
+) -> dict[str, str]:
+    return {
+        "alias": alias.alias,
+        "material": alias.material,
+        "reason": alias.reason,
+        "siblings": ", ".join(_siblings(alias, parents)) or "none",
+    }
+
+
+def _with_read(
+    alias: AliasProposal, read: JevRead, threshold: float
+) -> AliasProposal:
+    """D27: an alias Jev rejects stays in the batch, marked rejected."""
+    return dataclasses.replace(
+        alias,
+        jev_read=read,
+        state=(
+            AliasProposalState.JEV_REJECTED
+            if read.rejects(threshold)
+            else AliasProposalState.PENDING
+        ),
+    )
+
+
+def read_alias(
+    judge: JevJudge, alias: AliasProposal, *, threshold: float = JEV_THRESHOLD
+) -> AliasProposal:
+    """The alias with Jev's read of D26's two questions, asked once.
+
+    For an alias proposed outside a run: Jev is not waited on, so
+    JevUnavailable reaches the caller.
+    """
+    answers = judge.ask(_alias_state(alias, ()), ALIAS_QUESTIONS)
+    read = JevRead(model=judge.model, answers=dict(answers))
+    return _with_read(alias, read, threshold)
+
+
 def _same_rule(a: RuleProposal, b: RuleProposal) -> bool:
     def key(rule: RuleProposal) -> tuple[str, str]:
         return rule.material.casefold(), (rule.qualifier or "").casefold()
@@ -384,23 +423,9 @@ class VerificationLoop:
         on_wait: Callable[[], None],
         on_resume: Callable[[], None],
     ) -> AliasProposal:
-        state = {
-            "alias": alias.alias,
-            "material": alias.material,
-            "reason": alias.reason,
-            "siblings": ", ".join(_siblings(alias, parents)) or "none",
-        }
+        state = _alias_state(alias, parents)
         read = self._ask(state, ALIAS_QUESTIONS, on_wait, on_resume)
-        rejected = read.rejects(self._threshold)
-        return dataclasses.replace(
-            alias,
-            jev_read=read,
-            state=(
-                AliasProposalState.JEV_REJECTED
-                if rejected
-                else AliasProposalState.PENDING
-            ),
-        )
+        return _with_read(alias, read, self._threshold)
 
     def _ask(
         self,

@@ -248,6 +248,30 @@ class IngestionBatch:
         )
 
     @classmethod
+    def from_demand(
+        cls,
+        *,
+        id: IngestionBatchId,
+        aliases: tuple[AliasProposal, ...],
+        model_id: str,
+        prompt_version: str,
+        at: datetime,
+    ) -> Self:
+        """A finished batch of aliases proposed from searches that found
+        nothing; it has no source (AC-96)."""
+        return cls(
+            id=id,
+            origin=BatchOrigin.DEMAND,
+            registered_source_id=None,
+            model_id=model_id,
+            prompt_version=prompt_version,
+            started_at=at,
+            run_state=RunState.FINISHED,
+            finished_at=at,
+            aliases=aliases,
+        )
+
+    @classmethod
     def correction(
         cls,
         *,

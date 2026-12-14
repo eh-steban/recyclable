@@ -35,6 +35,13 @@ def _check_pages(pages: str) -> None:
         )
 
 
+def page_numbers(pages: str) -> range:
+    """The 1-based page numbers a range like 102-106 names."""
+    _check_pages(pages)
+    first, _, last = pages.partition("-")
+    return range(int(first), int(last or first) + 1)
+
+
 @dataclass(frozen=True, slots=True)
 class RegisteredSource:
     """An address, its place, its layer and its region (D12).

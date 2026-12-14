@@ -41,8 +41,12 @@ class PlainTextReader:
 
     def __init__(self, title: str | None = None) -> None:
         self._title = title
+        self.pages_read: str | None = None
 
-    def read(self, fetched: SourceFetchResult) -> SourceReading:
+    def read(
+        self, fetched: SourceFetchResult, pages: str | None = None
+    ) -> SourceReading:
+        self.pages_read = pages
         return SourceReading(title=self._title, text=fetched.body.decode())
 
 
@@ -53,6 +57,8 @@ class RefusingReader:
     def __init__(self, refusal: UnreadableSourceError) -> None:
         self._refusal = refusal
 
-    def read(self, fetched: SourceFetchResult) -> SourceReading:
-        _ = fetched
+    def read(
+        self, fetched: SourceFetchResult, pages: str | None = None
+    ) -> SourceReading:
+        _ = fetched, pages
         raise self._refusal

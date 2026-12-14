@@ -11,11 +11,13 @@ quote again.
 from typing import final
 
 from src.domain.ingestion.extraction_llm import (
+    DemandRequest,
     ExtractedAlias,
     ExtractedParent,
     ExtractedRule,
     Extraction,
     ExtractionRequest,
+    MissMaterial,
     disposition_from_word,
 )
 from src.domain.ingestion.model_choice import OPUS_MODEL_ID
@@ -101,12 +103,15 @@ class FakeExtractionLLM:
         error: Exception | None = None,
         model_id: str = OPUS_MODEL_ID,
         prompt_version: str = "extract_rules_v1",
+        namings: tuple[MissMaterial, ...] = (),
     ) -> None:
         self._extraction = extraction
         self._error = error
         self._model_id = model_id
         self._prompt_version = prompt_version
+        self._namings = namings
         self.requests: list[ExtractionRequest] = []
+        self.demand_requests: list[DemandRequest] = []
 
     @property
     def model_id(self) -> str:
@@ -115,6 +120,18 @@ class FakeExtractionLLM:
     @property
     def prompt_version(self) -> str:
         return self._prompt_version
+
+    @property
+    def demand_prompt_version(self) -> str:
+        return "name_materials_v1"
+
+    def name_materials(
+        self, request: DemandRequest
+    ) -> tuple[MissMaterial, ...]:
+        self.demand_requests.append(request)
+        if self._error is not None:
+            raise self._error
+        return self._namings
 
     def extract(self, request: ExtractionRequest) -> Extraction:
         self.requests.append(request)

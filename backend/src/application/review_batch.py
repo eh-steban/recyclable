@@ -26,6 +26,7 @@ from src.domain.ingestion.material_match import slug_for, stored_material_for
 from src.domain.ingestion.proposals import (
     AliasProposal,
     AliasProposalState,
+    BatchOrigin,
     IngestionBatch,
     IngestionBatchId,
     ProposalState,
@@ -225,6 +226,8 @@ class ReviewBatch:
     def approve(self, batch_id: IngestionBatchId) -> IngestionBatch:
         batch = self._batch(batch_id)
         approved = batch.approve()
+        if batch.origin is BatchOrigin.DEMAND:
+            return self._approve_demand(batch, approved)
         document = self._source(batch)
         rules = [r for r in batch.rules if r.state in _APPROVABLE]
         materials = self._checked_materials(document, rules)
@@ -265,6 +268,25 @@ class ReviewBatch:
             len(aliases),
             sum(p.state is ProposalState.PENDING for p in batch.parents),
             len(lines),
+        )
+        return approved
+
+    def _approve_demand(
+        self, batch: IngestionBatch, approved: IngestionBatch
+    ) -> IngestionBatch:
+        """A demand batch holds only aliases, each on a stored material,
+        and has no source to write rules from (AC-96)."""
+        materials = _Materials(self._material_repo, ())
+        aliases = [
+            a for a in batch.aliases if a.state is AliasProposalState.PENDING
+        ]
+        for alias in aliases:
+            self._write_alias(alias, materials)
+        self._ingestion_repo.save_batch(approved)
+        logger.info(
+            "review_batch: approved demand batch=%s aliases=%d",
+            batch.id,
+            len(aliases),
         )
         return approved
 

@@ -160,7 +160,39 @@ def test_the_prompt_stays_general(denver_words: str) -> None:
 
 
 def test_the_prompt_version_is_pinned() -> None:
-    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v6"
+    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v7"
+
+
+def _state_request() -> ExtractionRequest:
+    return ExtractionRequest(
+        place="Colorado, United States",
+        layer=SourceLayer.STATE,
+        source_text="Rigid Plastic Tubs (e.g., margarine tubs) Curbside",
+    )
+
+
+@pytest.mark.parametrize(
+    "instruction",
+    [
+        # AC-93: a category is one rule, not split into its examples.
+        "one rule per category row",
+        "never split a category into rules for its examples",
+        # AC-94: the rule's material is the category.
+        "The rule's material is the category",
+        # AC-95, D7: the category's examples are its material's aliases.
+        "each example is an alias of that material",
+    ],
+)
+def test_a_state_list_prompt_keeps_each_category_whole(
+    instruction: str,
+) -> None:
+    assert instruction in build_extraction_prompt(_state_request()).system
+
+
+def test_a_local_source_s_prompt_has_no_state_list_section() -> None:
+    request, _ = _denver_request()
+
+    assert "State list" not in build_extraction_prompt(request).system
 
 
 def test_the_prompt_no_longer_asks_the_model_to_copy_notes() -> None:

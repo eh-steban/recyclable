@@ -4,7 +4,9 @@ Registration upserts on the address (INV-OPS-002): registering an
 address again updates its place, layer, region and pages and keeps its
 id; a different address is a new source. An address whose source
 document belongs to another place is refused, so a place's proposals
-never cite another place's document.
+never cite another place's document. A state-layer source goes only to
+a state, so its rules are the state's layer and never a city's (TR-20,
+INV-PROD-002).
 """
 
 import logging
@@ -13,12 +15,14 @@ from dataclasses import dataclass
 from src.domain.exceptions import (
     EntityNotFoundError,
     SourceDocumentPlaceConflictError,
+    SourceLayerPlaceError,
 )
 from src.domain.ingestion.ingestion_repo import IngestionRepo
 from src.domain.ingestion.registered_source import (
     RegisteredSource,
     SourceLayer,
 )
+from src.domain.knowledge_base.jurisdiction import JurisdictionType
 from src.domain.knowledge_base.jurisdiction_repo import JurisdictionRepo
 from src.domain.knowledge_base.source_repo import SourceRepo
 
@@ -54,6 +58,11 @@ class RegisterSource:
         place = self._jurisdiction_repo.find_by_slug(command.place_slug)
         if place is None:
             raise EntityNotFoundError("Jurisdiction", command.place_slug)
+        if (
+            command.layer is SourceLayer.STATE
+            and place.type is not JurisdictionType.STATE
+        ):
+            raise SourceLayerPlaceError(command.url, place.slug, place.type)
         document = self._source_repo.find_by_url(command.url)
         if document is not None and document.jurisdiction_id != place.id:
             owner = self._jurisdiction_repo.find_by_id(document.jurisdiction_id)
