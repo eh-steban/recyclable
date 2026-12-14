@@ -4,11 +4,11 @@
     "direction": "down"
   },
   "dead_code_backend": {
-    "value": 48,
+    "value": 25,
     "direction": "down"
   },
   "suppressions": {
-    "value": 111,
+    "value": 110,
     "direction": "down"
   }
 }

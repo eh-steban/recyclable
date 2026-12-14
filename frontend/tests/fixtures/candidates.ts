@@ -4,7 +4,7 @@ import type { components } from "@/lib/api/types";
 type WireCandidate = components["schemas"]["CandidateWire"];
 
 export const CANDIDATE_ID = "00000000-0000-0000-0000-0000000000c1";
-export const CANDIDATE_URL = "https://www.denvergov.org/accepted-for-recycling";
+const CANDIDATE_URL = "https://www.denvergov.org/accepted-for-recycling";
 export const PLACE_NAME = "City and County of Denver";
 
 export function makeWireCandidate(
