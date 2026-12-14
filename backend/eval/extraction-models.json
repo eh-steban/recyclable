@@ -1,106 +1,74 @@
 {
   "source": "https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling",
-  "prompt_version": "extract_rules_v3",
+  "prompt_version": "extract_rules_v4",
   "scored_on": "2026-12-14",
   "models": [
     {
       "model_id": "claude-haiku-5-5",
       "clears_bar": false,
-      "clears_bar_without_preparation": false,
-      "invented": 12,
-      "missed": [],
-      "found": {
-        "count": 89,
-        "total": 89
-      },
-      "anchored": {
-        "count": 101,
-        "total": 101
-      },
-      "fields_right": {
-        "count": 277,
-        "total": 356
-      },
-      "preparation_scored": false,
-      "aliases_found": 3,
-      "aliases_missed": [
-        "alias-pet-food-can",
-        "alias-vegetable-can",
-        "alias-beer-can",
-        "alias-water-bottle",
-        "alias-shampoo-bottle",
-        "alias-prescription-bottle",
-        "alias-yogurt-tub",
-        "alias-milk-carton",
-        "alias-juice-carton",
-        "alias-cereal-box",
-        "alias-shoe-box",
-        "alias-shipping-box",
-        "alias-toilet-paper-tube",
-        "alias-pie-tray",
-        "alias-styrofoam",
-        "alias-packing-peanuts",
-        "alias-garden-hose",
-        "alias-christmas-lights",
-        "alias-coffee-cup",
-        "alias-straw"
-      ]
+      "error": "the reply stopped at the token limit (32000)"
     },
     {
       "model_id": "claude-sonnet-5-5",
       "clears_bar": false,
-      "clears_bar_without_preparation": false,
-      "invented": 1,
-      "missed": [],
+      "clears_bar_without_preparation": true,
+      "invented": 0,
+      "missed": [
+        "denver-page-plastic-bag-no-bags"
+      ],
       "found": {
-        "count": 89,
+        "count": 88,
         "total": 89
       },
       "anchored": {
-        "count": 90,
-        "total": 90
+        "count": 88,
+        "total": 88
       },
       "fields_right": {
-        "count": 325,
-        "total": 356
+        "count": 329,
+        "total": 352
       },
       "preparation_scored": false,
-      "aliases_found": 18,
+      "aliases_found": 17,
       "aliases_missed": [
         "alias-vegetable-can",
         "alias-beer-can",
-        "alias-shoe-box",
+        "alias-water-bottle",
         "alias-toilet-paper-tube",
-        "alias-packing-peanuts"
+        "alias-packing-peanuts",
+        "alias-coffee-cup"
       ]
     },
     {
       "model_id": "claude-opus-5-5",
       "clears_bar": false,
       "clears_bar_without_preparation": false,
-      "invented": 4,
-      "missed": [],
+      "invented": 1,
+      "missed": [
+        "denver-page-plastic-bag-no-bags"
+      ],
       "found": {
-        "count": 89,
+        "count": 88,
         "total": 89
       },
       "anchored": {
-        "count": 93,
-        "total": 93
+        "count": 89,
+        "total": 89
       },
       "fields_right": {
-        "count": 302,
-        "total": 356
+        "count": 328,
+        "total": 352
       },
       "preparation_scored": false,
-      "aliases_found": 16,
+      "aliases_found": 15,
       "aliases_missed": [
         "alias-vegetable-can",
-        "alias-prescription-bottle",
+        "alias-water-bottle",
         "alias-juice-carton",
         "alias-shipping-box",
         "alias-toilet-paper-tube",
         "alias-pie-tray",
+        "alias-coffee-cup",
         "alias-straw"
       ]
     }
