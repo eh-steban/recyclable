@@ -48,6 +48,10 @@ class MemRuleRepo(InMemoryRepo[Rule, RuleId]):
             for word in words_of(r.qualifier)
         )
 
+    def current_fingerprint(self) -> str:
+        """The current rules alone: this fake holds no other records."""
+        return repr(sorted(map(repr, self.find_current())))
+
     def find_for_jurisdiction(
         self, jurisdiction_id: JurisdictionId
     ) -> list[Rule]:

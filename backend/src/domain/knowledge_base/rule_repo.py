@@ -42,6 +42,12 @@ class RuleRepo(Repo[Rule, RuleId], Protocol):
         (D71, INV-AUTH-002), as `words_of` reads them."""
         ...
 
+    def current_fingerprint(self) -> str:
+        """A digest of everything a lookup answer reads: the current rules,
+        the materials, their aliases, the catch-all lines, the sources and
+        the places. It changes whenever any of them does (TR-20, D26)."""
+        ...
+
     def find_for(
         self,
         jurisdiction_id: JurisdictionId,

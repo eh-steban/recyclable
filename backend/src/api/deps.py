@@ -13,6 +13,7 @@ from functools import cache
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
+from src.application.answer_cache import AnswerCache
 from src.application.answer_query import AnswerQuery
 from src.application.change_rule import ChangeRule
 from src.application.get_jurisdiction_page import GetJurisdictionPage
@@ -67,9 +68,10 @@ def get_place_directory() -> PlaceDirectory:
 
 
 @contextmanager
-def open_look_up_item() -> Generator[LookUpItem]:
+def open_look_up_item(cache: AnswerCache) -> Generator[LookUpItem]:
     """A LookUpItem on its own session, which is never committed: the
-    lookup is read-only (D57, INV-AUTH-001)."""
+    lookup is read-only (D57, INV-AUTH-001). `cache` is the app's one
+    answer cache, shared by every lookup (TR-20)."""
     with Session(get_engine()) as session:
         yield LookUpItem(
             jurisdiction_repo=PgJurisdictionRepo(session),
@@ -82,6 +84,7 @@ def open_look_up_item() -> Generator[LookUpItem]:
                 material_lookup=PgMaterialRepo(session),
             ),
             today=_today,
+            answer_cache=cache,
         )
 
 

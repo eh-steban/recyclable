@@ -80,7 +80,7 @@ services:
         condition: service_healthy
     # Worker stays up for CLI invocations + optional admin FastAPI server.
     # Override with `docker compose run app-backend python -m src.cli ingest --source ...`
-    command: ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    command: ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--no-access-log"]
     ports:
       # Loopback only: the /admin routes have no authentication (INV-AUTH-003).
       - "127.0.0.1:${BACKEND_HOST_PORT:-8000}:8000"

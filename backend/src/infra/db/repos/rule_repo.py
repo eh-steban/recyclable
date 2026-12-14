@@ -4,7 +4,7 @@ import logging
 import uuid
 from datetime import datetime
 
-from sqlalchemy import and_, select, update
+from sqlalchemy import String, and_, literal_column, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -27,6 +27,32 @@ logger = logging.getLogger(__name__)
 
 # The current-rule predicate; it is also the current-rule index's (TR-18).
 _CURRENT = (RuleORM.superseded_by.is_(None), RuleORM.retired_at.is_(None))
+
+# Each table's rows as text, in id order, of the columns an answer reads;
+# a source's text is left out, as it reaches no answer.
+_FINGERPRINT = select(
+    literal_column(
+        """md5(ROW(
+        (SELECT string_agg(r::text, ',' ORDER BY r.id) FROM rules r
+            WHERE r.superseded_by IS NULL AND r.retired_at IS NULL),
+        (SELECT string_agg(
+            ROW(m.id, m.canonical_name, m.slug, m.parent_id)::text,
+            ',' ORDER BY m.id) FROM materials m),
+        (SELECT string_agg(
+            ROW(a.id, a.material_id, a.alias, a.weight, a.analogy)::text,
+            ',' ORDER BY a.id) FROM material_aliases a),
+        (SELECT string_agg(c::text, ',' ORDER BY c.id) FROM catch_all_lines c),
+        (SELECT string_agg(
+            ROW(s.id, s.jurisdiction_id, s.url, s.title, s.authority_level,
+                s.fetched_at, s.effective_date)::text,
+            ',' ORDER BY s.id) FROM source_documents s),
+        (SELECT string_agg(
+            ROW(j.id, j.name, j.slug, j.type, j.parent_id, j.help_url)::text,
+            ',' ORDER BY j.id) FROM jurisdictions j)
+    )::text)""",
+        String,
+    )
+)
 
 
 class PgRuleRepo:
@@ -143,6 +169,10 @@ class PgRuleRepo:
             if qualifier is not None
             for word in words_of(qualifier)
         )
+
+    def current_fingerprint(self) -> str:
+        logger.debug("current_fingerprint")
+        return self._session.execute(_FINGERPRINT).scalar_one()
 
     def find_by_id(self, rule_id: RuleId) -> Rule | None:
         logger.debug("find_by_id rule_id=%s", rule_id)

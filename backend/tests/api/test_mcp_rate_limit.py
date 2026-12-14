@@ -1,0 +1,147 @@
+"""The anonymous `check_item` tool's rate limit, kept in memory (D18, D26)."""
+
+from collections.abc import Generator
+from contextlib import contextmanager
+from datetime import date
+
+import pytest
+from fastapi import FastAPI
+from mcp import ClientSession
+from mcp.types import CallToolResult
+from sqlalchemy import inspect, text
+from sqlalchemy.orm import Session
+
+from src.api.deps import get_place_directory
+from src.api.mcp.server import RateLimit
+from src.application.answer_cache import AnswerCache
+from src.application.look_up_item import LookUpItem
+from src.domain.knowledge_base.material_normalizer import (
+    MaterialNormalizerService,
+)
+from src.domain.retrieval.layered_answer import ItemLookup
+from src.infra.db.repos.catch_all_repo import PgCatchAllRepo
+from src.infra.db.repos.jurisdiction_repo import PgJurisdictionRepo
+from src.infra.db.repos.material_alias_search import PgMaterialAliasSearch
+from src.infra.db.repos.material_repo import PgMaterialRepo
+from src.infra.db.repos.rule_repo import PgRuleRepo
+from src.infra.db.repos.source_document_repo import PgSourceDocumentRepo
+from src.main import create_app
+from tests.api.test_mcp_check_item import DENVER_CAN
+from tests.utils.mcp_client import mcp_session
+
+LIMIT = 30
+# What the in-process transport reports as the caller's address.
+CALLER = "127.0.0.1"
+
+
+class _CountingLookUp:
+    def __init__(self) -> None:
+        self.calls: int = 0
+
+    def execute(
+        self, item: str, location: str, provider: str | None = None
+    ) -> ItemLookup:
+        self.calls += 1
+        return DENVER_CAN
+
+
+def _app(look_up: _CountingLookUp) -> FastAPI:
+    @contextmanager
+    def provide(_cache: AnswerCache) -> Generator[_CountingLookUp]:
+        yield look_up
+
+    return create_app(admin_enabled=False, look_up=provide)
+
+
+async def _call(session: ClientSession) -> CallToolResult:
+    return await session.call_tool(
+        "check_item", {"item": "aluminum can", "location": "Denver"}
+    )
+
+
+async def test_anonymous_call_within_limit_is_answered() -> None:
+    look_up = _CountingLookUp()
+
+    async with mcp_session(_app(look_up)) as session:
+        results = [await _call(session) for _ in range(LIMIT)]
+
+    assert [r.isError for r in results] == [False] * LIMIT
+    assert all(
+        r.structuredContent is not None
+        and r.structuredContent["kind"] == "answer"
+        for r in results
+    )
+    assert look_up.calls == LIMIT
+
+
+async def test_call_past_limit_is_rejected_with_no_answer() -> None:
+    look_up = _CountingLookUp()
+
+    async with mcp_session(_app(look_up)) as session:
+        for _ in range(LIMIT):
+            _ = await _call(session)
+        rejected = await _call(session)
+
+    assert rejected.isError is True
+    assert rejected.structuredContent == {
+        "error": "rate_limited",
+        "limit": LIMIT,
+        "window_seconds": 60,
+    }
+    assert look_up.calls == LIMIT
+
+
+def _snapshot(session: Session) -> dict[str, list[str]]:
+    """Every row of every table, as text."""
+    tables = inspect(session.connection()).get_table_names()
+    return {
+        table: sorted(
+            str(row)
+            for row in session.execute(text(f'SELECT * FROM "{table}"'))
+        )
+        for table in tables
+    }
+
+
+@pytest.mark.integration
+async def test_rate_limited_calls_leave_every_table_unchanged(
+    db_session: Session, caplog: pytest.LogCaptureFixture
+) -> None:
+    @contextmanager
+    def provide(cache: AnswerCache) -> Generator[LookUpItem]:
+        yield LookUpItem(
+            jurisdiction_repo=PgJurisdictionRepo(db_session),
+            rule_repo=PgRuleRepo(db_session),
+            source_repo=PgSourceDocumentRepo(db_session),
+            catch_all_repo=PgCatchAllRepo(db_session),
+            place_directory=get_place_directory(),
+            material_normalizer=MaterialNormalizerService(
+                alias_search=PgMaterialAliasSearch(db_session),
+                material_lookup=PgMaterialRepo(db_session),
+            ),
+            today=lambda: date(2026, 12, 14),
+            answer_cache=cache,
+        )
+
+    before = _snapshot(db_session)
+    caplog.set_level("DEBUG")
+
+    async with mcp_session(
+        create_app(admin_enabled=False, look_up=provide)
+    ) as session:
+        results = [await _call(session) for _ in range(LIMIT + 1)]
+
+    assert results[-1].isError is True
+    assert _snapshot(db_session) == before
+    assert CALLER not in caplog.text
+
+
+def test_call_after_the_window_passes_is_allowed_again() -> None:
+    now = [0.0]
+    limit = RateLimit(limit=2, window_seconds=60, clock=lambda: now[0])
+    assert [limit.allow(CALLER) for _ in range(3)] == [True, True, False]
+    assert limit.allow("10.0.0.9") is True
+
+    now[0] = 60.0
+
+    assert limit.allow(CALLER) is True

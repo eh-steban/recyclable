@@ -7,14 +7,19 @@ session state outlives it.
 
 import json
 import logging
+import threading
+import time
+from collections import deque
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from typing import Protocol
 
 from fastapi.concurrency import run_in_threadpool
-from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.session import ServerSession
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
+from starlette.requests import Request
 
 from src.api.schemas.item_answer import (
     MAX_ITEM_LEN,
@@ -24,6 +29,7 @@ from src.api.schemas.item_answer import (
     LocationTooLongWire,
     LookupFailedWire,
     ProviderTooLongWire,
+    RateLimitedWire,
 )
 from src.application.mappers.item_answer_to_wire import item_answer_to_wire
 from src.domain.retrieval.layered_answer import ItemLookup
@@ -31,6 +37,10 @@ from src.domain.retrieval.layered_answer import ItemLookup
 logger = logging.getLogger(__name__)
 
 MCP_PATH = "/mcp"
+
+# Lookups one client address may make per window (D26).
+RATE_LIMIT = 30
+RATE_WINDOW_SECONDS = 60
 
 
 class ItemLookUp(Protocol):
@@ -52,6 +62,40 @@ _DESCRIPTION = (
 )
 
 
+class RateLimit:
+    """A sliding window of calls per client address, held in memory only:
+    no address is stored or logged (D19, D26, AC-40)."""
+
+    def __init__(
+        self,
+        limit: int = RATE_LIMIT,
+        window_seconds: int = RATE_WINDOW_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.limit: int = limit
+        self.window_seconds: int = window_seconds
+        self._clock: Callable[[], float] = clock
+        self._calls: dict[str, deque[float]] = {}
+        self._lock: threading.Lock = threading.Lock()
+
+    def allow(self, client: str) -> bool:
+        now = self._clock()
+        cutoff = now - self.window_seconds
+        with self._lock:
+            # Forget idle addresses, so memory holds only the last window's.
+            for idle in [
+                c for c, calls in self._calls.items() if calls[-1] <= cutoff
+            ]:
+                del self._calls[idle]
+            calls = self._calls.setdefault(client, deque())
+            while calls and calls[0] <= cutoff:
+                _ = calls.popleft()
+            if len(calls) >= self.limit:
+                return False
+            calls.append(now)
+            return True
+
+
 def build_mcp_server(look_up: LookUpProvider) -> FastMCP:
     server = FastMCP(
         name="recyclable",
@@ -66,9 +110,23 @@ def build_mcp_server(look_up: LookUpProvider) -> FastMCP:
         ),
     )
 
+    rate_limit = RateLimit()
+
     async def check_item(
-        item: str, location: str, provider: str | None = None
+        item: str,
+        location: str,
+        ctx: Context[ServerSession, object, Request],
+        provider: str | None = None,
     ) -> CallToolResult:
+        if not rate_limit.allow(_client(ctx)):
+            logger.info("check_item: rate_limited")
+            return _result(
+                RateLimitedWire(
+                    limit=rate_limit.limit,
+                    window_seconds=rate_limit.window_seconds,
+                ).model_dump(),
+                is_error=True,
+            )
         if len(item) > MAX_ITEM_LEN:
             logger.info("check_item: item_too_long item_len=%d", len(item))
             return _result(ItemTooLongWire().model_dump(), is_error=True)
@@ -104,6 +162,14 @@ def build_mcp_server(look_up: LookUpProvider) -> FastMCP:
         annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False),
     )
     return server
+
+
+def _client(ctx: Context[ServerSession, object, Request]) -> str:
+    """The caller's address; calls with none share one window."""
+    request = ctx.request_context.request
+    if request is None or request.client is None:
+        return ""
+    return request.client.host
 
 
 def _look_up(

@@ -8,6 +8,7 @@ from typing import override
 
 import pytest
 
+from src.application.answer_cache import AnswerCache
 from src.application.look_up_item import LookUpItem
 from src.domain.ingestion.proposals import IngestionBatch, RunState
 from src.domain.knowledge_base.catch_all import CatchAllLine
@@ -96,6 +97,7 @@ class _World:
                 material_lookup=self.materials,
             ),
             today=lambda: today,
+            answer_cache=AnswerCache(),
         )
 
     def material(

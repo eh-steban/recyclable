@@ -16,6 +16,12 @@ from src.api.schemas.item_answer import (
     MAX_PROVIDER_LEN,
     ItemAnswerWire,
 )
+from src.application.answer_cache import AnswerCache
+from src.application.look_up_item import LookUpItem
+from src.domain.knowledge_base.jurisdiction import JurisdictionType
+from src.domain.knowledge_base.material_normalizer import (
+    MaterialNormalizerService,
+)
 from src.domain.knowledge_base.rule import AcceptedStatus
 from src.domain.retrieval.evaluated_answer import (
     NoEvaluation,
@@ -41,6 +47,18 @@ from src.domain.retrieval.layered_answer import (
     SourceRef,
 )
 from src.main import create_app
+from tests.utils.builders.knowledge_base import (
+    make_jurisdiction,
+    make_material,
+    make_rule,
+)
+from tests.utils.builders.places import make_place_directory
+from tests.utils.fakes.catch_all_repo import MemCatchAllRepo
+from tests.utils.fakes.jurisdiction_repo import MemJurisdictionRepo
+from tests.utils.fakes.material_alias_search import MemMaterialAliasSearch
+from tests.utils.fakes.material_repo import MemMaterialRepo
+from tests.utils.fakes.rule_repo import MemRuleRepo
+from tests.utils.fakes.source_repo import MemSourceRepo
 from tests.utils.mcp_client import mcp_session
 
 DENVER = PlaceRef(name="Denver", slug="denver-co-us")
@@ -107,7 +125,9 @@ class _RecordingLookUp:
 
 def _app(look_up: _RecordingLookUp | _FailingLookUp) -> FastAPI:
     @contextmanager
-    def provide() -> Generator[_RecordingLookUp | _FailingLookUp]:
+    def provide(
+        _cache: AnswerCache,
+    ) -> Generator[_RecordingLookUp | _FailingLookUp]:
         yield look_up
 
     return create_app(admin_enabled=False, look_up=provide)
@@ -426,3 +446,67 @@ async def test_failing_lookup_returns_only_a_fixed_error_code() -> None:
     (text,) = result.content
     assert text.type == "text"
     assert json.loads(text.text) == {"error": "lookup_failed"}
+
+
+class _Recorder:
+    """Passes each repo call through, recording the method's name."""
+
+    def __init__(self, inner: object, calls: list[str]) -> None:
+        self._inner: object = inner
+        self._calls: list[str] = calls
+
+    def __getattr__(self, name: str) -> object:
+        self._calls.append(name)
+        return cast(object, getattr(self._inner, name))
+
+
+def _recorded[T](inner: T, calls: list[str]) -> T:
+    return cast(T, _Recorder(inner, calls))
+
+
+async def test_two_calls_share_one_cache() -> None:
+    places, rules = MemJurisdictionRepo(), MemRuleRepo()
+    materials, sources = MemMaterialRepo(rules), MemSourceRepo()
+    catch_alls, search = MemCatchAllRepo(), MemMaterialAliasSearch([])
+    denver = make_jurisdiction(slug="denver-co-us", name="Denver")
+    places.save(denver)
+    places.save(
+        make_jurisdiction(
+            slug="colorado-us", name="Colorado", type=JurisdictionType.STATE
+        )
+    )
+    can = make_material(slug="aluminum-can", canonical_name="aluminum can")
+    materials.save(can)
+    rules.save(make_rule(jurisdiction_id=denver.id, material_id=can.id))
+    per_call: list[list[str]] = []
+
+    @contextmanager
+    def provide(cache: AnswerCache) -> Generator[LookUpItem]:
+        calls: list[str] = []
+        per_call.append(calls)
+        yield LookUpItem(
+            jurisdiction_repo=_recorded(places, calls),
+            rule_repo=_recorded(rules, calls),
+            source_repo=_recorded(sources, calls),
+            catch_all_repo=_recorded(catch_alls, calls),
+            place_directory=make_place_directory(),
+            material_normalizer=MaterialNormalizerService(
+                alias_search=_recorded(search, calls),
+                material_lookup=_recorded(materials, calls),
+            ),
+            today=lambda: date(2026, 12, 14),
+            answer_cache=cache,
+        )
+
+    app = create_app(admin_enabled=False, look_up=provide)
+    async with mcp_session(app) as session:
+        first, second = [
+            await session.call_tool(
+                "check_item", {"item": "aluminum can", "location": "Denver"}
+            )
+            for _ in range(2)
+        ]
+
+    assert second.structuredContent == first.structuredContent
+    assert len(per_call[0]) > 1
+    assert per_call[1] == ["current_fingerprint"]

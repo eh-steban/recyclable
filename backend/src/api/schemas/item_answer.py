@@ -233,6 +233,14 @@ class ProviderTooLongWire(_Wire):
     max_length: int = MAX_PROVIDER_LEN
 
 
+class RateLimitedWire(_Wire):
+    """The tool's error for a call past the rate limit (AC-39)."""
+
+    error: Literal["rate_limited"] = "rate_limited"
+    limit: int
+    window_seconds: int
+
+
 class LookupFailedWire(_Wire):
     """The tool's error for an unexpected failure; its detail is only logged."""
 

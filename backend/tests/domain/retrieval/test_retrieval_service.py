@@ -95,6 +95,9 @@ class MemRuleRepo:
             for word in words_of(r.qualifier)
         )
 
+    def current_fingerprint(self) -> str:
+        return repr(sorted(map(repr, self.find_current())))
+
     def replace(self, old_id: RuleId, new_rule: Rule) -> None:
         self._rules = [
             dataclasses.replace(r, superseded_by=new_rule.id)

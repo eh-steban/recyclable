@@ -13,6 +13,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
+from src.application.answer_cache import AnswerCache, CacheTag
 from src.domain.knowledge_base.catch_all import CatchAllLine
 from src.domain.knowledge_base.catch_all_repo import CatchAllRepo
 from src.domain.knowledge_base.jurisdiction import (
@@ -38,7 +39,10 @@ from src.domain.retrieval.evaluated_answer import (
     NoEvaluation,
     NoEvaluationReason,
 )
-from src.domain.retrieval.layer_selection import select_layers
+from src.domain.retrieval.layer_selection import (
+    STATE_LIST_REQUIRED_FROM,
+    select_layers,
+)
 from src.domain.retrieval.layered_answer import (
     Candidate,
     Candidates,
@@ -109,6 +113,7 @@ class LookUpItem:
         place_directory: PlaceDirectory,
         material_normalizer: MaterialNormalizer,
         today: Callable[[], date],
+        answer_cache: AnswerCache,
     ) -> None:
         self._places: JurisdictionRepo = jurisdiction_repo
         self._directory: PlaceDirectory = place_directory
@@ -117,21 +122,36 @@ class LookUpItem:
         self._catch_alls: CatchAllRepo = catch_all_repo
         self._normalizer: MaterialNormalizer = material_normalizer
         self._today: Callable[[], date] = today
+        self._cache: AnswerCache = answer_cache
 
     def execute(
         self, item: str, location: str, provider: str | None = None
     ) -> ItemLookup:
         """No provider rules are stored (D61), so a provider changes no
-        answer; every answer notes a hauler may differ (AC-37, AC-58)."""
+        answer; every answer notes a hauler may differ (AC-37, AC-58).
+
+        A repeat request is answered from the cache while nothing the answer
+        reads has changed (TR-20)."""
         started = time.perf_counter()
-        result = self._look_up(item, location)
+        # Read before the store, so an answer built from a later store is
+        # tagged older and dropped by the next lookup.
+        tag = CacheTag(
+            fingerprint=self._rules.current_fingerprint(),
+            from_phase_in=self._today() >= STATE_LIST_REQUIRED_FROM,
+        )
+        result = self._cache.get(item, location, tag)
+        cached = result is not None
+        if result is None:
+            result = self._look_up(item, location)
+            self._cache.put(item, location, tag, result)
         logger.info(
             "look_up_item: outcome=%s item_len=%d has_provider=%s"
-            + " unrecognized=%d duration_ms=%.1f",
+            + " unrecognized=%d cached=%s duration_ms=%.1f",
             _kind(result.outcome),
             len(item),
             provider is not None,
             len(result.reading.unrecognized),
+            cached,
             (time.perf_counter() - started) * 1000,
         )
         return result
