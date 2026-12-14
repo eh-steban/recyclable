@@ -82,7 +82,45 @@ describe("BatchReview -- header and approval", () => {
 
     await user.click(screen.getByRole("button", { name: "Approve batch" }));
 
-    expect(approveBatch).toHaveBeenCalledWith(BATCH_ID);
+    expect(approveBatch).toHaveBeenCalledWith(BATCH_ID, []);
+  });
+
+  it("approves a pending batch with the checked aliases as analogies", async () => {
+    const user = userEvent.setup();
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          state: "pending",
+          aliases: [
+            makeAliasProposal({ id: "alias-1", alias: "soiled gift box" }),
+            makeAliasProposal({ id: "alias-2", alias: "pop can" }),
+          ],
+        })}
+      />,
+    );
+
+    await user.click(
+      within(section("Aliases")).getAllByRole("checkbox", {
+        name: "analogy",
+      })[0],
+    );
+    await user.click(screen.getByRole("button", { name: "Approve batch" }));
+
+    expect(approveBatch).toHaveBeenCalledWith(BATCH_ID, ["alias-1"]);
+  });
+
+  it("shows a refused batch approval", async () => {
+    vi.mocked(approveBatch).mockResolvedValue({
+      ok: false,
+      error: "not_found",
+      detail: "alias-1",
+    });
+    const user = userEvent.setup();
+    render(<BatchReview batch={makeBatchReview({ state: "pending" })} />);
+
+    await user.click(screen.getByRole("button", { name: "Approve batch" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Not found/);
   });
 
   it("offers no approval on an approved batch", () => {
@@ -394,7 +432,68 @@ describe("BatchReview -- aliases", () => {
       }),
     );
 
-    expect(approveAlias).toHaveBeenCalledWith(BATCH_ID, "alias-3");
+    expect(approveAlias).toHaveBeenCalledWith(BATCH_ID, "alias-3", false);
+  });
+
+  it("approves an alias Jev rejected as an analogy", async () => {
+    const user = userEvent.setup();
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          state: "approved",
+          aliases: [
+            makeAliasProposal({ id: "alias-3", state: "jev_rejected" }),
+          ],
+        })}
+      />,
+    );
+
+    await user.click(
+      within(section("Aliases")).getByRole("button", {
+        name: "Approve as analogy",
+      }),
+    );
+
+    expect(approveAlias).toHaveBeenCalledWith(BATCH_ID, "alias-3", true);
+  });
+
+  it("offers the analogy checkbox on a pending alias only", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          state: "pending",
+          aliases: [
+            makeAliasProposal({ id: "alias-1", alias: "soiled gift box" }),
+            makeAliasProposal({
+              id: "alias-2",
+              alias: "pop can",
+              state: "jev_rejected",
+            }),
+          ],
+        })}
+      />,
+    );
+
+    const boxes = within(section("Aliases")).getAllByRole("checkbox", {
+      name: "analogy",
+    });
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0]).toHaveAttribute("value", "alias-1");
+  });
+
+  it("offers no analogy checkbox once the batch is approved", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          state: "approved",
+          aliases: [makeAliasProposal({ state: "pending" })],
+        })}
+      />,
+    );
+
+    expect(
+      within(section("Aliases")).queryByRole("checkbox"),
+    ).not.toBeInTheDocument();
   });
 
   it("offers no approve-alone on a pending batch", () => {

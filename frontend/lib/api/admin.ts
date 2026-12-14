@@ -489,10 +489,15 @@ async function review(
   return result.ok ? { ok: true } : result;
 }
 
-export function sendApproveBatch(batchId: string): Promise<ReviewResult> {
+/** Approval writes the aliases named in `analogies` marked as analogies (D72). */
+export function sendApproveBatch(
+  batchId: string,
+  analogies: string[] = [],
+): Promise<ReviewResult> {
   return review("sendApproveBatch", () =>
     apiClient.POST("/admin/batches/{batch_id}/approve", {
       params: { path: { batch_id: batchId } },
+      body: { analogies },
     }),
   );
 }
@@ -522,10 +527,12 @@ export function sendRejectAlias(
 export function sendApproveAlias(
   batchId: string,
   aliasId: string,
+  analogy = false,
 ): Promise<ReviewResult> {
   return review("sendApproveAlias", () =>
     apiClient.POST("/admin/batches/{batch_id}/aliases/{alias_id}/approve", {
       params: { path: { batch_id: batchId, alias_id: aliasId } },
+      body: { analogy },
     }),
   );
 }

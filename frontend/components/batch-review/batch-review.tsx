@@ -3,14 +3,14 @@ import type {
   CatchAllProposal,
   ParentProposal,
 } from "@/lib/api";
-import { approveBatch } from "@/app/admin/ingestion/actions";
 import { AliasSection } from "./alias-section";
-import { ReviewButton } from "./review-button";
+import { ApproveBatchForm } from "./approve-batch-form";
 import { RuleSections } from "./rule-sections";
 import { Section, SourceLink } from "./section";
 
 export function BatchReview({ batch }: { batch: BatchReviewValue }) {
   const pending = batch.state === "pending";
+  const approvalForm = `approve-batch-${batch.id}`;
   return (
     <article>
       <h1 className="text-xl font-semibold">
@@ -29,10 +29,7 @@ export function BatchReview({ batch }: { batch: BatchReviewValue }) {
       )}
       {pending && (
         <div className="mt-3">
-          <ReviewButton
-            label="Approve batch"
-            step={approveBatch.bind(null, batch.id)}
-          />
+          <ApproveBatchForm id={approvalForm} batchId={batch.id} />
         </div>
       )}
       <RuleSections
@@ -44,6 +41,7 @@ export function BatchReview({ batch }: { batch: BatchReviewValue }) {
       <AliasSection
         batchId={batch.id}
         batchState={batch.state}
+        approvalForm={approvalForm}
         aliases={batch.aliases}
       />
       <ParentSection parents={batch.parents} />

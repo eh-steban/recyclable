@@ -32,9 +32,12 @@ function reread(batchId: string, result: ReviewResult): ReviewResult {
   return result;
 }
 
-export async function approveBatch(batchId: string): Promise<ReviewResult> {
+export async function approveBatch(
+  batchId: string,
+  analogies: string[] = [],
+): Promise<ReviewResult> {
   await requireLocal();
-  return reread(batchId, await sendApproveBatch(batchId));
+  return reread(batchId, await sendApproveBatch(batchId, analogies));
 }
 
 export async function rejectRule(
@@ -56,9 +59,10 @@ export async function rejectAlias(
 export async function approveAlias(
   batchId: string,
   aliasId: string,
+  analogy = false,
 ): Promise<ReviewResult> {
   await requireLocal();
-  return reread(batchId, await sendApproveAlias(batchId, aliasId));
+  return reread(batchId, await sendApproveAlias(batchId, aliasId, analogy));
 }
 
 /** Approving a correction changes some place's live rules too. */

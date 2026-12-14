@@ -276,6 +276,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/BatchApprovalWire"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -525,6 +542,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AliasApprovalWire"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1109,6 +1143,19 @@
         "title": "AdminErrorWire",
         "description": "`{\"error\": code}`; `detail` names the conflicting key."
       },
+      "AliasApprovalWire": {
+        "properties": {
+          "analogy": {
+            "type": "boolean",
+            "title": "Analogy",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AliasApprovalWire",
+        "description": "Whether an alias approved alone is written as an analogy (D72)."
+      },
       "AliasProposalWire": {
         "properties": {
           "id": {
@@ -1262,6 +1309,23 @@
         ],
         "title": "AskRequest",
         "description": "POST /ask request body per answer.md § Request."
+      },
+      "BatchApprovalWire": {
+        "properties": {
+          "analogies": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Analogies",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "BatchApprovalWire",
+        "description": "The pending aliases a batch approval writes marked as analogies\n(D72)."
       },
       "BatchCountsWire": {
         "properties": {

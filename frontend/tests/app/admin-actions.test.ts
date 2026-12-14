@@ -70,7 +70,7 @@ describe("admin review actions", () => {
     const result = await approveBatch(BATCH_ID);
 
     expect(result).toEqual({ ok: true });
-    expect(sendApproveBatch).toHaveBeenCalledWith(BATCH_ID);
+    expect(sendApproveBatch).toHaveBeenCalledWith(BATCH_ID, []);
     expect(revalidatePath).toHaveBeenCalledWith(`/admin/ingestion/${BATCH_ID}`);
     expect(revalidatePath).toHaveBeenCalledWith("/admin/ingestion");
   });
@@ -107,8 +107,24 @@ describe("admin review actions", () => {
 
     await approveAlias(BATCH_ID, "alias-1");
 
-    expect(sendApproveAlias).toHaveBeenCalledWith(BATCH_ID, "alias-1");
+    expect(sendApproveAlias).toHaveBeenCalledWith(BATCH_ID, "alias-1", false);
     expect(revalidatePath).toHaveBeenCalledWith(`/admin/ingestion/${BATCH_ID}`);
+  });
+
+  it("passes the checked ids with a batch approval", async () => {
+    vi.mocked(sendApproveBatch).mockResolvedValue({ ok: true });
+
+    await approveBatch(BATCH_ID, ["alias-1"]);
+
+    expect(sendApproveBatch).toHaveBeenCalledWith(BATCH_ID, ["alias-1"]);
+  });
+
+  it("approves an alias as an analogy", async () => {
+    vi.mocked(sendApproveAlias).mockResolvedValue({ ok: true });
+
+    await approveAlias(BATCH_ID, "alias-1", true);
+
+    expect(sendApproveAlias).toHaveBeenCalledWith(BATCH_ID, "alias-1", true);
   });
 });
 

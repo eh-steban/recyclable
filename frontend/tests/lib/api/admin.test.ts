@@ -231,6 +231,18 @@ describe("review steps", () => {
     expect(result).toEqual({ ok: true });
     expect(mockPOST).toHaveBeenCalledWith("/admin/batches/{batch_id}/approve", {
       params: { path: { batch_id: BATCH_ID } },
+      body: { analogies: [] },
+    });
+  });
+
+  it("posts the checked ids as analogies", async () => {
+    mockPOST.mockResolvedValue(ok(makeWireBatchDetail({ state: "approved" })));
+
+    await sendApproveBatch(BATCH_ID, ["alias-1", "alias-2"]);
+
+    expect(mockPOST).toHaveBeenCalledWith("/admin/batches/{batch_id}/approve", {
+      params: { path: { batch_id: BATCH_ID } },
+      body: { analogies: ["alias-1", "alias-2"] },
     });
   });
 
@@ -264,7 +276,24 @@ describe("review steps", () => {
 
     expect(mockPOST).toHaveBeenCalledWith(
       "/admin/batches/{batch_id}/aliases/{alias_id}/approve",
-      { params: { path: { batch_id: BATCH_ID, alias_id: "alias-1" } } },
+      {
+        params: { path: { batch_id: BATCH_ID, alias_id: "alias-1" } },
+        body: { analogy: false },
+      },
+    );
+  });
+
+  it("posts analogy true when an alias is approved as an analogy", async () => {
+    mockPOST.mockResolvedValue(ok(makeWireBatchDetail()));
+
+    await sendApproveAlias(BATCH_ID, "alias-1", true);
+
+    expect(mockPOST).toHaveBeenCalledWith(
+      "/admin/batches/{batch_id}/aliases/{alias_id}/approve",
+      {
+        params: { path: { batch_id: BATCH_ID, alias_id: "alias-1" } },
+        body: { analogy: true },
+      },
     );
   });
 

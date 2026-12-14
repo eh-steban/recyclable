@@ -318,6 +318,17 @@ export interface components {
       /** Detail */
       detail?: string | null;
     };
+    /**
+     * AliasApprovalWire
+     * @description Whether an alias approved alone is written as an analogy (D72).
+     */
+    AliasApprovalWire: {
+      /**
+       * Analogy
+       * @default false
+       */
+      analogy: boolean;
+    };
     /** AliasProposalWire */
     AliasProposalWire: {
       /** Id */
@@ -376,6 +387,18 @@ export interface components {
        * @description City name, 'Denver, CO', or ZIP
        */
       location: string;
+    };
+    /**
+     * BatchApprovalWire
+     * @description The pending aliases a batch approval writes marked as analogies
+     *     (D72).
+     */
+    BatchApprovalWire: {
+      /**
+       * Analogies
+       * @default []
+       */
+      analogies: string[];
     };
     /** BatchCountsWire */
     BatchCountsWire: {
@@ -1026,7 +1049,11 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["BatchApprovalWire"] | null;
+      };
+    };
     responses: {
       /** @description Successful Response */
       200: {
@@ -1203,7 +1230,11 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["AliasApprovalWire"] | null;
+      };
+    };
     responses: {
       /** @description Successful Response */
       200: {

@@ -9,13 +9,19 @@ const REJECTABLE = new Set(["pending", "jev_rejected"]);
 interface AliasSectionProps {
   batchId: string;
   batchState: string;
+  /** The batch's approval form, which the analogy checkboxes belong to. */
+  approvalForm: string;
   aliases: AliasProposal[];
 }
 
-/** A Jev-rejected alias is marked; once the batch is approved it can be approved alone (AC-72, AC-77, D33). */
+/**
+ * A Jev-rejected alias is marked; once the batch is approved it can be approved
+ * alone (AC-72, AC-77, D33). Either approval can mark the alias an analogy (D72).
+ */
 export function AliasSection({
   batchId,
   batchState,
+  approvalForm,
   aliases,
 }: AliasSectionProps) {
   const canApproveAlone = batchState === "approved";
@@ -36,6 +42,17 @@ export function AliasSection({
                   state: {alias.state}
                 </span>
               )}
+              {batchState === "pending" && alias.state === "pending" && (
+                <label className="inline-flex items-center gap-1 text-sm">
+                  <input
+                    type="checkbox"
+                    form={approvalForm}
+                    name="analogies"
+                    value={alias.id}
+                  />
+                  analogy
+                </label>
+              )}
               {batchState === "pending" && REJECTABLE.has(alias.state) && (
                 <ReviewButton
                   label="Reject alias"
@@ -45,7 +62,13 @@ export function AliasSection({
               {canApproveAlone && alias.state === "jev_rejected" && (
                 <ReviewButton
                   label="Approve alias alone"
-                  step={approveAlias.bind(null, batchId, alias.id)}
+                  step={approveAlias.bind(null, batchId, alias.id, false)}
+                />
+              )}
+              {canApproveAlone && alias.state === "jev_rejected" && (
+                <ReviewButton
+                  label="Approve as analogy"
+                  step={approveAlias.bind(null, batchId, alias.id, true)}
                 />
               )}
             </div>
