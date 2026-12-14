@@ -1,19 +1,10 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-// The admin pages have no login (INV-AUTH-003, D16): binding to loopback
-// is not enough on its own, since a rebound DNS name can reach it from a
-// browser. Only a request addressed to this machine by name gets through.
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+import { isLocalHost } from "@/lib/admin/local-host";
 
-export function isLocalHost(host: string | null): boolean {
-  if (host === null) return false;
-  const name = host.startsWith("[")
-    ? host.slice(0, host.indexOf("]") + 1)
-    : host.split(":")[0];
-  return LOCAL_HOSTS.has(name.toLowerCase());
-}
-
+// Server Actions can be posted to any route, so each admin action checks
+// the host too (app/admin/ingestion/actions.ts).
 export function proxy(request: NextRequest): NextResponse {
   if (!isLocalHost(request.headers.get("host"))) {
     return new NextResponse("Forbidden", { status: 403 });

@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+const host = vi.hoisted(() => ({ value: "localhost:3000" as string | null }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(host.value ? { host: host.value } : {}),
+}));
 vi.mock("@/lib/api/admin", () => ({
   sendApproveBatch: vi.fn(),
   sendRejectRule: vi.fn(),
@@ -26,6 +30,15 @@ import { BATCH_ID } from "@/tests/fixtures/batches";
 describe("admin review actions", () => {
   beforeEach(() => {
     vi.mocked(revalidatePath).mockReset();
+    host.value = "localhost:3000";
+  });
+
+  it("refuses an action addressed to another host", async () => {
+    host.value = "attacker.example";
+    vi.mocked(sendApproveBatch).mockClear();
+
+    await expect(approveBatch(BATCH_ID)).rejects.toThrow("this machine only");
+    expect(sendApproveBatch).not.toHaveBeenCalled();
   });
 
   it("re-reads the batch and the list after an approval", async () => {

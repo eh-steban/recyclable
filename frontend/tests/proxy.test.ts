@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 
-import { isLocalHost, proxy } from "../proxy";
+import { isLocalHost } from "@/lib/admin/local-host";
+import { proxy } from "../proxy";
 
 function requestFor(host: string): NextRequest {
   return new NextRequest("http://localhost:3000/admin/ingestion", {
