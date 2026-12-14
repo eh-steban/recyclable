@@ -87,3 +87,67 @@ def test_find_by_name_matches_an_alias_ignoring_case(
 
     assert [m.id for m in by_alias] == [pp.id]
     assert [m.id for m in by_name] == [can.id]
+
+
+@pytest.mark.integration
+def test_alias_analogy_mark_round_trips(db_session: Session) -> None:
+    suffix = uuid.uuid4().hex[:8]
+    materials = PgMaterialRepo(db_session)
+    pizza = make_material(slug=f"pizza-box-{suffix}")
+    materials.save(pizza)
+    materials.save_alias(
+        MaterialAlias(material_id=pizza.id, alias="soiled gift box")
+    )
+    materials.save_alias(
+        MaterialAlias(material_id=pizza.id, alias="greasy box", analogy=True)
+    )
+    db_session.flush()
+    materials.save_alias(
+        MaterialAlias(
+            material_id=pizza.id, alias="soiled gift box", analogy=True
+        )
+    )
+    materials.save_alias(
+        MaterialAlias(material_id=pizza.id, alias="greasy box")
+    )
+    db_session.flush()
+    db_session.expire_all()
+
+    marks = {a.alias: a.analogy for a in materials.find_aliases_for(pizza.id)}
+
+    assert marks == {"soiled gift box": True, "greasy box": False}
+
+
+@pytest.mark.integration
+def test_find_on_place_holds_ruled_materials_and_their_parents(
+    db_session: Session,
+) -> None:
+    suffix = uuid.uuid4().hex[:8]
+    place = make_jurisdiction(slug=f"denver-{suffix}")
+    PgJurisdictionRepo(db_session).save(place)
+    document = make_source_document(
+        jurisdiction_id=place.id, url=f"https://example.gov/{suffix}"
+    )
+    PgSourceDocumentRepo(db_session).save(document)
+    materials = PgMaterialRepo(db_session)
+    box = make_material(slug=f"box-{suffix}")
+    pizza = make_material(slug=f"pizza-box-{suffix}", parent_id=box.id)
+    other = make_material(slug=f"other-{suffix}")
+    for material in (box, pizza, other):
+        materials.save(material)
+    materials.save_alias(MaterialAlias(pizza.id, "greasy box", analogy=True))
+    materials.save_alias(MaterialAlias(other.id, "other thing"))
+    PgRuleRepo(db_session).save(
+        make_rule(
+            jurisdiction_id=place.id,
+            material_id=pizza.id,
+            source_document_id=document.id,
+        )
+    )
+    db_session.flush()
+
+    on_place = materials.find_on_place(place.id)
+    aliases = materials.find_aliases_of([pizza.id])
+
+    assert {m.id for m in on_place} == {box.id, pizza.id}
+    assert aliases == [MaterialAlias(pizza.id, "greasy box", analogy=True)]

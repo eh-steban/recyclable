@@ -3,6 +3,7 @@
 Shapes per private/specs/contracts/ingestion-report.md.
 """
 
+import uuid
 from datetime import date, datetime
 from typing import Annotated, ClassVar, Literal
 
@@ -186,6 +187,23 @@ class CandidateApprovalWire(BaseModel):
 
     region: str
     pages: str | None = None
+
+
+class BatchApprovalWire(BaseModel):
+    """The pending aliases a batch approval writes marked as analogies
+    (D72)."""
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
+    analogies: list[uuid.UUID] = []
+
+
+class AliasApprovalWire(BaseModel):
+    """Whether an alias approved alone is written as an analogy (D72)."""
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
+    analogy: bool = False
 
 
 class AdminErrorWire(BaseModel):

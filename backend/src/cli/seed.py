@@ -13,7 +13,8 @@ Upsert semantics:
 
 - ``jurisdictions``    -- ``ON CONFLICT (slug) DO UPDATE``
 - ``materials``        -- ``ON CONFLICT (slug) DO UPDATE``
-- ``material_aliases`` -- ``ON CONFLICT (material_id, alias) DO NOTHING``
+- ``material_aliases`` -- ``ON CONFLICT (material_id, alias) DO UPDATE``
+  of the analogy mark only (a hand-seeded alias is unmarked)
 - ``source_documents`` -- ``ON CONFLICT (id) DO UPDATE``
 - ``rules``            -- conflict on partial unique index (active rules)
 - ``regression_cases`` -- ``ON CONFLICT (id) DO UPDATE``

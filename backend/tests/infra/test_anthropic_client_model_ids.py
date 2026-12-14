@@ -8,8 +8,8 @@
 # here -- only that the SDK is called with the correct model_id argument.
 """AnthropicClient model-id pin tests (INV-LLM-005).
 
-Asserts that ask() dispatches to the Sonnet model and classify()
-dispatches to the Haiku model. No network calls; the SDK is patched.
+Asserts that ask() dispatches to the Sonnet model. No network calls; the
+SDK is patched.
 """
 
 import unittest.mock as mock
@@ -22,10 +22,7 @@ from src.domain.retrieval.evaluated_answer import (
     NoEvaluationReason,
 )
 from src.domain.retrieval.retrieval_llm import SONNET_MODEL_ID
-from src.infra.external.anthropic_client import (
-    HAIKU_MODEL_ID,
-    AnthropicClient,
-)
+from src.infra.external.anthropic_client import AnthropicClient
 
 
 @pytest.fixture()
@@ -66,31 +63,6 @@ def test_ask_uses_sonnet_model(
     )
     assert model_used == SONNET_MODEL_ID, (
         f"Expected {SONNET_MODEL_ID!r}, got {model_used!r}"
-    )
-
-
-def test_classify_uses_haiku_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    """classify() must call the Anthropic SDK with model=HAIKU_MODEL_ID."""
-    messages_spy = mock.MagicMock()
-    messages_spy.create.return_value = mock.MagicMock(
-        content=[mock.MagicMock(type="text", text="[]")]
-    )
-
-    fake_sdk = mock.MagicMock()
-    fake_sdk.messages = messages_spy
-
-    monkeypatch.setattr(anthropic, "Anthropic", lambda **kwargs: fake_sdk)
-
-    client = AnthropicClient(api_key="test")
-    client.classify(query_text="cardboard box", known_materials=[])
-
-    call_kwargs = messages_spy.create.call_args
-    assert call_kwargs is not None, "messages.create was not called"
-    model_used = call_kwargs.kwargs.get(
-        "model", call_kwargs.args[0] if call_kwargs.args else None
-    )
-    assert model_used == HAIKU_MODEL_ID, (
-        f"Expected {HAIKU_MODEL_ID!r}, got {model_used!r}"
     )
 
 

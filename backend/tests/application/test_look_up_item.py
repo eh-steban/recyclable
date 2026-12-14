@@ -1,4 +1,5 @@
-"""LookUpItem: an item in Denver, answered from approved rules alone."""
+"""LookUpItem: an item in Denver, in the user's own words, answered from
+approved rules alone."""
 
 import dataclasses
 import uuid
@@ -12,9 +13,17 @@ from src.domain.ingestion.proposals import IngestionBatch, RunState
 from src.domain.knowledge_base.catch_all import CatchAllLine
 from src.domain.knowledge_base.jurisdiction import (
     Jurisdiction,
+    JurisdictionId,
     JurisdictionType,
 )
-from src.domain.knowledge_base.material import Material, MaterialAlias
+from src.domain.knowledge_base.material import (
+    Material,
+    MaterialAlias,
+    MaterialId,
+)
+from src.domain.knowledge_base.material_normalizer import (
+    MaterialNormalizerService,
+)
 from src.domain.knowledge_base.rule import (
     AcceptedStatus,
     Disposition,
@@ -27,9 +36,14 @@ from src.domain.retrieval.evaluated_answer import (
     NoEvaluationReason,
 )
 from src.domain.retrieval.layered_answer import (
+    Action,
     AnswerStatus,
+    Candidates,
+    ItemLookup,
     Layer,
     LayeredAnswer,
+    LayerReading,
+    MaterialRef,
     Note,
     NoteCode,
 )
@@ -42,6 +56,7 @@ from tests.utils.builders.knowledge_base import (
 from tests.utils.fakes.catch_all_repo import MemCatchAllRepo
 from tests.utils.fakes.ingestion_repo import MemIngestionRepo
 from tests.utils.fakes.jurisdiction_repo import MemJurisdictionRepo
+from tests.utils.fakes.material_alias_search import MemMaterialAliasSearch
 from tests.utils.fakes.material_repo import MemMaterialRepo
 from tests.utils.fakes.rule_repo import MemRuleRepo
 from tests.utils.fakes.source_repo import MemSourceRepo
@@ -60,23 +75,45 @@ class _World:
     colorado: Jurisdiction
     denver_page: SourceDocument
     state_list: SourceDocument
+    # What the trigram search scores on each place, most similar first.
+    similar: dict[JurisdictionId, list[tuple[MaterialId, float]]] = (
+        dataclasses.field(default_factory=dict)
+    )
 
     def look_up(self) -> LookUpItem:
         return LookUpItem(
             jurisdiction_repo=self.places,
-            material_repo=self.materials,
             rule_repo=self.rules,
             source_repo=self.sources,
             catch_all_repo=self.catch_alls,
+            material_normalizer=MaterialNormalizerService(
+                alias_search=MemMaterialAliasSearch([], self.similar),
+                material_lookup=self.materials,
+            ),
             today=lambda: TODAY,
         )
 
-    def material(self, slug: str, name: str, *aliases: str) -> Material:
-        material = make_material(slug=slug, canonical_name=name)
+    def material(
+        self,
+        slug: str,
+        name: str,
+        *aliases: str,
+        parent: Material | None = None,
+    ) -> Material:
+        material = make_material(
+            slug=slug,
+            canonical_name=name,
+            parent_id=None if parent is None else parent.id,
+        )
         self.materials.save(material)
         for alias in aliases:
             self.materials.save_alias(MaterialAlias(material.id, alias))
         return material
+
+    def analogy(self, material: Material, alias: str) -> None:
+        self.materials.save_alias(
+            MaterialAlias(material.id, alias, analogy=True)
+        )
 
     def denver_rule(
         self,
@@ -119,6 +156,7 @@ def _world(
 ) -> _World:
     places = places or MemJurisdictionRepo()
     sources = sources or MemSourceRepo()
+    rules = rules or MemRuleRepo()
     colorado = make_jurisdiction(
         slug="colorado-us",
         name="Colorado",
@@ -149,8 +187,8 @@ def _world(
         sources.save(source)
     return _World(
         places=places,
-        materials=materials or MemMaterialRepo(),
-        rules=rules or MemRuleRepo(),
+        materials=materials or MemMaterialRepo(rules),
+        rules=rules,
         sources=sources,
         catch_alls=catch_alls or MemCatchAllRepo(),
         denver=denver,
@@ -160,18 +198,25 @@ def _world(
     )
 
 
-def _answer(result: LayeredAnswer | NoEvaluation) -> LayeredAnswer:
-    assert isinstance(result, LayeredAnswer), result
-    return result
+def _answer(result: ItemLookup) -> LayeredAnswer:
+    assert isinstance(result.outcome, LayeredAnswer), result
+    return result.outcome
 
 
-def test_item_no_layer_covers_is_refused() -> None:
+def _candidates(result: ItemLookup) -> Candidates:
+    assert isinstance(result.outcome, Candidates), result
+    return result.outcome
+
+
+def test_item_no_layer_covers_is_not_found() -> None:
     world = _world()
     _ = world.material("aluminum-can", "aluminum can")
 
     result = world.look_up().execute("aluminum can", "Denver")
 
-    assert result == NoEvaluation(reason=NoEvaluationReason.NO_EVIDENCE)
+    assert result.outcome == NoEvaluation(
+        reason=NoEvaluationReason.UNCERTAIN_MATERIAL
+    )
 
 
 def test_replaced_rule_never_appears() -> None:
@@ -208,7 +253,9 @@ def test_sibling_place_rule_never_appears() -> None:
 
     result = world.look_up().execute("aluminum can", "Denver")
 
-    assert result == NoEvaluation(reason=NoEvaluationReason.NO_EVIDENCE)
+    assert result.outcome == NoEvaluation(
+        reason=NoEvaluationReason.UNCERTAIN_MATERIAL
+    )
 
 
 def test_state_layer_matches_category_by_its_example_alias() -> None:
@@ -295,7 +342,9 @@ def test_only_unknown_status_rules_are_refused_as_status_not_stated() -> None:
 
     result = world.look_up().execute("aluminum can", "Denver")
 
-    assert result == NoEvaluation(reason=NoEvaluationReason.STATUS_NOT_STATED)
+    assert result.outcome == NoEvaluation(
+        reason=NoEvaluationReason.STATUS_NOT_STATED
+    )
 
 
 def test_city_option_item_with_no_catch_all_is_refused_as_incomplete() -> None:
@@ -307,30 +356,43 @@ def test_city_option_item_with_no_catch_all_is_refused_as_incomplete() -> None:
 
     result = world.look_up().execute("plastic film", "Denver")
 
-    assert result == NoEvaluation(reason=NoEvaluationReason.INCOMPLETE_ANSWER)
+    assert result.outcome == NoEvaluation(
+        reason=NoEvaluationReason.INCOMPLETE_ANSWER
+    )
 
 
-def test_text_matching_two_materials_on_one_layer_is_ambiguous() -> None:
+def test_text_matching_two_materials_on_one_layer_gives_candidates() -> None:
     world = _world()
     glass = world.material("glass-jar", "glass jar", "jar")
     plastic = world.material("plastic-jar", "plastic jar", "jar")
     _ = world.denver_rule(glass, AcceptedStatus.ACCEPTED, "Glass jars")
-    _ = world.denver_rule(plastic, AcceptedStatus.ACCEPTED, "Plastic jars")
+    _ = world.denver_rule(plastic, AcceptedStatus.REJECTED, "Plastic jars")
 
-    result = world.look_up().execute("jar", "Denver")
+    found = _candidates(world.look_up().execute("jar", "Denver"))
 
-    assert result == NoEvaluation(reason=NoEvaluationReason.AMBIGUOUS_MATERIAL)
+    assert [
+        (c.material.slug, c.qualifier, _status(c.outcome))
+        for c in found.candidates
+    ] == [
+        ("glass-jar", None, AnswerStatus.ACCEPTED),
+        ("plastic-jar", None, AnswerStatus.REJECTED),
+    ]
 
 
-def test_parent_material_is_ambiguous() -> None:
+def test_parent_material_gives_its_children_as_candidates() -> None:
     world = _world()
     box = world.material("box", "box")
-    world.materials.save(make_material(slug="pizza-box", parent_id=box.id))
-    _ = world.denver_rule(box, AcceptedStatus.ACCEPTED, "Boxes")
+    pizza = world.material("pizza-box", "pizza box", parent=box)
+    shipping = world.material("shipping-box", "shipping box", parent=box)
+    _ = world.denver_rule(pizza, AcceptedStatus.ACCEPTED, "Pizza boxes")
+    _ = world.denver_rule(shipping, AcceptedStatus.ACCEPTED, "Shipping boxes")
 
-    result = world.look_up().execute("box", "Denver")
+    found = _candidates(world.look_up().execute("box", "Denver"))
 
-    assert result == NoEvaluation(reason=NoEvaluationReason.AMBIGUOUS_MATERIAL)
+    assert {c.material.slug for c in found.candidates} == {
+        "pizza-box",
+        "shipping-box",
+    }
 
 
 def test_item_named_only_under_a_qualifier_is_never_rejected() -> None:
@@ -358,9 +420,63 @@ def test_item_named_only_under_a_qualifier_is_never_rejected() -> None:
         )
     )
 
-    result = world.look_up().execute("paint", "Denver")
+    found = _candidates(world.look_up().execute("paint", "Denver"))
 
-    assert result == NoEvaluation(reason=NoEvaluationReason.AMBIGUOUS_MATERIAL)
+    [candidate] = found.candidates
+    assert candidate.qualifier == "up to 5 gallons"
+    assert _status(candidate.outcome) is AnswerStatus.ACCEPTED
+
+
+def test_city_material_and_state_alias_give_one_layered_answer() -> None:
+    world = _world()
+    box = world.material("pizza-box", "pizza box")
+    paper = world.material(
+        "paper-packaging", "Paper packaging", "corrugated cardboard"
+    )
+    _ = world.denver_rule(box, AcceptedStatus.ACCEPTED, "Pizza boxes")
+    _ = world.state_rule(paper, AcceptedStatus.ACCEPTED, "Paper packaging")
+    world.similar[world.denver.id] = [(box.id, 0.8)]
+    world.similar[world.colorado.id] = [(paper.id, 0.75)]
+
+    result = world.look_up().execute("piza boxx", "Denver")
+
+    answer = _answer(result)
+    assert answer.deciding_layer is Layer.LOCAL
+    assert [
+        (s.layer, s.material.slug if s.material else None)
+        for s in answer.layers
+    ] == [
+        (Layer.LOCAL, "pizza-box"),
+        (Layer.STATE, "paper-packaging"),
+    ]
+    assert result.reading.layers == (
+        LayerReading(Layer.LOCAL, MaterialRef("pizza box", "pizza-box"), None),
+        LayerReading(
+            Layer.STATE,
+            MaterialRef("Paper packaging", "paper-packaging"),
+            None,
+        ),
+    )
+
+
+def test_a_miss_on_every_layer_is_not_found_with_the_closest() -> None:
+    world = _world()
+    foil = world.material("aluminum-foil", "aluminum foil")
+    _ = world.denver_rule(foil, AcceptedStatus.ACCEPTED, "Foil")
+    world.similar[world.denver.id] = [(foil.id, 0.3)]
+
+    result = world.look_up().execute("tinfoyl", "Denver")
+
+    assert result.outcome == NoEvaluation(
+        reason=NoEvaluationReason.UNCERTAIN_MATERIAL,
+        closest=("aluminum foil",),
+    )
+    assert result.reading.item == "tinfoyl"
+
+
+def _status(outcome: LayeredAnswer | NoEvaluation) -> AnswerStatus:
+    assert isinstance(outcome, LayeredAnswer), outcome
+    return outcome.status
 
 
 def test_answers_with_no_model_and_worker_down() -> None:
@@ -395,7 +511,9 @@ def test_location_outside_denver_is_refused(location: str) -> None:
 
     result = world.look_up().execute("aluminum can", location)
 
-    assert result == NoEvaluation(reason=NoEvaluationReason.OUT_OF_JURISDICTION)
+    assert result.outcome == NoEvaluation(
+        reason=NoEvaluationReason.OUT_OF_JURISDICTION
+    )
 
 
 class _Sealed:
@@ -459,7 +577,8 @@ class _CatchAlls(_Sealed, MemCatchAllRepo):
 
 
 def test_lookup_calls_no_repo_write() -> None:
-    repos = (_Places(), _Materials(), _Rules(), _Sources(), _CatchAlls())
+    rules = _Rules()
+    repos = (_Places(), _Materials(rules), rules, _Sources(), _CatchAlls())
     world = _world(*repos)
     can = world.material("aluminum-can", "aluminum can")
     metal = world.material("metal-containers", "Metal cans", "aluminum can")
@@ -471,3 +590,426 @@ def test_lookup_calls_no_repo_write() -> None:
     answer = _answer(world.look_up().execute("aluminum can", "Denver"))
 
     assert answer.status is AnswerStatus.ACCEPTED
+
+
+# -- qualifiers and unrecognized words (Task 3.5) ------------------------------
+
+
+def _qualified(
+    world: _World,
+    material: Material,
+    qualifier: str,
+    quote: str,
+    disposition: Disposition = Disposition.CURBSIDE_RECYCLE,
+) -> Rule:
+    rule = make_rule(
+        jurisdiction_id=world.denver.id,
+        material_id=material.id,
+        source_document_id=world.denver_page.id,
+        qualifier=qualifier,
+        source_quote=quote,
+        disposition=disposition,
+    )
+    world.rules.save(rule)
+    return rule
+
+
+def test_greasy_pizza_box_quotes_denver_exception_with_state_beneath() -> None:
+    world = _world()
+    pizza = world.material("pizza-box", "pizza box")
+    paper = world.material("paper", "mixed paper")
+    category = world.material("paper-packaging", "Paper packaging", "pizza box")
+    exception = (
+        "Non-greasy pizza boxes (recycle the clean part and discard the"
+        " greasy or soiled portion)"
+    )
+    _ = world.denver_rule(pizza, AcceptedStatus.ACCEPTED, exception)
+    _ = _qualified(world, paper, "wet or greasy", "Wet or greasy paper: trash")
+    _ = world.state_rule(category, AcceptedStatus.ACCEPTED, "Paper packaging")
+
+    result = world.look_up().execute("greasy pizza box", "Denver")
+
+    answer = _answer(result)
+    assert answer.deciding_layer is Layer.LOCAL
+    assert [(s.layer, s.quote) for s in answer.layers] == [
+        (Layer.LOCAL, exception),
+        (Layer.STATE, "Paper packaging"),
+    ]
+    assert result.reading.qualifiers == ("greasy",)
+    assert result.reading.unrecognized == ()
+    assert answer.notes == ()
+
+
+def test_a_qualified_rule_naming_the_qualifier_decides_its_layer() -> None:
+    world = _world()
+    pizza = world.material("pizza-box", "pizza box")
+    _ = world.denver_rule(pizza, AcceptedStatus.ACCEPTED, "Pizza boxes")
+    _ = _qualified(
+        world,
+        pizza,
+        "greasy",
+        "Greasy pizza boxes: compost",
+        Disposition.COMPOST,
+    )
+
+    plain = _answer(world.look_up().execute("pizza box", "Denver"))
+    greasy = _answer(world.look_up().execute("greasy pizza box", "Denver"))
+
+    assert [s.quote for s in plain.layers] == ["Pizza boxes"]
+    assert [s.quote for s in greasy.layers] == ["Greasy pizza boxes: compost"]
+    assert greasy.action is not None
+    assert greasy.action.disposition == "compost"
+
+
+def test_wet_shipping_box_is_refused_as_uncovered_qualifier() -> None:
+    world = _world()
+    cardboard = world.material("cardboard-box", "cardboard box", "shipping box")
+    paper = world.material("paper", "mixed paper")
+    _ = world.denver_rule(cardboard, AcceptedStatus.ACCEPTED, "Cardboard boxes")
+    _ = world.state_rule(cardboard, AcceptedStatus.ACCEPTED, "Corrugated boxes")
+    _ = _qualified(world, paper, "wet or greasy", "Wet or greasy paper: trash")
+
+    result = world.look_up().execute("wet shipping box", "Denver")
+
+    assert result.outcome == NoEvaluation(
+        reason=NoEvaluationReason.UNCOVERED_QUALIFIER
+    )
+    assert result.reading.qualifiers == ("wet",)
+
+
+def test_glass_jar_lid_answers_glass_jar_with_note() -> None:
+    world = _world()
+    jar = world.material("glass-jar", "glass jar")
+    can = world.material("steel-can", "steel can")
+    _ = world.denver_rule(jar, AcceptedStatus.ACCEPTED, "Glass jars")
+    _ = world.denver_rule(can, AcceptedStatus.ACCEPTED, "Steel cans and lids")
+
+    result = world.look_up().execute("glass jar lid", "Denver")
+
+    answer = _answer(result)
+    assert [s.quote for s in answer.layers] == ["Glass jars"]
+    assert result.reading.unrecognized == ("lid",)
+    assert Note(NoteCode.UNVERIFIED_WORD, word="lid") in answer.notes
+
+
+@pytest.mark.parametrize("marked", [False, True])
+def test_soiled_gift_box_words_are_covered_by_its_alias(marked: bool) -> None:
+    world = _world()
+    pizza = world.material("pizza-box", "pizza box")
+    tissue = world.material("tissue", "tissue paper")
+    _ = world.denver_rule(pizza, AcceptedStatus.ACCEPTED, "Pizza boxes")
+    _ = _qualified(world, tissue, "soiled", "Soiled tissue: trash")
+    if marked:
+        world.analogy(pizza, "soiled gift box")
+    else:
+        world.materials.save_alias(MaterialAlias(pizza.id, "soiled gift box"))
+
+    result = world.look_up().execute("soiled gift box", "Denver")
+
+    answer = _answer(result)
+    assert result.reading.qualifiers == ()
+    assert result.reading.unrecognized == ()
+    assert not any(n.code is NoteCode.UNVERIFIED_WORD for n in answer.notes)
+
+
+def test_canonical_name_words_and_stopwords_are_not_checked() -> None:
+    world = _world()
+    box = world.material("cardboard-box", "cardboard box")
+    _ = world.denver_rule(box, AcceptedStatus.ACCEPTED, "Cardboard boxes")
+    world.similar[world.denver.id] = [(box.id, 0.8)]
+
+    result = world.look_up().execute("a box of cardboard", "Denver")
+
+    answer = _answer(result)
+    assert answer.status is AnswerStatus.ACCEPTED
+    assert answer.notes == ()
+    assert result.reading.unrecognized == ()
+
+
+def test_only_qualified_rules_give_one_candidate_per_qualifier() -> None:
+    world = _world()
+    paint = world.material("paint-can", "paint can")
+    _ = _qualified(
+        world,
+        paint,
+        "up to 5 gallons",
+        "Paint up to 5 gallons: drop-off",
+        Disposition.DROPOFF,
+    )
+    _ = _qualified(
+        world,
+        paint,
+        "over 5 gallons",
+        "Paint over 5 gallons: hazardous waste",
+        Disposition.HAZARDOUS_WASTE,
+    )
+
+    found = _candidates(world.look_up().execute("paint can", "Denver"))
+
+    assert [
+        (c.qualifier, _answer_of(c.outcome).action) for c in found.candidates
+    ] == [
+        ("up to 5 gallons", Action(disposition="drop-off")),
+        ("over 5 gallons", Action(disposition="hazardous waste")),
+    ]
+    assert {c.material.slug for c in found.candidates} == {"paint-can"}
+
+
+def _answer_of(outcome: LayeredAnswer | NoEvaluation) -> LayeredAnswer:
+    assert isinstance(outcome, LayeredAnswer), outcome
+    return outcome
+
+
+# -- owner analogies (Task 3.6) ------------------------------------------------
+
+
+def _pizza_world() -> tuple[_World, Material, Rule]:
+    world = _world()
+    pizza = world.material("pizza-box", "pizza box")
+    rule = make_rule(
+        jurisdiction_id=world.denver.id,
+        material_id=pizza.id,
+        source_document_id=world.denver_page.id,
+        source_quote=(
+            "Non-greasy pizza boxes (recycle the clean part and discard the"
+            " greasy or soiled portion)"
+        ),
+        preparation_steps=("Cut out the soiled part",),
+    )
+    world.rules.save(rule)
+    return world, pizza, rule
+
+
+def test_analogy_alias_gives_the_basis_rule_action() -> None:
+    world, pizza, _ = _pizza_world()
+    world.analogy(pizza, "soiled gift box")
+
+    answer = _answer(world.look_up().execute("soiled gift box", "Denver"))
+
+    assert answer.action is not None
+    assert answer.action.disposition == "recycling"
+    assert answer.action.preparation_steps == ("Cut out the soiled part",)
+
+
+def test_analogy_alias_names_its_basis_material() -> None:
+    world, pizza, _ = _pizza_world()
+    world.analogy(pizza, "soiled gift box")
+
+    answer = _answer(world.look_up().execute("soiled gift box", "Denver"))
+
+    assert Note(
+        NoteCode.BASIS, material=MaterialRef("pizza box", "pizza-box")
+    ) in (answer.notes)
+
+
+def test_unmarked_alias_adds_no_basis_note() -> None:
+    world, pizza, _ = _pizza_world()
+    world.materials.save_alias(MaterialAlias(pizza.id, "soiled gift box"))
+
+    answer = _answer(world.look_up().execute("soiled gift box", "Denver"))
+
+    assert answer.status is AnswerStatus.ACCEPTED
+    assert not any(n.code is NoteCode.BASIS for n in answer.notes)
+
+
+@pytest.mark.parametrize("marked", [True, False])
+def test_only_a_marked_alias_picks_a_qualified_rule(marked: bool) -> None:
+    world = _world()
+    box = world.material("cardboard-box", "cardboard box")
+    _ = _qualified(world, box, "wet", "Wet boxes: trash", Disposition.LANDFILL)
+    _ = _qualified(world, box, "dry", "Dry boxes: recycle")
+    if marked:
+        world.analogy(box, "wet box")
+    else:
+        world.materials.save_alias(MaterialAlias(box.id, "wet box"))
+
+    result = world.look_up().execute("wet box", "Denver")
+
+    if marked:
+        answer = _answer(result)
+        assert [s.quote for s in answer.layers] == ["Wet boxes: trash"]
+    else:
+        assert [c.qualifier for c in _candidates(result).candidates] == [
+            "wet",
+            "dry",
+        ]
+
+
+def test_an_analogy_word_no_rule_names_is_never_refused() -> None:
+    world, pizza, _ = _pizza_world()
+    tissue = world.material("tissue", "tissue paper")
+    _ = _qualified(world, tissue, "festive", "Festive tissue: trash")
+    world.analogy(pizza, "festive gift box")
+
+    result = world.look_up().execute("festive gift box", "Denver")
+
+    answer = _answer(result)
+    assert answer.status is AnswerStatus.ACCEPTED
+    assert Note(
+        NoteCode.BASIS, material=MaterialRef("pizza box", "pizza-box")
+    ) in (answer.notes)
+
+
+# -- every word of a vague or misspelled item is read (Task 3.4, 3.5) ---------
+
+
+def _greasy_exception(world: _World, material: Material) -> Rule:
+    rule = make_rule(
+        jurisdiction_id=world.denver.id,
+        material_id=material.id,
+        source_document_id=world.denver_page.id,
+        accepted_status=AcceptedStatus.REJECTED,
+        disposition=Disposition.LANDFILL,
+        qualifier="wet or greasy",
+        source_quote="Wet or greasy pizza boxes: trash",
+    )
+    world.rules.save(rule)
+    return rule
+
+
+def _box_world() -> _World:
+    world = _world()
+    box = world.material("box", "box")
+    pizza = world.material("pizza-box", "pizza box", parent=box)
+    shipping = world.material("shipping-box", "shipping box", parent=box)
+    _ = world.denver_rule(pizza, AcceptedStatus.ACCEPTED, "Pizza boxes")
+    _ = _greasy_exception(world, pizza)
+    _ = world.denver_rule(shipping, AcceptedStatus.ACCEPTED, "Shipping boxes")
+    return world
+
+
+def test_candidate_material_is_decided_by_its_unqualified_rule() -> None:
+    world = _box_world()
+
+    found = _candidates(world.look_up().execute("box", "Denver"))
+
+    by_slug = {c.material.slug: c for c in found.candidates}
+    pizza = _answer_of(by_slug["pizza-box"].outcome)
+    assert by_slug["pizza-box"].qualifier is None
+    assert pizza.status is AnswerStatus.ACCEPTED
+    assert [s.quote for s in pizza.layers] == ["Pizza boxes"]
+    assert not any(n.code is NoteCode.TIEBREAK_FOLLOWED for n in pizza.notes)
+
+
+def test_candidate_answer_carries_the_state_layer_on_that_candidate() -> None:
+    world = _world()
+    box = world.material("box", "box")
+    pizza = world.material("pizza-box", "pizza box", parent=box)
+    shipping = world.material("shipping-box", "shipping box", parent=box)
+    _ = world.denver_rule(pizza, AcceptedStatus.ACCEPTED, "Pizza boxes")
+    _ = world.denver_rule(shipping, AcceptedStatus.ACCEPTED, "Shipping boxes")
+    _ = world.state_rule(
+        pizza, AcceptedStatus.REJECTED, "State: pizza boxes not collected"
+    )
+    _ = world.state_rule(
+        shipping, AcceptedStatus.ACCEPTED, "State: shipping boxes"
+    )
+
+    found = _candidates(world.look_up().execute("box", "Denver"))
+    direct = _answer(world.look_up().execute("pizza box", "Denver"))
+
+    by_slug = {c.material.slug: c for c in found.candidates}
+    candidate = _answer_of(by_slug["pizza-box"].outcome)
+    assert candidate.status is AnswerStatus.CONFLICTED
+    assert [(s.layer, s.quote) for s in candidate.layers] == [
+        (Layer.LOCAL, "Pizza boxes"),
+        (Layer.STATE, "State: pizza boxes not collected"),
+    ]
+    assert candidate == direct
+
+
+def test_vague_item_qualifier_picks_each_candidates_rule() -> None:
+    world = _box_world()
+
+    result = world.look_up().execute("greasy box", "Denver")
+
+    found = _candidates(result)
+    assert result.reading.qualifiers == ("greasy",)
+    by_slug = {c.material.slug: c.outcome for c in found.candidates}
+    assert _status(by_slug["pizza-box"]) is AnswerStatus.REJECTED
+    assert by_slug["shipping-box"] == NoEvaluation(
+        reason=NoEvaluationReason.UNCOVERED_QUALIFIER
+    )
+    direct = world.look_up().execute("greasy shipping box", "Denver")
+    assert direct.outcome == by_slug["shipping-box"]
+
+
+def test_candidate_holding_only_qualified_rules_gives_a_line_each() -> None:
+    world = _world()
+    box = world.material("box", "box")
+    pizza = world.material("pizza-box", "pizza box", parent=box)
+    shipping = world.material("shipping-box", "shipping box", parent=box)
+    _ = _greasy_exception(world, pizza)
+    _ = _qualified(world, pizza, "clean", "Clean pizza boxes: recycle")
+    _ = world.denver_rule(shipping, AcceptedStatus.ACCEPTED, "Shipping boxes")
+
+    found = _candidates(world.look_up().execute("box", "Denver"))
+
+    assert sorted(
+        (c.material.slug, c.qualifier or "") for c in found.candidates
+    ) == [
+        ("pizza-box", "clean"),
+        ("pizza-box", "wet or greasy"),
+        ("shipping-box", ""),
+    ]
+
+
+def _misspelled_pizza_world() -> _World:
+    world = _world()
+    pizza = world.material("pizza-box", "pizza box")
+    _ = world.denver_rule(pizza, AcceptedStatus.ACCEPTED, "Pizza boxes")
+    _ = _greasy_exception(world, pizza)
+    world.similar[world.denver.id] = [(pizza.id, 0.72)]
+    return world
+
+
+def test_misspelled_item_qualifier_picks_the_qualified_rule() -> None:
+    world = _misspelled_pizza_world()
+
+    result = world.look_up().execute("greasy piza boxs", "Denver")
+
+    answer = _answer(result)
+    assert answer.status is AnswerStatus.REJECTED
+    assert [s.quote for s in answer.layers] == [
+        "Wet or greasy pizza boxes: trash"
+    ]
+    assert result.reading.qualifiers == ("greasy",)
+
+
+def test_misspelled_item_keeps_a_qualifier_its_analogy_alias_holds() -> None:
+    world = _world()
+    pizza = world.material("pizza-box", "pizza box")
+    world.analogy(pizza, "soiled gift box")
+    _ = world.denver_rule(pizza, AcceptedStatus.ACCEPTED, "Pizza boxes")
+    _ = _qualified(world, pizza, "soiled", "Soiled pizza boxes: trash")
+    world.similar[world.denver.id] = [(pizza.id, 0.72)]
+
+    result = world.look_up().execute("soiled piza box", "Denver")
+
+    answer = _answer(result)
+    assert result.reading.qualifiers == ("soiled",)
+    assert [s.quote for s in answer.layers] == ["Soiled pizza boxes: trash"]
+
+
+def test_misspelled_item_with_an_uncovered_qualifier_is_refused() -> None:
+    world = _misspelled_pizza_world()
+    paper = world.material("paper", "mixed paper")
+    _ = _qualified(world, paper, "soggy", "Soggy paper: trash")
+
+    result = world.look_up().execute("soggy piza boxs", "Denver")
+
+    assert result.outcome == NoEvaluation(
+        reason=NoEvaluationReason.UNCOVERED_QUALIFIER
+    )
+    assert result.reading.qualifiers == ("soggy",)
+
+
+def test_misspelled_item_notes_its_unknown_word() -> None:
+    world = _misspelled_pizza_world()
+
+    result = world.look_up().execute("piza boxs lid", "Denver")
+
+    answer = _answer(result)
+    assert answer.status is AnswerStatus.ACCEPTED
+    assert result.reading.unrecognized == ("lid",)
+    assert Note(NoteCode.UNVERIFIED_WORD, word="lid") in answer.notes

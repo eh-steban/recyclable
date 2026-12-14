@@ -1,18 +1,21 @@
-"""MaterialNormalizer -- domain service interface, LLM port, and constants.
+"""MaterialNormalizer -- domain service interface, its port, and constants.
 
 The NormalizationResult sum type lives in normalization_result.py in this
 same module to keep the dependency direction acyclic (retrieval/ imports
 from knowledge_base/ but not the reverse).
 
-See private/specs/01-sonnet-user-path.md § Material normalizer for the
-pipeline design.
+No model reads the text (D14): a name or alias the text contains
+matches first, then trigram similarity.
 """
 
 import logging
+from collections.abc import Sequence
 from typing import Protocol
 
+from src.domain.knowledge_base.jurisdiction import JurisdictionId
 from src.domain.knowledge_base.material import (
     Material,
+    MaterialAlias,
     MaterialId,
 )
 from src.domain.knowledge_base.material_repo import MaterialRepo
@@ -22,30 +25,18 @@ from src.domain.knowledge_base.normalization_result import (
     Resolved,
     Uncertain,
 )
+from src.domain.knowledge_base.words import uncovered_words, words_of
 
 logger = logging.getLogger(__name__)
 
 # Minimum pg_trgm similarity() for the top material to be trusted at all.
-# Below this value pg similarity search falls through to the Haiku
-# fallback.
+# Below this value the text is a miss, answered with the closest materials.
 TRIGRAM_SIMILARITY_THRESHOLD: float = 0.7
 # Minimum margin the top material must lead the second-best distinct
 # material by to be Resolved rather than Ambiguous.
 TRIGRAM_SIMILARITY_GAP: float = 0.15
 
-# ---------------------------------------------------------------------------
-# Classifier thresholds (spec § Material normalizer)
-# ---------------------------------------------------------------------------
-
-#: Minimum top-candidate confidence for any non-Uncertain outcome.
-LLM_CONFIDENCE_THRESHOLD = 0.5
-
-#: Minimum gap between top and second candidate for a Resolved outcome.
-#: Below this gap (but with top >= LLM_CONFIDENCE_THRESHOLD), the result is
-#: Ambiguous and lists the close cluster.
-LLM_CONFIDENCE_GAP = 0.2
-
-# Maximum number of Ambiguous candidates to surface.
+# Maximum number of Ambiguous candidates, or closest materials, to surface.
 _AMBIGUOUS_CAP = 5
 
 
@@ -66,37 +57,13 @@ class MaterialAliasSearch(Protocol):
       is the best similarity of the second-highest-scoring *distinct*
       material, not an alias row of the same material.
     - Results are ordered by max_sim descending.
+    - Given a place, only aliases of the materials
+      `MaterialRepo.find_on_place` returns are scored (INV-AUTH-002).
     """
 
-    def search(self, query_text: str) -> list[tuple[MaterialId, float]]: ...
-
-
-# ---------------------------------------------------------------------------
-# MaterialNormalizerLLM port (Haiku fallback)
-# ---------------------------------------------------------------------------
-
-
-class MaterialNormalizerLLM(Protocol):
-    """Port for the Haiku-backed material classification fallback.
-
-    Implemented in infra/external/anthropic_client.py.
-    The domain never imports Anthropic SDK -- this Protocol is the seam.
-    """
-
-    def classify(
-        self,
-        query_text: str,
-        known_materials: list[Material],
-    ) -> list[tuple[MaterialId, float]]:
-        """Classify query_text against the known materials.
-
-        The materials carry their canonical names and categories so the
-        classifier can match semantically (a bare id list gives it
-        nothing to reason about). Returns ranked (material_id, confidence)
-        pairs in descending confidence order, including only the materials
-        the query plausibly refers to -- an empty list when none fit.
-        """
-        ...
+    def search(
+        self, query_text: str, place: JurisdictionId | None = None
+    ) -> list[tuple[MaterialId, float]]: ...
 
 
 # ---------------------------------------------------------------------------
@@ -105,58 +72,100 @@ class MaterialNormalizerLLM(Protocol):
 
 
 class MaterialNormalizerService:
-    """Concrete domain service: two-step trigram + Haiku normalization.
-
-    Pure domain service -- no SQLAlchemy, no Anthropic SDK. All I/O via
-    the injected ports (MaterialAliasSearch, MaterialNormalizerLLM,
-    MaterialRepo).
-
-    See private/specs/01-sonnet-user-path.md § Material normalizer for
-    the full Step 1 / Step 2 resolution model.
-    """
+    """Pure domain service -- no SQLAlchemy. All I/O via the injected
+    ports (MaterialAliasSearch, MaterialRepo)."""
 
     _alias_search: MaterialAliasSearch
-    _llm: MaterialNormalizerLLM
     _material_lookup: MaterialRepo
 
     def __init__(
         self,
         alias_search: MaterialAliasSearch,
-        llm: MaterialNormalizerLLM,
         material_lookup: MaterialRepo,
     ) -> None:
         self._alias_search = alias_search
-        self._llm = llm
         self._material_lookup = material_lookup
 
-    def normalize(self, query_text: str) -> NormalizationResult:
-        """Return Resolved | Ambiguous | Uncertain for query_text."""
+    def normalize(
+        self, query_text: str, place: JurisdictionId | None = None
+    ) -> NormalizationResult:
+        """Return Resolved | Ambiguous | Uncertain for query_text; given a
+        place, only its materials are matched (D56)."""
         logger.debug("MaterialNormalizer.normalize: query=%r", query_text)
+        materials = (
+            self._material_lookup.all_materials()
+            if place is None
+            else self._material_lookup.find_on_place(place)
+        )
+        words = words_of(query_text)
+        result = self._contained(words, materials)
+        if result is None:
+            result = self._similar(query_text, words, place)
+        if isinstance(result, Resolved):
+            result = _children_of(result, materials)
+        logger.debug("MaterialNormalizer result=%s", type(result).__name__)
+        return result
 
-        # Step 1: trigram similarity lookup.
-        per_material_scores = self._alias_search.search(query_text)
-        top_sim = per_material_scores[0][1] if per_material_scores else 0.0
-
-        if top_sim >= TRIGRAM_SIMILARITY_THRESHOLD:
-            result = self._resolve_trigram(per_material_scores)
-            logger.debug(
-                "MaterialNormalizer trigram result=%s top_sim=%.3f",
-                type(result).__name__,
-                top_sim,
+    def _contained(
+        self, words: tuple[str, ...], materials: Sequence[Material]
+    ) -> NormalizationResult | None:
+        """The materials whose name or alias the words hold, the longest
+        name winning; None when the words hold none."""
+        by_id = {m.id: m for m in materials}
+        names: list[tuple[Material, MaterialAlias | None, tuple[str, ...]]] = [
+            (m, None, words_of(m.canonical_name)) for m in materials
+        ]
+        names += [
+            (by_id[a.material_id], a, words_of(a.alias))
+            for a in self._material_lookup.find_aliases_of(list(by_id))
+            if a.material_id in by_id
+        ]
+        longest = 0
+        found: dict[MaterialId, Resolved] = {}
+        for material, alias, name in names:
+            start = _span(words, name)
+            if start is None or len(name) < longest:
+                continue
+            if len(name) > longest:
+                longest, found = len(name), {}
+            leftover = words[:start] + words[start + len(name) :]
+            _ = found.setdefault(
+                material.id, Resolved(material, alias, leftover)
             )
-            return result
+        if not found:
+            return None
+        if len(found) == 1:
+            return next(iter(found.values()))
+        matched = tuple(found.values())[:_AMBIGUOUS_CAP]
+        return Ambiguous(
+            candidates=tuple(r.material for r in matched),
+            leftover=tuple(
+                w
+                for w in matched[0].leftover
+                if all(w in r.leftover for r in matched)
+            ),
+        )
 
-        # Step 2: Haiku LLM fallback.
+    def _similar(
+        self,
+        query_text: str,
+        words: tuple[str, ...],
+        place: JurisdictionId | None,
+    ) -> NormalizationResult:
+        per_material_scores = self._alias_search.search(query_text, place)
+        top_sim = per_material_scores[0][1] if per_material_scores else 0.0
+        if top_sim >= TRIGRAM_SIMILARITY_THRESHOLD:
+            return self._resolve_trigram(per_material_scores, words)
         logger.debug(
-            "MaterialNormalizer trigram miss top_sim=%.3f < %.3f, to Haiku",
+            "MaterialNormalizer trigram miss top_sim=%.3f < %.3f",
             top_sim,
             TRIGRAM_SIMILARITY_THRESHOLD,
         )
-        known_materials = self._material_lookup.all_materials()
-        ranked = self._llm.classify(query_text, known_materials)
-        result = self._resolve_llm(ranked)
-        logger.debug("MaterialNormalizer llm result=%s", type(result).__name__)
-        return result
+        closest = (
+            self._material_lookup.find_by_id(mat_id)
+            for mat_id, _ in per_material_scores[:_AMBIGUOUS_CAP]
+        )
+        return Uncertain(closest=tuple(m for m in closest if m is not None))
 
     # ------------------------------------------------------------------
     # Text similarity resolution model
@@ -165,6 +174,7 @@ class MaterialNormalizerService:
     def _resolve_trigram(
         self,
         per_material_scores: list[tuple[MaterialId, float]],
+        words: tuple[str, ...],
     ) -> NormalizationResult:
         """Apply the trigram resolution model (spec § Material normalizer)."""
         top_mat_id, top_sim = per_material_scores[0]
@@ -179,7 +189,7 @@ class MaterialNormalizerService:
             # Clear winner -- load and return Resolved.
             top_material = self._material_lookup.find_by_id(top_mat_id)
             if top_material is not None:
-                return Resolved(material=top_material)
+                return self._best_name(words, top_material)
             # Orphaned alias -- see the close-cluster path below for why
             # this is logged at ERROR.
             logger.error(
@@ -206,56 +216,75 @@ class MaterialNormalizerService:
             candidates.append(mat)
 
         if len(candidates) >= 2:  # noqa: PLR2004
-            return Ambiguous(candidates=tuple(candidates))
+            best = [self._best_name(words, m) for m in candidates]
+            return Ambiguous(
+                candidates=tuple(candidates),
+                leftover=tuple(
+                    w
+                    for w in best[0].leftover
+                    if all(w in r.leftover for r in best)
+                ),
+            )
 
         # Fell through to fewer than 2 loadable materials.
-        return Resolved(material=candidates[0]) if candidates else Uncertain()
-
-    # ------------------------------------------------------------------
-    # LLM resolution model
-    # ------------------------------------------------------------------
-
-    def _resolve_llm(
-        self,
-        ranked: list[tuple[MaterialId, float]],
-    ) -> NormalizationResult:
-        """Apply the LLM confidence resolution model (spec § Material
-        normalizer)."""
-        if not ranked:
+        if not candidates:
             return Uncertain()
+        return self._best_name(words, candidates[0])
 
-        top_id, top_conf = ranked[0]
-        if top_conf < LLM_CONFIDENCE_THRESHOLD:
-            return Uncertain()
+    def _best_name(
+        self, words: tuple[str, ...], material: Material
+    ) -> Resolved:
+        """The material with the one name or alias the words nearly spell
+        best, and the words it leaves: only the matched name covers the
+        user's words, as on a contained match."""
+        names: list[tuple[MaterialAlias | None, str]] = [
+            (None, material.canonical_name)
+        ]
+        names += [
+            (a, a.alias)
+            for a in self._material_lookup.find_aliases_of([material.id])
+        ]
+        scored = [
+            (alias, uncovered_words(words, [name]), words_of(name))
+            for alias, name in names
+        ]
+        # Fewest of the text's words left over, then most of the name's
+        # own words spelled; the canonical name wins a tie.
+        alias, leftover, _ = min(
+            scored,
+            key=lambda s: (
+                len(s[1]),
+                len(uncovered_words(s[2], words)) / max(len(s[2]), 1),
+            ),
+        )
+        return Resolved(material, alias, leftover)
 
-        # Load the top material.
-        top_material = self._material_lookup.find_by_id(top_id)
-        if top_material is None:
-            return Uncertain()
 
-        if len(ranked) < 2:  # noqa: PLR2004
-            return Resolved(material=top_material)
+def _span(words: tuple[str, ...], name: tuple[str, ...]) -> int | None:
+    """Where `name` starts as a run of `words`, or None."""
+    if not name:
+        return None
+    for start in range(len(words) - len(name) + 1):
+        if words[start : start + len(name)] == name:
+            return start
+    return None
 
-        _, second_conf = ranked[1]
-        gap = top_conf - second_conf
-        if gap >= LLM_CONFIDENCE_GAP:
-            return Resolved(material=top_material)
 
-        # Close cluster -- load candidates above threshold.
-        candidate_materials: list[Material] = []
-        for mid, conf in ranked:
-            if conf < LLM_CONFIDENCE_THRESHOLD:
-                break
-            mat = self._material_lookup.find_by_id(mid)
-            if mat is not None:
-                candidate_materials.append(mat)
-            if len(candidate_materials) >= _AMBIGUOUS_CAP:
-                break
-
-        if len(candidate_materials) >= 2:  # noqa: PLR2004
-            return Ambiguous(candidates=tuple(candidate_materials))
-
-        return Resolved(material=top_material)
+def _children_of(
+    resolved: Resolved, materials: Sequence[Material]
+) -> NormalizationResult:
+    """A parent material's children among `materials` are its
+    candidates; a material with none stays resolved (AC-29)."""
+    children = tuple(
+        m for m in materials if m.parent_id == resolved.material.id
+    )
+    if len(children) > 1:
+        return Ambiguous(
+            candidates=children[:_AMBIGUOUS_CAP], leftover=resolved.leftover
+        )
+    if children:
+        return Resolved(children[0], resolved.alias, resolved.leftover)
+    return resolved
 
 
 # ---------------------------------------------------------------------------
@@ -271,4 +300,6 @@ class MaterialNormalizer(Protocol):
     produce a variant; there is no None return.
     """
 
-    def normalize(self, query_text: str) -> NormalizationResult: ...
+    def normalize(
+        self, query_text: str, place: JurisdictionId | None = None
+    ) -> NormalizationResult: ...

@@ -434,6 +434,7 @@ class LoadApprovedData:
                         alias=row.alias,
                         weight=row.weight,
                         proposal_id=row.proposal_id,
+                        analogy=row.analogy,
                     )
                 )
                 counts.add("aliases")

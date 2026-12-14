@@ -90,6 +90,19 @@ distinct_from = [
 ]
 
 [[section.term]]
+name = "Analogy"
+status = "proposed"
+definition = '''
+a material alias the owner marks, when approving it, as an item handled like its material though no source names it ("soiled gift box" on pizza box). Only an analogy's extra words are known qualifiers, and its answer names the material the rule was written for as its basis.
+'''
+distinct_from = [
+  { term = "Material alias", note = "every analogy is an alias; an unmarked alias picks no rule by its words and carries no basis" },
+]
+binds = [
+  { kind = "column", ref = "material_aliases.analogy" },
+]
+
+[[section.term]]
 name = "Material category"
 status = "proposed"
 definition = '''

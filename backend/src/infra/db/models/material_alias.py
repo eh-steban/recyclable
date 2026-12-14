@@ -2,7 +2,15 @@
 
 import uuid
 
-from sqlalchemy import ForeignKey, Integer, String, UniqueConstraint, text
+from sqlalchemy import (
+    Boolean,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    false,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -39,4 +47,8 @@ class MaterialAliasORM(Base):
         UUID(as_uuid=True),
         ForeignKey("alias_proposals.id", ondelete="RESTRICT"),
         nullable=True,
+    )
+    # Set when the owner approved it as an analogy (D72).
+    analogy: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=false()
     )

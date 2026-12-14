@@ -1,7 +1,7 @@
 """Anthropic SDK adapter.
 
-Implements both RetrievalLLM (Sonnet, user path) and
-MaterialNormalizerLLM (Haiku, normalizer fallback).
+Implements RetrievalLLM (Sonnet, user path). No model reads the user's
+item to match it to a material (D14).
 
 Model IDs are pinned as module-level constants.
 No caller passes a model parameter.
@@ -23,7 +23,6 @@ from typing import Any, Final, cast, final
 import anthropic
 from anthropic.types import Message, MessageParam
 
-from src.domain.knowledge_base.material import Material, MaterialId
 from src.domain.retrieval.citation import Citation
 from src.domain.retrieval.evaluated_answer import (
     EvaluatedAnswer,
@@ -40,12 +39,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 # SONNET_MODEL_ID (user path) is imported from the domain port, its single
-# source of truth; HAIKU_MODEL_ID (normalizer fallback) is pinned locally.
-HAIKU_MODEL_ID = "claude-haiku-4-5-20251001"
-
-# Versioned name of the Haiku classify prompt, logged per call so traces
-# map back to the exact prompt wording (llm rules: prompt name + version).
-MATERIAL_NORMALIZE_PROMPT_VERSION = "material_normalize_v1"
+# source of truth.
 
 # ---------------------------------------------------------------------------
 # Destructive-tool guard
@@ -130,7 +124,7 @@ def _extract_json(text: str) -> str:
 
 @final
 class AnthropicClient:
-    """Anthropic SDK adapter implementing RetrievalLLM + MaterialNormalizerLLM.
+    """Anthropic SDK adapter implementing RetrievalLLM.
 
     Constructor args:
         api_key: Anthropic API key.
@@ -299,99 +293,3 @@ class AnthropicClient:
         if verdict_str == "refused":
             return Refused(citations=citations)
         return None
-
-    # ------------------------------------------------------------------
-    # MaterialNormalizerLLM port
-    # ------------------------------------------------------------------
-
-    def classify(
-        self,
-        query_text: str,
-        known_materials: list[Material],
-    ) -> list[tuple[MaterialId, float]]:
-        """Call Haiku to classify query_text against the known materials.
-
-        Returns ranked (material_id, confidence) pairs for the materials
-        the query plausibly refers to. Returns [] when no material fits
-        or on any parse failure (the domain normalizer treats [] as
-        Uncertain).
-        """
-        logger.info(
-            "classify: Haiku model=%s prompt=%s query=%r candidates=%d",
-            HAIKU_MODEL_ID,
-            MATERIAL_NORMALIZE_PROMPT_VERSION,
-            query_text[:60],
-            len(known_materials),
-        )
-        catalog = [
-            {
-                "material_id": str(m.id),
-                "name": m.canonical_name,
-                "category": str(m.category),
-            }
-            for m in known_materials
-        ]
-        system_text = (
-            "You are a recycling material classifier. You are given a "
-            "user's query and a catalog of known materials, each with a "
-            "material_id, name, and category. Identify which catalog "
-            "materials the query refers to and score each by how "
-            "confidently the query refers to it (0.0-1.0). Include ONLY "
-            "materials the query plausibly refers to -- omit unrelated "
-            "ones. If the query does not refer to any material in the "
-            "catalog, return an empty array. "
-            "Return only a JSON array: "
-            '[{"material_id": "<id>", "confidence": 0.9}, ...]'
-        )
-        # User query and catalog are each delimited (INV-LLM-004), matching
-        # the <user_query> convention of the ask path, so a crafted query
-        # cannot forge catalog entries by escaping its tag.
-        user_msg = (
-            f"<user_query>{query_text}</user_query>\n"
-            f"<catalog>{json.dumps(catalog)}</catalog>"
-        )
-
-        try:
-            response: Message = _call_with_retry(
-                lambda: self._client.messages.create(
-                    model=HAIKU_MODEL_ID,
-                    max_tokens=512,
-                    system=[
-                        {
-                            "type": "text",
-                            "text": system_text,
-                            "cache_control": {"type": "ephemeral"},
-                        }
-                    ],
-                    messages=[{"role": "user", "content": user_msg}],
-                    timeout=self._timeout_s,
-                )
-            )
-        except Exception as exc:
-            logger.error("classify: error calling Haiku: %s", exc)
-            return []
-
-        return self._parse_classify_response(response, known_materials)
-
-    def _parse_classify_response(
-        self,
-        response: Message,
-        known_materials: list[Material],
-    ) -> list[tuple[MaterialId, float]]:
-        """Parse Haiku classify response into (MaterialId, float) pairs."""
-        try:
-            text = _first_text_block(response)
-            if text is None:
-                return []
-            items: list[dict[str, Any]] = json.loads(_extract_json(text))
-            id_map = {str(m.id): m.id for m in known_materials}
-            results: list[tuple[MaterialId, float]] = []
-            for item in items:
-                mid_str = item.get("material_id", "")
-                conf = float(item.get("confidence", 0.0))
-                if mid_str in id_map:
-                    results.append((id_map[mid_str], conf))
-            return sorted(results, key=lambda t: t[1], reverse=True)
-        except (json.JSONDecodeError, TypeError, ValueError) as exc:
-            logger.warning("classify: failed to parse Haiku response: %s", exc)
-            return []

@@ -8,6 +8,7 @@ stub.
 
 from typing import final
 
+from src.domain.knowledge_base.jurisdiction import JurisdictionId
 from src.domain.knowledge_base.normalization_result import NormalizationResult
 from src.domain.retrieval.evaluated_answer import EvaluatedAnswer, NoEvaluation
 from src.domain.retrieval.retrieval_llm import LLMMessage
@@ -39,5 +40,7 @@ class StubNormalizer:
     def __init__(self, result: NormalizationResult) -> None:
         self._result = result
 
-    def normalize(self, query_text: str) -> NormalizationResult:
+    def normalize(
+        self, query_text: str, place: JurisdictionId | None = None
+    ) -> NormalizationResult:
         return self._result

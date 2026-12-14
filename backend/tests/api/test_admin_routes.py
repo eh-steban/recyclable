@@ -78,7 +78,15 @@ class _Admin:
     client: TestClient
     ingestion: MemIngestionRepo
     rules: MemRuleRepo
+    materials: MemMaterialRepo
     registered: RegisteredSource
+
+    def marks(self) -> dict[str, bool]:
+        return {
+            a.alias: a.analogy
+            for m in self.materials.all_materials()
+            for a in self.materials.find_aliases_for(m.id)
+        }
 
     def store(self, proposals: BatchProposals) -> IngestionBatch:
         batch = IngestionBatch.start_from_source(
@@ -108,10 +116,11 @@ def _app_with_fakes(app: FastAPI) -> _Admin:
     sources = MemSourceRepo()
     sources.save(make_source_document(jurisdiction_id=denver.id, url=_PAGE))
     rules = MemRuleRepo()
+    materials = MemMaterialRepo()
     review = ReviewBatch(
         ingestion_repo=ingestion,
         source_repo=sources,
-        material_repo=MemMaterialRepo(),
+        material_repo=materials,
         rule_repo=rules,
         catch_all_repo=MemCatchAllRepo(),
     )
@@ -120,7 +129,7 @@ def _app_with_fakes(app: FastAPI) -> _Admin:
     )
     app.dependency_overrides[get_review_batch] = lambda: review
     app.dependency_overrides[get_read_batches] = lambda: reader
-    return _Admin(TestClient(app), ingestion, rules, registered)
+    return _Admin(TestClient(app), ingestion, rules, materials, registered)
 
 
 @pytest.fixture()
@@ -335,6 +344,63 @@ def test_approving_an_unknown_batch_is_not_found(admin: _Admin) -> None:
     assert response.json()["error"] == "not_found"
 
 
+def test_approve_without_a_body_marks_no_alias(admin: _Admin) -> None:
+    alias = AliasProposal("carton", "milk carton", "a milk carton")
+    batch = admin.store(
+        BatchProposals(rules=(_rule("carton"),), aliases=(alias,))
+    )
+
+    response = admin.client.post(f"/admin/batches/{batch.id}/approve")
+
+    assert response.status_code == 200
+    assert admin.marks() == {"milk carton": False}
+
+
+def test_approve_marks_the_named_aliases_as_analogies(admin: _Admin) -> None:
+    milk = AliasProposal("carton", "milk carton", "a milk carton")
+    gift = AliasProposal("carton", "soiled gift carton", "a gift carton")
+    batch = admin.store(
+        BatchProposals(rules=(_rule("carton"),), aliases=(milk, gift))
+    )
+
+    response = admin.client.post(
+        f"/admin/batches/{batch.id}/approve",
+        json={"analogies": [str(gift.id)]},
+    )
+
+    assert response.status_code == 200
+    assert admin.marks() == {"milk carton": False, "soiled gift carton": True}
+
+
+def test_unknown_analogy_id_is_not_found(admin: _Admin) -> None:
+    batch = admin.store(BatchProposals(rules=(_rule("carton"),)))
+    unknown = uuid.uuid4()
+
+    response = admin.client.post(
+        f"/admin/batches/{batch.id}/approve",
+        json={"analogies": [str(unknown)]},
+    )
+
+    assert response.status_code == 404
+    body = response.json()
+    assert body["error"] == "not_found"
+    assert str(unknown) in body["detail"]
+    assert admin.rules.find_current() == []
+
+
+def test_an_approval_body_with_an_unknown_field_is_invalid(
+    admin: _Admin,
+) -> None:
+    batch = admin.store(BatchProposals(rules=(_rule("carton"),)))
+
+    response = admin.client.post(
+        f"/admin/batches/{batch.id}/approve", json={"analogy": []}
+    )
+
+    assert response.status_code == 422
+    assert admin.rules.find_current() == []
+
+
 def test_rejecting_a_rule_marks_it_rejected(admin: _Admin) -> None:
     rule = _rule("carton")
     batch = admin.store(BatchProposals(rules=(rule,)))
@@ -384,6 +450,27 @@ def test_approving_an_alias_jev_rejected_alone_marks_it_approved(
 
     assert response.status_code == 200
     assert [a["state"] for a in response.json()["aliases"]] == ["approved"]
+
+
+def test_approving_an_alias_alone_as_analogy_marks_it(admin: _Admin) -> None:
+    alias = AliasProposal(
+        "carton",
+        "gift carton",
+        "a gift carton",
+        AliasProposalState.JEV_REJECTED,
+    )
+    batch = admin.store(
+        BatchProposals(rules=(_rule("carton"),), aliases=(alias,))
+    )
+    _ = admin.client.post(f"/admin/batches/{batch.id}/approve")
+
+    response = admin.client.post(
+        f"/admin/batches/{batch.id}/aliases/{alias.id}/approve",
+        json={"analogy": True},
+    )
+
+    assert response.status_code == 200
+    assert admin.marks() == {"gift carton": True}
 
 
 def test_approving_alone_an_alias_of_a_pending_batch_is_a_conflict(

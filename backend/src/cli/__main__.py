@@ -10,6 +10,7 @@ Supported subcommands:
 - ``discover`` -- find and sort candidate sources for a place
 - ``export-approved`` -- write the approved data to a file
 - ``load-approved``   -- load an approved-data file
+- ``aliases`` -- propose one alias on a stored material
 """
 
 import importlib
@@ -26,6 +27,7 @@ _LAZY_SUBCOMMANDS = {
     "discover": ("discover", "main"),
     "export-approved": ("approved_data", "export_main"),
     "load-approved": ("approved_data", "load_main"),
+    "aliases": ("aliases", "main"),
 }
 
 
@@ -49,6 +51,7 @@ def main() -> None:
             "  discover -- find and sort candidate sources for a place\n"
             "  export-approved -- write the approved data to a file\n"
             "  load-approved   -- load an approved-data file\n"
+            "  aliases -- propose one alias on a stored material\n"
         )
         print(usage, file=sys.stderr)
         sys.exit(1)

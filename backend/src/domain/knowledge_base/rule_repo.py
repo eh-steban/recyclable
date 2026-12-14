@@ -37,6 +37,11 @@ class RuleRepo(Repo[Rule, RuleId], Protocol):
         """Every current rule, of every place (INV-AUTH-002)."""
         ...
 
+    def qualifier_words(self) -> frozenset[str]:
+        """The lowercased whole words of every current rule's `qualifier`
+        (D71, INV-AUTH-002), as `words_of` reads them."""
+        ...
+
     def find_for(
         self,
         jurisdiction_id: JurisdictionId,

@@ -5,39 +5,45 @@ The output of `MaterialNormalizer.normalize()`. Three variants:
 - `Resolved(material)` -- one confident match.
 - `Ambiguous(candidates)` -- multiple close candidates; the input
   could plausibly refer to any of them.
-- `Uncertain` -- no confident classification at all.
+- `Uncertain` -- no confident classification, with the closest
+  materials.
 
 Lives in `knowledge_base/` with its producer (`MaterialNormalizer`)
 rather than in `retrieval/` to keep the module dependency direction
 acyclic: `retrieval/` already imports from `knowledge_base/`, so the
 result type must not flow the other way.
-
-See `private/specs/01-sonnet-user-path.md` § Material normalizer for
-the threshold logic that maps Step 2's ranked candidates to the
-sum variants.
 """
 
 from dataclasses import dataclass, field
 
-from src.domain.knowledge_base.material import Material
+from src.domain.knowledge_base.material import Material, MaterialAlias
 
 
 @dataclass(frozen=True, slots=True)
 class Resolved:
-    """One confident match."""
+    """One confident match.
+
+    `alias` is the alias the text matched, None when the material's own
+    name matched; `leftover` is the text's words the matched name does not
+    cover.
+    """
 
     material: Material
+    alias: MaterialAlias | None = None
+    leftover: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class Ambiguous:
-    """Multiple close candidate materials.
+    """Multiple close candidate materials, and the text's words none of
+    their names covers.
 
     Raises ValueError if fewer than two candidates are supplied --
     Ambiguous by definition is plural.
     """
 
     candidates: tuple[Material, ...] = field(default_factory=tuple)
+    leftover: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         count = len(self.candidates)
@@ -49,11 +55,10 @@ class Ambiguous:
 
 @dataclass(frozen=True, slots=True)
 class Uncertain:
-    """No confident classification.
+    """No confident classification; `closest` holds the most similar
+    materials, most similar first (AC-31)."""
 
-    Constructed without parameters; equal to any other Uncertain
-    instance by value.
-    """
+    closest: tuple[Material, ...] = ()
 
 
 #: The NormalizationResult sum type.

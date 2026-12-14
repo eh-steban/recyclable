@@ -1,50 +1,123 @@
-"""Map a layered answer or a refusal to the `check_item` wire models."""
+"""Map an item lookup -- an answer, candidates, a miss or a refusal, with
+its reading -- to the `check_item` wire models."""
 
 from src.api.schemas.item_answer import (
     ActionWire,
+    AnswerBodyWire,
     AnswerWire,
+    BasisNote,
+    CandidatesWire,
+    CandidateWire,
     CityHelpNote,
+    LayerReadingWire,
     LayerWire,
     MaterialWire,
     NotConfirmedNote,
     NoteWire,
+    NotFoundWire,
     OptionsNote,
     PlaceWire,
+    ReadingWire,
+    RefusalBodyWire,
     RefusalWire,
     SourceWire,
     StateRequiresCollectionNote,
     StatusWord,
     TiebreakFollowedNote,
+    UnverifiedWordNote,
 )
 from src.domain.knowledge_base.rule import AcceptedStatus
-from src.domain.retrieval.evaluated_answer import NoEvaluation
+from src.domain.retrieval.evaluated_answer import (
+    NoEvaluation,
+    NoEvaluationReason,
+)
 from src.domain.retrieval.layered_answer import (
     Action,
+    Candidates,
+    ItemLookup,
     LayeredAnswer,
     LayerStatement,
+    MaterialRef,
     Note,
     NoteCode,
     PlaceRef,
+    Reading,
 )
 
 
 def item_answer_to_wire(
-    result: LayeredAnswer | NoEvaluation,
-) -> AnswerWire | RefusalWire:
-    if isinstance(result, NoEvaluation):
-        return RefusalWire(reason=result.reason)
+    result: ItemLookup,
+) -> AnswerWire | CandidatesWire | NotFoundWire | RefusalWire:
+    reading = _reading(result.reading)
+    outcome = result.outcome
+    if isinstance(outcome, Candidates):
+        return CandidatesWire(
+            place=_place(outcome.place),
+            reading=reading,
+            candidates=[
+                CandidateWire(
+                    material=_material(c.material),
+                    qualifier=c.qualifier,
+                    answer=_body(c.outcome),
+                )
+                for c in outcome.candidates
+            ],
+        )
+    if isinstance(outcome, NoEvaluation):
+        if outcome.reason is NoEvaluationReason.UNCERTAIN_MATERIAL:
+            return NotFoundWire(reading=reading, closest=list(outcome.closest))
+        return RefusalWire(reason=outcome.reason, reading=reading)
+    body = _answer(outcome)
     return AnswerWire(
-        place=_place(result.place),
-        status=result.status,
-        deciding_layer=result.deciding_layer,
-        layers=[_layer(s) for s in result.layers],
-        action=_action(result.action),
-        notes=[_note(n) for n in result.notes],
+        place=body.place,
+        status=body.status,
+        deciding_layer=body.deciding_layer,
+        layers=body.layers,
+        action=body.action,
+        notes=body.notes,
+        reading=reading,
+    )
+
+
+def _body(
+    outcome: LayeredAnswer | NoEvaluation,
+) -> AnswerBodyWire | RefusalBodyWire:
+    if isinstance(outcome, NoEvaluation):
+        return RefusalBodyWire(reason=outcome.reason)
+    return _answer(outcome)
+
+
+def _answer(answer: LayeredAnswer) -> AnswerBodyWire:
+    return AnswerBodyWire(
+        place=_place(answer.place),
+        status=answer.status,
+        deciding_layer=answer.deciding_layer,
+        layers=[_layer(s) for s in answer.layers],
+        action=_action(answer.action),
+        notes=[_note(n) for n in answer.notes],
+    )
+
+
+def _reading(reading: Reading) -> ReadingWire:
+    return ReadingWire(
+        item=reading.item,
+        layers=[
+            LayerReadingWire(
+                layer=r.layer, material=_material(r.material), alias=r.alias
+            )
+            for r in reading.layers
+        ],
+        qualifiers=list(reading.qualifiers),
+        unrecognized=list(reading.unrecognized),
     )
 
 
 def _place(place: PlaceRef) -> PlaceWire:
     return PlaceWire(name=place.name, slug=place.slug)
+
+
+def _material(material: MaterialRef) -> MaterialWire:
+    return MaterialWire(name=material.name, slug=material.slug)
 
 
 def _action(action: Action | None) -> ActionWire | None:
@@ -85,9 +158,7 @@ def _layer(statement: LayerStatement) -> LayerWire:
         material=(
             None
             if statement.material is None
-            else MaterialWire(
-                name=statement.material.name, slug=statement.material.slug
-            )
+            else _material(statement.material)
         ),
         status=_status(statement.status),
         quote=statement.quote,
@@ -121,3 +192,11 @@ def _note(note: Note) -> NoteWire:
             if note.layer is None:
                 raise ValueError("the note names its layer")
             return OptionsNote(layer=note.layer)
+        case NoteCode.UNVERIFIED_WORD:
+            if note.word is None:
+                raise ValueError("the note names its word")
+            return UnverifiedWordNote(word=note.word)
+        case NoteCode.BASIS:
+            if note.material is None:
+                raise ValueError("the note names the basis material")
+            return BasisNote(material=_material(note.material))

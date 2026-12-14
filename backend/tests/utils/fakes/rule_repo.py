@@ -9,6 +9,7 @@ from src.domain.exceptions import RuleNotCurrentError
 from src.domain.knowledge_base.jurisdiction import JurisdictionId
 from src.domain.knowledge_base.material import MaterialId
 from src.domain.knowledge_base.rule import Rule, RuleId
+from src.domain.knowledge_base.words import words_of
 from tests.utils.fakes._base import InMemoryRepo
 
 
@@ -38,6 +39,14 @@ class MemRuleRepo(InMemoryRepo[Rule, RuleId]):
 
     def find_current(self) -> list[Rule]:
         return [r for r in self._store.values() if _current(r)]
+
+    def qualifier_words(self) -> frozenset[str]:
+        return frozenset(
+            word
+            for r in self.find_current()
+            if r.qualifier is not None
+            for word in words_of(r.qualifier)
+        )
 
     def find_for_jurisdiction(
         self, jurisdiction_id: JurisdictionId

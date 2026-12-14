@@ -202,6 +202,8 @@ class AliasRow(_Row):
     alias: str
     weight: int
     proposal_id: uuid.UUID | None
+    # Defaulted, so an export written before the mark (D72) still loads.
+    analogy: bool = False
 
 
 class CatchAllLineRow(_Row):
@@ -400,6 +402,7 @@ def alias_row(alias: MaterialAlias) -> AliasRow:
         alias=alias.alias,
         weight=alias.weight,
         proposal_id=alias.proposal_id,
+        analogy=alias.analogy,
     )
 
 

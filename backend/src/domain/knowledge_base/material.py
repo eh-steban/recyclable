@@ -79,6 +79,9 @@ class MaterialAlias:
     # The alias proposal approval wrote this alias from; None on a
     # hand-seeded alias.
     proposal_id: uuid.UUID | None = None
+    # Set when the owner approved it as an analogy (D72): its extra words
+    # are known qualifiers, and its answer names the material as basis.
+    analogy: bool = False
 
     def __post_init__(self) -> None:
         if not self.alias:

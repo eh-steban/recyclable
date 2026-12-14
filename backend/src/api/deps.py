@@ -63,10 +63,13 @@ def open_look_up_item() -> Generator[LookUpItem]:
     with Session(get_engine()) as session:
         yield LookUpItem(
             jurisdiction_repo=PgJurisdictionRepo(session),
-            material_repo=PgMaterialRepo(session),
             rule_repo=PgRuleRepo(session),
             source_repo=PgSourceDocumentRepo(session),
             catch_all_repo=PgCatchAllRepo(session),
+            material_normalizer=MaterialNormalizerService(
+                alias_search=PgMaterialAliasSearch(session),
+                material_lookup=PgMaterialRepo(session),
+            ),
             today=_today,
         )
 
@@ -117,13 +120,11 @@ def get_audit_repo(
 
 def get_material_normalizer(
     session: Session = Depends(get_db),
-    anthropic: AnthropicClient = Depends(get_anthropic_client),
     material_repo: MaterialRepo = Depends(get_material_repo),
 ) -> MaterialNormalizer:
     """Provide a MaterialNormalizerService for the current request."""
     return MaterialNormalizerService(
         alias_search=PgMaterialAliasSearch(session),
-        llm=anthropic,
         material_lookup=material_repo,
     )
 

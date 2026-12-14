@@ -52,6 +52,7 @@ class NoEvaluationReason(StrEnum):
     AMBIGUOUS_MATERIAL = "ambiguous_material"
     STATUS_NOT_STATED = "status_not_stated"
     INCOMPLETE_ANSWER = "incomplete_answer"
+    UNCOVERED_QUALIFIER = "uncovered_qualifier"
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,7 +75,11 @@ class NoEvaluation:
       error, 4xx/5xx after retry exhaustion. No model output to validate.
       Per INV-PROD-004, this reason -- not VALIDATOR_REJECTED -- is the
       correct domain shape for Anthropic unavailability.
-    - UNCERTAIN_MATERIAL: normalizer could not classify the material.
+    - UNCOVERED_QUALIFIER: a word of the item is a known qualifier, and
+      no current rule on the item's matched material names it (AC-30,
+      D71).
+    - UNCERTAIN_MATERIAL: normalizer could not classify the material;
+      `closest` names the most similar materials (AC-31).
     - AMBIGUOUS_MATERIAL: normalizer matched multiple candidate materials.
       (Distinct from the rule-level `Conflicted` ItemVerdict, which means
       sources disagree on a retrieved rule -- a different layer, surfaced
@@ -88,3 +93,4 @@ class NoEvaluation:
     reason: NoEvaluationReason
     recommended_action: str = ""
     clarifying_question: str | None = None
+    closest: tuple[str, ...] = ()

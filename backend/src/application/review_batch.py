@@ -176,6 +176,22 @@ def _check_conflicts(
         seen.add(key)
 
 
+def _checked_analogies(
+    batch: IngestionBatch, analogies: Iterable[uuid.UUID]
+) -> frozenset[uuid.UUID]:
+    """The ids, once each is known to name a pending alias of the batch."""
+    pending = {
+        a.id for a in batch.aliases if a.state is AliasProposalState.PENDING
+    }
+    marked = frozenset(analogies)
+    unknown = sorted(str(alias_id) for alias_id in marked - pending)
+    if unknown:
+        raise EntityNotFoundError(
+            "pending alias of the batch", ", ".join(unknown)
+        )
+    return marked
+
+
 class ReviewBatch:
     _ingestion_repo: IngestionRepo
     _source_repo: SourceRepo
@@ -223,11 +239,19 @@ class ReviewBatch:
             )
         return document
 
-    def approve(self, batch_id: IngestionBatchId) -> IngestionBatch:
+    def approve(
+        self,
+        batch_id: IngestionBatchId,
+        analogies: Iterable[uuid.UUID] = (),
+    ) -> IngestionBatch:
+        """`analogies` names pending aliases of the batch to write marked
+        as analogies (D72); an id that names none refuses the approval
+        before any write."""
         batch = self._batch(batch_id)
         approved = batch.approve()
+        marked = _checked_analogies(batch, analogies)
         if batch.origin is BatchOrigin.DEMAND:
-            return self._approve_demand(batch, approved)
+            return self._approve_demand(batch, approved, marked)
         document = self._source(batch)
         rules = [r for r in batch.rules if r.state in _APPROVABLE]
         materials = self._checked_materials(document, rules)
@@ -243,7 +267,7 @@ class ReviewBatch:
             a for a in batch.aliases if a.state is AliasProposalState.PENDING
         ]
         for alias in aliases:
-            self._write_alias(alias, materials)
+            self._write_alias(alias, materials, analogy=alias.id in marked)
         lines = [
             c
             for c in batch.catch_alls
@@ -261,18 +285,22 @@ class ReviewBatch:
         self._ingestion_repo.save_batch(approved)
         logger.info(
             "review_batch: approved batch=%s rules=%d replaced=%d"
-            + " aliases=%d parents=%d catch_alls=%d",
+            + " aliases=%d analogies=%d parents=%d catch_alls=%d",
             batch.id,
             len(rules),
             sum(r.replaces_rule_id is not None for r in rules),
             len(aliases),
+            len(marked),
             sum(p.state is ProposalState.PENDING for p in batch.parents),
             len(lines),
         )
         return approved
 
     def _approve_demand(
-        self, batch: IngestionBatch, approved: IngestionBatch
+        self,
+        batch: IngestionBatch,
+        approved: IngestionBatch,
+        marked: frozenset[uuid.UUID],
     ) -> IngestionBatch:
         """A demand batch holds only aliases, each on a stored material,
         and has no source to write rules from (AC-96)."""
@@ -281,12 +309,13 @@ class ReviewBatch:
             a for a in batch.aliases if a.state is AliasProposalState.PENDING
         ]
         for alias in aliases:
-            self._write_alias(alias, materials)
+            self._write_alias(alias, materials, analogy=alias.id in marked)
         self._ingestion_repo.save_batch(approved)
         logger.info(
-            "review_batch: approved demand batch=%s aliases=%d",
+            "review_batch: approved demand batch=%s aliases=%d analogies=%d",
             batch.id,
             len(aliases),
+            len(marked),
         )
         return approved
 
@@ -362,12 +391,15 @@ class ReviewBatch:
         else:
             self._rule_repo.save(rule)
 
-    def _write_alias(self, alias: AliasProposal, materials: _Materials) -> None:
+    def _write_alias(
+        self, alias: AliasProposal, materials: _Materials, *, analogy: bool
+    ) -> None:
         self._material_repo.save_alias(
             MaterialAlias(
                 material_id=materials.get(alias.material).id,
                 alias=alias.alias,
                 proposal_id=alias.id,
+                analogy=analogy,
             )
         )
 
@@ -392,7 +424,11 @@ class ReviewBatch:
         return after
 
     def approve_alias(
-        self, batch_id: IngestionBatchId, alias_id: uuid.UUID
+        self,
+        batch_id: IngestionBatchId,
+        alias_id: uuid.UUID,
+        *,
+        analogy: bool = False,
     ) -> IngestionBatch:
         """Make an alias Jev rejected current by itself, once its batch is
         approved, so no material is made before its rules are (D33,
@@ -400,11 +436,16 @@ class ReviewBatch:
         batch = self._batch(batch_id)
         after = batch.approve_alias(alias_id)
         [alias] = [a for a in batch.aliases if a.id == alias_id]
-        self._write_alias(alias, _Materials(self._material_repo, batch.rules))
+        self._write_alias(
+            alias,
+            _Materials(self._material_repo, batch.rules),
+            analogy=analogy,
+        )
         self._ingestion_repo.save_batch(after)
         logger.info(
-            "review_batch: batch=%s approved alias=%s alone",
+            "review_batch: batch=%s approved alias=%s alone analogy=%s",
             batch_id,
             alias_id,
+            analogy,
         )
         return after

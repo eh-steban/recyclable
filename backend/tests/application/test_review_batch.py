@@ -37,7 +37,11 @@ from src.domain.ingestion.registered_source import (
     RegisteredSourceId,
     SourceLayer,
 )
-from src.domain.knowledge_base.material import Material, MaterialCategory
+from src.domain.knowledge_base.material import (
+    Material,
+    MaterialAlias,
+    MaterialCategory,
+)
 from src.domain.knowledge_base.rule import (
     AcceptedStatus,
     Disposition,
@@ -380,6 +384,97 @@ def test_an_alias_of_a_batch_not_yet_approved_is_not_approved_alone() -> None:
 
     assert review.materials.all_materials() == [review.aluminum]
     assert review.ingestion.find_batch(batch.id) == batch
+
+
+def _marks_of(review: _Review, material: Material) -> dict[str, bool]:
+    return {
+        a.alias: a.analogy
+        for a in review.materials.find_aliases_for(material.id)
+    }
+
+
+def test_batch_approval_marks_the_named_aliases_as_analogies() -> None:
+    review = _review()
+    soda = AliasProposal("aluminum can", "soda can", "a soda can")
+    crushed = AliasProposal("aluminum can", "crushed can", "a crushed can")
+    batch = review.store(
+        BatchProposals(
+            rules=(_aluminum_replacement(review),), aliases=(soda, crushed)
+        )
+    )
+
+    _ = review.use_case().approve(batch.id, analogies=(crushed.id,))
+
+    assert _marks_of(review, review.aluminum) == {
+        "soda can": False,
+        "crushed can": True,
+    }
+
+
+def test_unknown_analogy_id_writes_nothing() -> None:
+    review = _review()
+    soda = AliasProposal("aluminum can", "soda can", "a soda can")
+    batch = review.store(
+        BatchProposals(rules=(_aluminum_replacement(review),), aliases=(soda,))
+    )
+    unknown = uuid.uuid4()
+
+    with pytest.raises(EntityNotFoundError, match=str(unknown)):
+        _ = review.use_case().approve(batch.id, analogies=(unknown,))
+
+    assert _aliases_of(review, review.aluminum) == {}
+    assert review.current(review.aluminum) == [review.seeded_rule]
+    assert review.ingestion.find_batch(batch.id) == batch
+
+
+def test_a_jev_rejected_alias_named_as_analogy_writes_nothing() -> None:
+    review = _review()
+    soup = AliasProposal(
+        "steel can", "soup can", "a soup can", AliasProposalState.JEV_REJECTED
+    )
+    batch = review.store(
+        BatchProposals(rules=(_rule("steel can"),), aliases=(soup,))
+    )
+
+    with pytest.raises(EntityNotFoundError, match=str(soup.id)):
+        _ = review.use_case().approve(batch.id, analogies=(soup.id,))
+
+    assert review.materials.all_materials() == [review.aluminum]
+
+
+def test_alias_approved_alone_as_analogy_is_marked() -> None:
+    review = _review()
+    soup = AliasProposal(
+        "steel can", "soup can", "a soup can", AliasProposalState.JEV_REJECTED
+    )
+    batch = review.store(
+        BatchProposals(rules=(_rule("steel can"),), aliases=(soup,))
+    )
+    use_case = review.use_case()
+    _ = use_case.approve(batch.id)
+
+    _ = use_case.approve_alias(batch.id, soup.id, analogy=True)
+
+    assert _marks_of(review, review.material_named("steel can")) == {
+        "soup can": True
+    }
+
+
+def test_an_alias_already_stored_takes_the_mark_this_approval_sets() -> None:
+    review = _review()
+    review.materials.save_alias(
+        MaterialAlias(review.aluminum.id, "crushed can", analogy=True)
+    )
+    crushed = AliasProposal("aluminum can", "crushed can", "a crushed can")
+    batch = review.store(
+        BatchProposals(
+            rules=(_aluminum_replacement(review),), aliases=(crushed,)
+        )
+    )
+
+    _ = review.use_case().approve(batch.id)
+
+    assert _marks_of(review, review.aluminum) == {"crushed can": False}
 
 
 # -- parents and the catch-all (AC-74, AC-75, AC-79, AC-80) -------------------

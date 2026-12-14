@@ -18,12 +18,13 @@ from mcp.types import CallToolResult, TextContent, ToolAnnotations
 
 from src.api.schemas.item_answer import (
     MAX_ITEM_LEN,
+    MAX_LOCATION_LEN,
     ItemTooLongWire,
+    LocationTooLongWire,
     LookupFailedWire,
 )
 from src.application.mappers.item_answer_to_wire import item_answer_to_wire
-from src.domain.retrieval.evaluated_answer import NoEvaluation
-from src.domain.retrieval.layered_answer import LayeredAnswer
+from src.domain.retrieval.layered_answer import ItemLookup
 
 logger = logging.getLogger(__name__)
 
@@ -31,9 +32,7 @@ MCP_PATH = "/mcp"
 
 
 class ItemLookUp(Protocol):
-    def execute(
-        self, item: str, location: str
-    ) -> LayeredAnswer | NoEvaluation: ...
+    def execute(self, item: str, location: str) -> ItemLookup: ...
 
 
 # Opens a lookup on its own read-only session, closed when the call ends.
@@ -42,7 +41,9 @@ LookUpProvider = Callable[[], AbstractContextManager[ItemLookUp]]
 _DESCRIPTION = (
     "What to do with an item in a place: each layer's rule (state, local)"
     " with its quote, source and dated label, which layer decides, and the"
-    " action; or a refusal with its reason. Codes only, no prose."
+    " action; the candidates for a vague item; the closest known items for"
+    " one not found; or a refusal with its reason. Each carries how the"
+    " item was read. Codes only, no prose."
 )
 
 
@@ -64,15 +65,20 @@ def build_mcp_server(look_up: LookUpProvider) -> FastMCP:
         if len(item) > MAX_ITEM_LEN:
             logger.info("check_item: item_too_long item_len=%d", len(item))
             return _result(ItemTooLongWire().model_dump(), is_error=True)
+        if len(location) > MAX_LOCATION_LEN:
+            logger.info(
+                "check_item: location_too_long location_len=%d", len(location)
+            )
+            return _result(LocationTooLongWire().model_dump(), is_error=True)
         try:
             result = await run_in_threadpool(_look_up, look_up, item, location)
             wire = item_answer_to_wire(result).model_dump(mode="json")
         except Exception:
             # The SDK would put the exception text in the public result.
             logger.exception(
-                "check_item: lookup_failed item_len=%d location=%r",
+                "check_item: lookup_failed item_len=%d location_len=%d",
                 len(item),
-                location,
+                len(location),
             )
             return _result(LookupFailedWire().model_dump(), is_error=True)
         return _result(wire)
@@ -86,9 +92,7 @@ def build_mcp_server(look_up: LookUpProvider) -> FastMCP:
     return server
 
 
-def _look_up(
-    look_up: LookUpProvider, item: str, location: str
-) -> LayeredAnswer | NoEvaluation:
+def _look_up(look_up: LookUpProvider, item: str, location: str) -> ItemLookup:
     with look_up() as use_case:
         return use_case.execute(item, location)
 

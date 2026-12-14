@@ -20,6 +20,7 @@ from src.domain.retrieval.layered_answer import (
 # The longest item text the tool takes; INV-LLM-007, the value of /ask's
 # query bound.
 MAX_ITEM_LEN = 150
+MAX_LOCATION_LEN = 100
 
 StatusWord = Literal["accepted", "rejected", "conditional"]
 
@@ -88,17 +89,45 @@ class OptionsNote(_Wire):
     layer: Layer
 
 
+class UnverifiedWordNote(_Wire):
+    code: Literal["unverified_word"] = "unverified_word"
+    word: str
+
+
+class BasisNote(_Wire):
+    code: Literal["basis"] = "basis"
+    material: MaterialWire
+
+
 NoteWire = Annotated[
     NotConfirmedNote
     | StateRequiresCollectionNote
     | CityHelpNote
     | TiebreakFollowedNote
-    | OptionsNote,
+    | OptionsNote
+    | UnverifiedWordNote
+    | BasisNote,
     Field(discriminator="code"),
 ]
 
 
-class AnswerWire(_Wire):
+class LayerReadingWire(_Wire):
+    layer: Layer
+    material: MaterialWire
+    # None when the layer matched the material's own name or by similarity.
+    alias: str | None
+
+
+class ReadingWire(_Wire):
+    item: str
+    layers: list[LayerReadingWire]
+    qualifiers: list[str]
+    unrecognized: list[str]
+
+
+class AnswerBodyWire(_Wire):
+    """An answer, without its reading: a candidate's own answer."""
+
     kind: Literal["answer"] = "answer"
     place: PlaceWire
     status: AnswerStatus
@@ -110,13 +139,47 @@ class AnswerWire(_Wire):
     changed: None = None
 
 
-class RefusalWire(_Wire):
+class RefusalBodyWire(_Wire):
+    """A refusal, without its reading: a candidate's own refusal."""
+
     kind: Literal["refusal"] = "refusal"
     reason: NoEvaluationReason
 
 
+class AnswerWire(AnswerBodyWire):
+    reading: ReadingWire
+
+
+class RefusalWire(RefusalBodyWire):
+    reading: ReadingWire
+
+
+class CandidateWire(_Wire):
+    material: MaterialWire
+    # Set only on a candidate that is one qualified rule's line (TR-16).
+    qualifier: str | None
+    answer: Annotated[
+        AnswerBodyWire | RefusalBodyWire, Field(discriminator="kind")
+    ]
+
+
+class CandidatesWire(_Wire):
+    kind: Literal["candidates"] = "candidates"
+    place: PlaceWire
+    reading: ReadingWire
+    candidates: list[CandidateWire]
+
+
+class NotFoundWire(_Wire):
+    kind: Literal["not_found"] = "not_found"
+    reading: ReadingWire
+    # The closest known materials' names, most similar first (AC-31).
+    closest: list[str]
+
+
 ItemAnswerWire = Annotated[
-    AnswerWire | RefusalWire, Field(discriminator="kind")
+    AnswerWire | CandidatesWire | NotFoundWire | RefusalWire,
+    Field(discriminator="kind"),
 ]
 
 
@@ -125,6 +188,13 @@ class ItemTooLongWire(_Wire):
 
     error: Literal["item_too_long"] = "item_too_long"
     max_length: int = MAX_ITEM_LEN
+
+
+class LocationTooLongWire(_Wire):
+    """The tool's error for a location longer than MAX_LOCATION_LEN."""
+
+    error: Literal["location_too_long"] = "location_too_long"
+    max_length: int = MAX_LOCATION_LEN
 
 
 class LookupFailedWire(_Wire):

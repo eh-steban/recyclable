@@ -22,6 +22,8 @@ term marked *(proposed)* is not yet the vocabulary.
 
 **Qualifier** *(proposed)* -- a word in a query that describes the material rather than naming it: its state ("greasy", "wet", "loose", "empty") or what it held, when that may change how it is handled ("food"), and that may change the answer. A query is matched against aliases first; the words a matched alias covers are not qualifiers. A qualifier is recognized only when some rule's exception or condition mentions it; a word that matches no material, alias, or known qualifier is shown in the answer as unrecognized.
 
+**Analogy** *(proposed)* -- a material alias the owner marks, when approving it, as an item handled like its material though no source names it ("soiled gift box" on pizza box). Only an analogy's extra words are known qualifiers, and its answer names the material the rule was written for as its basis.
+
 **Material category** *(proposed)* -- the broad family a material belongs to: glass, plastic, metal, paper, organic, hazardous, electronic, textile, or other.
 
 **Rule** *(proposed)* -- what one jurisdiction says about one material: its disposition, its accepted status, preparation steps, exceptions, and warnings, backed by a source quote from one source document. A rule is never deleted; a newer rule supersedes it, and only the current rule reaches users.

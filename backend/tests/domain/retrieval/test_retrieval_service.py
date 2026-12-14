@@ -25,6 +25,7 @@ from src.domain.knowledge_base.source import (
     SourceId,
     SourceTextVersion,
 )
+from src.domain.knowledge_base.words import words_of
 from src.domain.retrieval.citation import Citation
 from src.domain.retrieval.evaluated_answer import (
     EvaluatedAnswer,
@@ -85,6 +86,14 @@ class MemRuleRepo:
 
     def find_current(self) -> list[Rule]:
         return [r for r in self._rules if r.superseded_by is None]
+
+    def qualifier_words(self) -> frozenset[str]:
+        return frozenset(
+            word
+            for r in self.find_current()
+            if r.qualifier is not None
+            for word in words_of(r.qualifier)
+        )
 
     def replace(self, old_id: RuleId, new_rule: Rule) -> None:
         self._rules = [

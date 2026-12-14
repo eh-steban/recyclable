@@ -523,3 +523,63 @@ def test_a_place_s_help_link_comes_back_from_the_file(
         loaded = PgJurisdictionRepo(session).find_by_slug("denver-co-us")
     assert loaded is not None
     assert loaded.help_url == "https://denvergov.org/311"
+
+
+def _marks(engine: Engine) -> dict[str, bool]:
+    with Session(engine) as session:
+        repo = PgMaterialRepo(session)
+        return {
+            alias.alias: alias.analogy
+            for material in repo.all_materials()
+            for alias in repo.find_aliases_for(material.id)
+        }
+
+
+@pytest.mark.integration
+def test_an_alias_s_analogy_mark_comes_back_from_the_file(
+    approved: _Approved,
+    db_engine: Engine,
+    tmp_path: Path,
+    truncate_all: Callable[[], None],
+) -> None:
+    with Session(db_engine) as session, session.begin():
+        materials = PgMaterialRepo(session)
+        aluminum = materials.find_by_slug("aluminum-cans")
+        assert aluminum is not None
+        materials.save_alias(
+            MaterialAlias(
+                aluminum.id,
+                "soda can",
+                proposal_id=approved.soda.id,
+                analogy=True,
+            )
+        )
+    out = tmp_path / "kb.json"
+    exported = _export(db_engine, out)
+    truncate_all()
+
+    _ = cli.load_approved(db_engine, out)
+
+    aliases = cast(list[dict[str, object]], exported["aliases"])
+    assert [a["analogy"] for a in aliases] == [True]
+    assert _marks(db_engine) == {"soda can": True}
+
+
+@pytest.mark.integration
+def test_an_alias_row_without_a_mark_loads_unmarked(
+    approved: _Approved,
+    db_engine: Engine,
+    tmp_path: Path,
+    truncate_all: Callable[[], None],
+) -> None:
+    _ = approved
+    out = tmp_path / "kb.json"
+    exported = _export(db_engine, out)
+    for row in cast(list[dict[str, object]], exported["aliases"]):
+        _ = row.pop("analogy", None)
+    _ = out.write_text(json.dumps(exported))
+    truncate_all()
+
+    _ = cli.load_approved(db_engine, out)
+
+    assert _marks(db_engine) == {"soda can": False}

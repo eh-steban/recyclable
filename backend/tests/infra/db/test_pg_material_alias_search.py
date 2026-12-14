@@ -27,7 +27,15 @@ from src.domain.knowledge_base.material_normalizer import (
     TRIGRAM_SIMILARITY_THRESHOLD,
 )
 from src.infra.db.models.material_alias import MaterialAliasORM
+from src.infra.db.repos.jurisdiction_repo import PgJurisdictionRepo
 from src.infra.db.repos.material_alias_search import PgMaterialAliasSearch
+from src.infra.db.repos.rule_repo import PgRuleRepo
+from src.infra.db.repos.source_document_repo import PgSourceDocumentRepo
+from tests.utils.builders.knowledge_base import (
+    make_jurisdiction,
+    make_rule,
+    make_source_document,
+)
 
 # SQL strings extracted to avoid implicit-string-concatenation warnings.
 _SQL_INSERT_MATERIAL = (
@@ -223,3 +231,32 @@ def test_search_returns_material_ids_as_typed(
     for mid, sim in results:
         assert isinstance(mid, MaterialId)
         assert isinstance(sim, float)
+
+
+@pytest.mark.integration
+def test_search_on_a_place_skips_materials_without_its_rules(
+    db_session: Session,
+) -> None:
+    suffix = uuid.uuid4().hex[:8]
+    place = make_jurisdiction(slug=f"denver-{suffix}")
+    PgJurisdictionRepo(db_session).save(place)
+    document = make_source_document(
+        jurisdiction_id=place.id, url=f"https://example.gov/{suffix}"
+    )
+    PgSourceDocumentRepo(db_session).save(document)
+    ruled = _insert_material(db_session, f"Cardboard {suffix}")
+    unruled = _insert_material(db_session, f"Cardboard box {suffix}")
+    _insert_alias(db_session, ruled, "cardboard")
+    _insert_alias(db_session, unruled, "cardboard")
+    PgRuleRepo(db_session).save(
+        make_rule(
+            jurisdiction_id=place.id,
+            material_id=ruled,
+            source_document_id=document.id,
+        )
+    )
+    db_session.flush()
+
+    results = PgMaterialAliasSearch(db_session).search("cardboard", place.id)
+
+    assert [mid for mid, _ in results] == [ruled]

@@ -7,21 +7,15 @@
 """Response-parsing robustness for AnthropicClient.
 
 Claude wraps JSON in a ```json ... ``` fence and may append prose after
-the closing fence. Both ask() (Sonnet) and classify() (Haiku) must
-extract the JSON payload rather than degrading to NoEvaluation / [].
+the closing fence. ask() (Sonnet) must extract the JSON payload rather
+than degrading to NoEvaluation.
 """
 
 import unittest.mock as mock
-import uuid
 
 import anthropic
 import pytest
 
-from src.domain.knowledge_base.material import (
-    Material,
-    MaterialCategory,
-    MaterialId,
-)
 from src.domain.retrieval.evaluated_answer import (
     EvaluatedAnswer,
     NoEvaluation,
@@ -45,19 +39,6 @@ def _client_returning(
     return AnthropicClient(api_key="test")
 
 
-# Verbatim shape observed from Haiku 4.5: a ```json fence followed by a
-# prose "Note:" paragraph after the closing fence.
-_FENCED_CLASSIFY = (
-    "```json\n"
-    "[\n"
-    '  {"material_id": "11111111-1111-1111-1111-111111111111", '
-    '"confidence": 0.85}\n'
-    "]\n"
-    "```\n\n"
-    "**Note:** Without the material definitions I cannot be certain, "
-    "but this is my best ranking."
-)
-
 _FENCED_ASK = (
     "```json\n"
     '{"verdict": "accepted", '
@@ -68,30 +49,6 @@ _FENCED_ASK = (
     '"quote": "Aluminum cans are accepted."}]}\n'
     "```"
 )
-
-
-def _mat(mid: MaterialId) -> Material:
-    """Minimal Material for classify() tests -- only the id is asserted on."""
-    return Material(
-        id=mid,
-        canonical_name="Aluminum can",
-        slug="aluminum-can",
-        category=MaterialCategory.METAL,
-    )
-
-
-def test_classify_parses_fenced_json_with_trailing_prose(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Haiku fences the array and appends prose; classify still ranks."""
-    mid = MaterialId(uuid.UUID("11111111-1111-1111-1111-111111111111"))
-    client = _client_returning(_FENCED_CLASSIFY, monkeypatch)
-
-    result = client.classify(
-        query_text="aluminum cans", known_materials=[_mat(mid)]
-    )
-
-    assert result == [(mid, 0.85)]
 
 
 def test_ask_parses_fenced_json(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -109,22 +66,6 @@ def test_ask_parses_fenced_json(monkeypatch: pytest.MonkeyPatch) -> None:
     assert result.verdict.citations[0].url == "https://denvergov.org/recycling"
 
 
-def test_classify_still_parses_bare_json_array(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A bare (unfenced) JSON array must keep parsing unchanged."""
-    mid = MaterialId(uuid.UUID("22222222-2222-2222-2222-222222222222"))
-    bare = (
-        '[{"material_id": "22222222-2222-2222-2222-222222222222", '
-        '"confidence": 0.5}]'
-    )
-    client = _client_returning(bare, monkeypatch)
-
-    result = client.classify(query_text="x", known_materials=[_mat(mid)])
-
-    assert result == [(mid, 0.5)]
-
-
 def test_ask_degrades_to_no_evaluation_on_prose_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -136,18 +77,6 @@ def test_ask_degrades_to_no_evaluation_on_prose_only(
     )
 
     assert isinstance(result, NoEvaluation)
-
-
-def test_classify_degrades_to_empty_on_prose_only(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A prose response with no JSON array must degrade classify to []."""
-    mid = MaterialId(uuid.UUID("33333333-3333-3333-3333-333333333333"))
-    client = _client_returning("Unsure which material you mean.", monkeypatch)
-
-    result = client.classify(query_text="x", known_materials=[_mat(mid)])
-
-    assert result == []
 
 
 def test_ask_degrades_to_no_evaluation_on_unclosed_fence(

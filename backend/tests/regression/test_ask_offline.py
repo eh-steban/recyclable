@@ -21,7 +21,6 @@ import pytest
 from sqlalchemy.orm import Session
 
 from src.api.deps import get_anthropic_client
-from src.domain.knowledge_base.material import Material, MaterialId
 from src.domain.retrieval.citation import Citation
 from src.domain.retrieval.evaluated_answer import (
     EvaluatedAnswer,
@@ -46,27 +45,6 @@ def install_fake_llm() -> Generator[Callable[[FakeAnthropicClient], None]]:
 
     yield _install
     app.dependency_overrides.pop(get_anthropic_client, None)
-
-
-def _resolve_by_name(
-    needle: str,
-) -> Callable[[str, list[Material]], list[tuple[MaterialId, float]]]:
-    """Fake classify that resolves the catalog material matching *needle*.
-
-    Reads the candidate from the catalog the pipeline supplies, so the
-    material resolves whether or not trigram search hits first -- no
-    hard-coded ids.
-    """
-
-    def _classify(
-        _query: str, known_materials: list[Material]
-    ) -> list[tuple[MaterialId, float]]:
-        for material in known_materials:
-            if needle in material.canonical_name.lower():
-                return [(material.id, 0.99)]
-        return []
-
-    return _classify
 
 
 def _audit_row(session: Session, audit_record_id: str) -> AnswerAuditRecordORM:
@@ -103,9 +81,7 @@ async def test_grounded_accept_returns_cited_yes(
             retrieved_source_urls=frozenset(),
         )
 
-    fake = FakeAnthropicClient(
-        ask_result=_ask, classify_result=_resolve_by_name("aluminum")
-    )
+    fake = FakeAnthropicClient(ask_result=_ask)
     install_fake_llm(fake)
 
     response = await asgi_client.post(
@@ -151,7 +127,6 @@ async def test_ungrounded_accept_is_refused(
             confidence="high",
             retrieved_source_urls=frozenset(),
         ),
-        classify_result=_resolve_by_name("aluminum"),
     )
     install_fake_llm(fake)
 
@@ -182,7 +157,6 @@ async def test_llm_rejection_is_refused(
     """LLM failure maps to a refusal, reason llm_rejected (INV-PROD-004)."""
     fake = FakeAnthropicClient(
         ask_result=NoEvaluation(reason=NoEvaluationReason.LLM_REJECTED),
-        classify_result=_resolve_by_name("aluminum"),
     )
     install_fake_llm(fake)
 
@@ -217,7 +191,6 @@ async def test_out_of_jurisdiction_never_calls_the_llm(
             confidence="high",
             retrieved_source_urls=frozenset(),
         ),
-        classify_result=_resolve_by_name("aluminum"),
     )
     install_fake_llm(fake)
 

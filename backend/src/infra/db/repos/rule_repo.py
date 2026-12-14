@@ -19,6 +19,7 @@ from src.domain.knowledge_base.rule import (
     RuleId,
 )
 from src.domain.knowledge_base.source import SourceId
+from src.domain.knowledge_base.words import words_of
 from src.infra.db.models.rule import RuleORM
 from src.infra.db.repos._exceptions import translate_repo_exceptions
 
@@ -128,6 +129,20 @@ class PgRuleRepo:
             .order_by(RuleORM.jurisdiction_id, RuleORM.material_id)
         ).scalars()
         return [self._to_domain(row) for row in rows]
+
+    def qualifier_words(self) -> frozenset[str]:
+        logger.debug("qualifier_words")
+        qualifiers = self._session.execute(
+            select(RuleORM.qualifier)
+            .where(*_CURRENT, RuleORM.qualifier.is_not(None))
+            .distinct()
+        ).scalars()
+        return frozenset(
+            word
+            for qualifier in qualifiers
+            if qualifier is not None
+            for word in words_of(qualifier)
+        )
 
     def find_by_id(self, rule_id: RuleId) -> Rule | None:
         logger.debug("find_by_id rule_id=%s", rule_id)

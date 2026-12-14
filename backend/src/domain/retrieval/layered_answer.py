@@ -1,5 +1,6 @@
 """The layered answer: each covering layer's statement, which layer
-decides, the action, and coded notes (contract: item-answer.md v1).
+decides, the action, and coded notes; the candidates a vague item gives;
+and how the item was read (contract: item-answer.md v1).
 
 The answer carries no prose; every quote and URL is copied from a stored
 rule, catch-all line or source (INV-LLM-002).
@@ -13,6 +14,7 @@ from typing import Literal
 
 from src.domain.knowledge_base.material import Material
 from src.domain.knowledge_base.rule import AcceptedStatus, Disposition, Rule
+from src.domain.retrieval.evaluated_answer import NoEvaluation
 
 
 class Layer(StrEnum):
@@ -39,6 +41,8 @@ class NoteCode(StrEnum):
     CITY_HELP = "city_help"
     TIEBREAK_FOLLOWED = "tiebreak_followed"
     OPTIONS = "options"
+    UNVERIFIED_WORD = "unverified_word"
+    BASIS = "basis"
 
 
 # Where an item goes, in the words of the answer (Reference data).
@@ -109,6 +113,8 @@ class Note:
     url: str | None = None
     rule: str | None = None
     layer: Layer | None = None
+    word: str | None = None
+    material: MaterialRef | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +125,48 @@ class LayeredAnswer:
     layers: tuple[LayerStatement, ...]
     action: Action | None
     notes: tuple[Note, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Candidate:
+    """One reading of a vague item: a material, or one qualified rule's
+    line on it, with the answer it gives (D13, TR-16)."""
+
+    material: MaterialRef
+    qualifier: str | None
+    outcome: LayeredAnswer | NoEvaluation
+
+
+@dataclass(frozen=True, slots=True)
+class Candidates:
+    place: PlaceRef
+    candidates: tuple[Candidate, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class LayerReading:
+    """The material one layer matched, and the alias it matched by; None
+    when it matched the material's own name or by similarity."""
+
+    layer: Layer
+    material: MaterialRef
+    alias: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class Reading:
+    """How the item was read (AC-26)."""
+
+    item: str
+    layers: tuple[LayerReading, ...] = ()
+    qualifiers: tuple[str, ...] = ()
+    unrecognized: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class ItemLookup:
+    reading: Reading
+    outcome: LayeredAnswer | Candidates | NoEvaluation
 
 
 @dataclass(frozen=True, slots=True)

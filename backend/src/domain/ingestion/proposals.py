@@ -24,6 +24,10 @@ from src.domain.knowledge_base.rule import AcceptedStatus, Disposition, RuleId
 
 # The prompt version a correction batch records: no prompt made it.
 CORRECTION_PROMPT_VERSION: Final = "owner_correction"
+# What a demand batch the owner proposed with the alias command records
+# in place of a model and its prompt (D73).
+OWNER_MODEL_ID: Final = "owner"
+OWNER_ALIAS_PROMPT_VERSION: Final = "owner_alias"
 
 
 class BatchOrigin(StrEnum):
@@ -257,8 +261,9 @@ class IngestionBatch:
         prompt_version: str,
         at: datetime,
     ) -> Self:
-        """A finished batch of aliases proposed from searches that found
-        nothing; it has no source (AC-96)."""
+        """A finished batch of aliases with no source: proposed from
+        searches that found nothing (`ProposeDemandAliases`, AC-96), or
+        one alias the owner proposed (`ProposeOwnerAlias`, D73)."""
         return cls(
             id=id,
             origin=BatchOrigin.DEMAND,

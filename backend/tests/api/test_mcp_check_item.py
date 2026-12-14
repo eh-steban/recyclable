@@ -1,15 +1,18 @@
 """The `check_item` MCP tool at /mcp (D57), through the SDK client."""
 
+import dataclasses
 import json
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import date
+from typing import cast
 
 from fastapi import FastAPI
 from pydantic import TypeAdapter
 
 from src.api.schemas.item_answer import (
     MAX_ITEM_LEN,
+    MAX_LOCATION_LEN,
     ItemAnswerWire,
 )
 from src.domain.knowledge_base.rule import AcceptedStatus
@@ -20,12 +23,19 @@ from src.domain.retrieval.evaluated_answer import (
 from src.domain.retrieval.layered_answer import (
     Action,
     AnswerStatus,
+    Candidate,
+    Candidates,
     DateLabel,
+    ItemLookup,
     Layer,
     LayeredAnswer,
+    LayerReading,
     LayerStatement,
     MaterialRef,
+    Note,
+    NoteCode,
     PlaceRef,
+    Reading,
     SourceRef,
 )
 from src.main import create_app
@@ -50,7 +60,9 @@ def _statement(layer: Layer, place: PlaceRef, quote: str) -> LayerStatement:
     )
 
 
-DENVER_CAN = LayeredAnswer(
+CAN = MaterialRef(name="aluminum can", slug="aluminum-can")
+METAL = MaterialRef(name="Metal cans", slug="metal-cans")
+CAN_ANSWER = LayeredAnswer(
     place=DENVER,
     status=AnswerStatus.ACCEPTED,
     deciding_layer=Layer.LOCAL,
@@ -60,19 +72,29 @@ DENVER_CAN = LayeredAnswer(
     ),
     action=Action(disposition="recycling", preparation_steps=("Rinse",)),
 )
+DENVER_CAN = ItemLookup(
+    reading=Reading(
+        item="aluminum can",
+        layers=(
+            LayerReading(Layer.LOCAL, CAN, None),
+            LayerReading(Layer.STATE, METAL, "aluminum can"),
+        ),
+    ),
+    outcome=CAN_ANSWER,
+)
 
 
 class _FailingLookUp:
-    def execute(self, item: str, location: str) -> LayeredAnswer | NoEvaluation:
+    def execute(self, item: str, location: str) -> ItemLookup:
         raise RuntimeError("db.internal (10.0.0.5) SELECT secret FROM places")
 
 
 class _RecordingLookUp:
-    def __init__(self, result: LayeredAnswer | NoEvaluation) -> None:
+    def __init__(self, result: ItemLookup) -> None:
         self.calls: list[tuple[str, str]] = []
-        self._result: LayeredAnswer | NoEvaluation = result
+        self._result: ItemLookup = result
 
-    def execute(self, item: str, location: str) -> LayeredAnswer | NoEvaluation:
+    def execute(self, item: str, location: str) -> ItemLookup:
         self.calls.append((item, location))
         return self._result
 
@@ -112,6 +134,23 @@ async def test_over_length_item_is_rejected_before_lookup() -> None:
     assert look_up.calls == []
 
 
+async def test_over_length_location_is_rejected_before_lookup() -> None:
+    look_up = _RecordingLookUp(DENVER_CAN)
+
+    async with mcp_session(_app(look_up)) as session:
+        result = await session.call_tool(
+            "check_item",
+            {"item": "can", "location": "x" * (MAX_LOCATION_LEN + 1)},
+        )
+
+    assert result.isError is True
+    assert result.structuredContent == {
+        "error": "location_too_long",
+        "max_length": MAX_LOCATION_LEN,
+    }
+    assert look_up.calls == []
+
+
 async def test_denver_item_returns_layered_answer() -> None:
     look_up = _RecordingLookUp(DENVER_CAN)
 
@@ -139,7 +178,10 @@ async def test_denver_item_returns_layered_answer() -> None:
 
 
 async def test_refusal_carries_its_reason() -> None:
-    refusal = NoEvaluation(reason=NoEvaluationReason.NO_EVIDENCE)
+    refusal = ItemLookup(
+        reading=Reading(item="moon rock"),
+        outcome=NoEvaluation(reason=NoEvaluationReason.NO_EVIDENCE),
+    )
 
     async with mcp_session(_app(_RecordingLookUp(refusal))) as session:
         result = await session.call_tool(
@@ -149,7 +191,130 @@ async def test_refusal_carries_its_reason() -> None:
     assert result.structuredContent == {
         "kind": "refusal",
         "reason": "no_evidence",
+        "reading": {
+            "item": "moon rock",
+            "layers": [],
+            "qualifiers": [],
+            "unrecognized": [],
+        },
     }
+
+
+async def _content(lookup: ItemLookup) -> dict[str, object]:
+    async with mcp_session(_app(_RecordingLookUp(lookup))) as session:
+        result = await session.call_tool(
+            "check_item", {"item": lookup.reading.item, "location": "Denver"}
+        )
+    assert result.isError is False
+    assert result.structuredContent is not None
+    _ = TypeAdapter(ItemAnswerWire).validate_python(result.structuredContent)
+    return result.structuredContent
+
+
+async def test_answer_candidates_and_not_found_carry_the_reading() -> None:
+    greasy = Reading(
+        item="greasy aluminum can lid",
+        layers=(LayerReading(Layer.LOCAL, CAN, "aluminum can"),),
+        qualifiers=("greasy",),
+        unrecognized=("lid",),
+    )
+    answer = ItemLookup(
+        reading=greasy,
+        outcome=dataclasses.replace(
+            CAN_ANSWER,
+            notes=(Note(NoteCode.UNVERIFIED_WORD, word="lid"),),
+        ),
+    )
+    candidates = ItemLookup(
+        reading=Reading(item="can"),
+        outcome=Candidates(
+            place=DENVER,
+            candidates=(
+                Candidate(CAN, None, CAN_ANSWER),
+                Candidate(
+                    METAL,
+                    "up to 5 gallons",
+                    NoEvaluation(reason=NoEvaluationReason.NO_EVIDENCE),
+                ),
+            ),
+        ),
+    )
+    not_found = ItemLookup(
+        reading=Reading(item="tinfoyl", unrecognized=("tinfoyl",)),
+        outcome=NoEvaluation(
+            reason=NoEvaluationReason.UNCERTAIN_MATERIAL,
+            closest=("aluminum foil",),
+        ),
+    )
+
+    answered = await _content(answer)
+    listed = await _content(candidates)
+    missed = await _content(not_found)
+
+    assert answered["kind"] == "answer"
+    assert answered["reading"] == {
+        "item": "greasy aluminum can lid",
+        "layers": [
+            {
+                "layer": "local",
+                "material": {"name": "aluminum can", "slug": "aluminum-can"},
+                "alias": "aluminum can",
+            }
+        ],
+        "qualifiers": ["greasy"],
+        "unrecognized": ["lid"],
+    }
+    assert answered["notes"] == [{"code": "unverified_word", "word": "lid"}]
+    assert listed["kind"] == "candidates"
+    assert listed["reading"] == {
+        "item": "can",
+        "layers": [],
+        "qualifiers": [],
+        "unrecognized": [],
+    }
+    assert [
+        (
+            c["material"],
+            c["qualifier"],
+            cast(dict[str, object], c["answer"])["kind"],
+        )
+        for c in cast(list[dict[str, object]], listed["candidates"])
+    ] == [
+        ({"name": "aluminum can", "slug": "aluminum-can"}, None, "answer"),
+        (
+            {"name": "Metal cans", "slug": "metal-cans"},
+            "up to 5 gallons",
+            "refusal",
+        ),
+    ]
+    assert missed == {
+        "kind": "not_found",
+        "reading": {
+            "item": "tinfoyl",
+            "layers": [],
+            "qualifiers": [],
+            "unrecognized": ["tinfoyl"],
+        },
+        "closest": ["aluminum foil"],
+    }
+
+
+async def test_basis_note_names_the_material() -> None:
+    lookup = ItemLookup(
+        reading=Reading(item="soiled gift box"),
+        outcome=dataclasses.replace(
+            CAN_ANSWER, notes=(Note(NoteCode.BASIS, material=CAN),)
+        ),
+    )
+
+    content = await _content(lookup)
+
+    assert content["notes"] == [
+        {
+            "code": "basis",
+            "material": {"name": "aluminum can", "slug": "aluminum-can"},
+        }
+    ]
 
 
 async def test_response_validates_against_the_wire_model() -> None:

@@ -1,13 +1,16 @@
 """LookUpItem: what to do with an item in a place, from its stored layers.
 
 Read-only: the lookup calls repo finders alone and no model (TR-14,
-INV-AUTH-001, INV-OPS-001). The item is matched on each layer separately,
-by name and approved alias (D56).
+INV-AUTH-001, INV-OPS-001). The item, in the user's own words, is matched
+on each layer separately (D56); its other words are read as qualifiers
+or noted as unrecognized (D28, D71, D72).
 """
 
+import dataclasses
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date
 
 from src.domain.knowledge_base.catch_all import CatchAllLine
@@ -17,11 +20,19 @@ from src.domain.knowledge_base.jurisdiction import (
     JurisdictionType,
 )
 from src.domain.knowledge_base.jurisdiction_repo import JurisdictionRepo
-from src.domain.knowledge_base.material_repo import MaterialRepo
-from src.domain.knowledge_base.rule import AcceptedStatus
+from src.domain.knowledge_base.material import Material
+from src.domain.knowledge_base.material_normalizer import MaterialNormalizer
+from src.domain.knowledge_base.normalization_result import (
+    Ambiguous,
+    NormalizationResult,
+    Resolved,
+    Uncertain,
+)
+from src.domain.knowledge_base.rule import AcceptedStatus, Rule
 from src.domain.knowledge_base.rule_repo import RuleRepo
 from src.domain.knowledge_base.source import SourceDocument, SourceId
 from src.domain.knowledge_base.source_repo import SourceRepo
+from src.domain.knowledge_base.words import words_of
 from src.domain.retrieval.completeness import check_complete
 from src.domain.retrieval.evaluated_answer import (
     NoEvaluation,
@@ -29,51 +40,57 @@ from src.domain.retrieval.evaluated_answer import (
 )
 from src.domain.retrieval.layer_selection import select_layers
 from src.domain.retrieval.layered_answer import (
+    Candidate,
+    Candidates,
+    ItemLookup,
     Layer,
     LayeredAnswer,
+    LayerReading,
     LayerRules,
     MatchedRule,
+    MaterialRef,
+    Note,
+    NoteCode,
     PlaceRef,
+    Reading,
 )
 from src.domain.retrieval.location_resolver import resolve_location
+from src.domain.retrieval.qualifiers import (
+    QUALIFIER_STOPWORDS,
+    analogy_words,
+    checked_words,
+    pick_rules,
+    read_words,
+)
 
 logger = logging.getLogger(__name__)
+
+# The most materials a miss names as closest (AC-31).
+_CLOSEST_CAP = 5
+
+# A layer's deciding rules, or one line per qualifier (TR-16).
+type _Pick = tuple[Rule, ...] | Mapping[str, tuple[Rule, ...]]
+
+# A candidate's rules on each layer it is read on.
+type _ByLayer = dict[Layer, list[Rule]]
+
+
+@dataclass(frozen=True, slots=True)
+class _LayerMatch:
+    layer: Layer
+    place: Jurisdiction
+    match: NormalizationResult
 
 
 def match_on_layer(
     text: str,
+    layer: Layer,
     place: Jurisdiction,
-    materials: MaterialRepo,
-    rules: RuleRepo,
-) -> tuple[MatchedRule, ...] | NoEvaluation:
-    """The item's current unqualified rules on one place's layer.
-
-    The layer's matches are the materials named `text` that hold a
-    current rule there (D56). More than one match, a match that is a
-    parent material, or a match held only by qualified rules is refused
-    as AMBIGUOUS_MATERIAL until Story 3: the layer names the item, so it
-    must not fall through to the catch-all.
-    """
-    named = materials.find_by_name(text)
-    held = [
-        (material, found)
-        for material in named
-        if (found := rules.find_all_for(place.id, material.id))
-    ]
-    if not held:
-        return ()
-    parents = {m.parent_id for m in materials.all_materials()}
-    if len(held) > 1 or held[0][0].id in parents:
-        return NoEvaluation(reason=NoEvaluationReason.AMBIGUOUS_MATERIAL)
-    material, found = held[0]
-    unqualified = tuple(
-        MatchedRule(rule=rule, material=material)
-        for rule in found
-        if rule.qualifier is None
-    )
-    if not unqualified:
-        return NoEvaluation(reason=NoEvaluationReason.AMBIGUOUS_MATERIAL)
-    return unqualified
+    normalizer: MaterialNormalizer,
+) -> _LayerMatch:
+    """The item matched on one place's layer alone, against the materials
+    holding a current rule there (D56, INV-AUTH-002)."""
+    return _LayerMatch(layer, place, normalizer.normalize(text, place.id))
 
 
 class LookUpItem:
@@ -81,55 +98,67 @@ class LookUpItem:
         self,
         *,
         jurisdiction_repo: JurisdictionRepo,
-        material_repo: MaterialRepo,
         rule_repo: RuleRepo,
         source_repo: SourceRepo,
         catch_all_repo: CatchAllRepo,
+        material_normalizer: MaterialNormalizer,
         today: Callable[[], date],
     ) -> None:
         self._places: JurisdictionRepo = jurisdiction_repo
-        self._materials: MaterialRepo = material_repo
         self._rules: RuleRepo = rule_repo
         self._sources: SourceRepo = source_repo
         self._catch_alls: CatchAllRepo = catch_all_repo
+        self._normalizer: MaterialNormalizer = material_normalizer
         self._today: Callable[[], date] = today
 
-    def execute(self, item: str, location: str) -> LayeredAnswer | NoEvaluation:
+    def execute(self, item: str, location: str) -> ItemLookup:
         started = time.perf_counter()
         result = self._look_up(item, location)
         logger.info(
-            "look_up_item: outcome=%s item_len=%d duration_ms=%.1f",
-            result.reason
-            if isinstance(result, NoEvaluation)
-            else result.status,
+            "look_up_item: outcome=%s item_len=%d unrecognized=%d"
+            + " duration_ms=%.1f",
+            _kind(result.outcome),
             len(item),
+            len(result.reading.unrecognized),
             (time.perf_counter() - started) * 1000,
         )
         return result
 
-    def _look_up(
-        self, item: str, location: str
-    ) -> LayeredAnswer | NoEvaluation:
+    def _look_up(self, item: str, location: str) -> ItemLookup:
         slug = resolve_location(location)
         layers = self._places.find_layers(slug) if slug is not None else []
         if not layers:
-            return NoEvaluation(reason=NoEvaluationReason.OUT_OF_JURISDICTION)
+            return ItemLookup(
+                Reading(item),
+                NoEvaluation(reason=NoEvaluationReason.OUT_OF_JURISDICTION),
+            )
         local = layers[0]
         state = next(
             (p for p in layers[1:] if p.type is JurisdictionType.STATE), None
         )
-
-        local_rules = match_on_layer(item, local, self._materials, self._rules)
-        if isinstance(local_rules, NoEvaluation):
-            return local_rules
-        state_rules: tuple[MatchedRule, ...] | NoEvaluation = ()
+        matches = [match_on_layer(item, Layer.LOCAL, local, self._normalizer)]
         if state is not None:
-            state_rules = match_on_layer(
-                item, state, self._materials, self._rules
+            matches.append(
+                match_on_layer(item, Layer.STATE, state, self._normalizer)
             )
-        if isinstance(state_rules, NoEvaluation):
-            return state_rules
+        if all(isinstance(m.match, Uncertain) for m in matches):
+            return _not_found(item, matches)
+        return _Reader(self, item, local, state, matches).read()
 
+    def rules_on(self, place: Jurisdiction, material: Material) -> list[Rule]:
+        return self._rules.find_all_for(place.id, material.id)
+
+    def known_qualifiers(self) -> frozenset[str]:
+        return self._rules.qualifier_words()
+
+    def assemble(
+        self,
+        local: Jurisdiction,
+        state: Jurisdiction | None,
+        local_rules: tuple[MatchedRule, ...],
+        state_rules: tuple[MatchedRule, ...],
+    ) -> LayeredAnswer | NoEvaluation:
+        """The layered answer from each layer's deciding rules."""
         own_sources = self._sources.find_for_jurisdiction(local.id)
         catch_all = self._catch_all(own_sources)
         sources = self._sources_of(local_rules + state_rules, own_sources)
@@ -186,5 +215,290 @@ class LookUpItem:
         return sources
 
 
+class _Reader:
+    """One lookup's layer matches, read into an answer or candidates."""
+
+    def __init__(
+        self,
+        use_case: LookUpItem,
+        item: str,
+        local: Jurisdiction,
+        state: Jurisdiction | None,
+        matches: Sequence[_LayerMatch],
+    ) -> None:
+        self._use_case: LookUpItem = use_case
+        self._item: str = item
+        self._local: Jurisdiction = local
+        self._state: Jurisdiction | None = state
+        self._vague: list[tuple[_LayerMatch, Ambiguous]] = [
+            (m, m.match) for m in matches if isinstance(m.match, Ambiguous)
+        ]
+        self._resolved: dict[Layer, Resolved] = {}
+        self._rules: dict[Layer, list[Rule]] = {}
+        for m in matches:
+            if isinstance(m.match, Resolved):
+                self._resolved[m.layer] = m.match
+                self._rules[m.layer] = use_case.rules_on(
+                    m.place, m.match.material
+                )
+        # Each candidate's rules on the layer that gives the candidates and
+        # on every layer not resolved to a material, so a candidate's answer
+        # is the one its own lookup gives (INV-PROD-002).
+        places = {Layer.LOCAL: local} | (
+            {} if state is None else {Layer.STATE: state}
+        )
+        self._candidate_rules: list[tuple[Material, _ByLayer]] = (
+            [
+                (
+                    material,
+                    {
+                        layer: use_case.rules_on(place, material)
+                        for layer, place in places.items()
+                        if layer not in self._resolved
+                    },
+                )
+                for material in self._vague[0][1].candidates
+            ]
+            if self._vague
+            else []
+        )
+
+    def read(self) -> ItemLookup:
+        resolved = list(self._resolved.values())
+        vague = [v for _, v in self._vague]
+        leftovers = [r.leftover for r in resolved] + [v.leftover for v in vague]
+        # A word some layer's match covers is accounted for.
+        checked = checked_words(
+            (w for w in leftovers[0] if all(w in lo for lo in leftovers)),
+            [name for r in resolved for name in _names(r)]
+            + [m.canonical_name for v in vague for m in v.candidates],
+        )
+        words = read_words(
+            checked,
+            self._use_case.known_qualifiers() if checked else frozenset(),
+            [rule for rules in self._rules.values() for rule in rules]
+            + [
+                rule
+                for _, by_layer in self._candidate_rules
+                for rules in by_layer.values()
+                for rule in rules
+            ],
+        )
+        reading = Reading(
+            item=self._item,
+            layers=tuple(
+                LayerReading(
+                    layer,
+                    _material_ref(r.material),
+                    None if r.alias is None else r.alias.alias,
+                )
+                for layer, r in self._resolved.items()
+            ),
+            qualifiers=words.qualifiers,
+            unrecognized=words.unrecognized,
+        )
+        if words.uncovered:
+            return ItemLookup(
+                reading,
+                NoEvaluation(reason=NoEvaluationReason.UNCOVERED_QUALIFIER),
+            )
+        notes = tuple(
+            Note(NoteCode.UNVERIFIED_WORD, word=w) for w in words.unrecognized
+        ) + tuple(
+            dict.fromkeys(
+                Note(NoteCode.BASIS, material=_material_ref(r.material))
+                for r in resolved
+                if r.alias is not None and r.alias.analogy
+            )
+        )
+        picks: dict[Layer, _Pick] = {
+            layer: pick_rules(
+                self._rules[layer], (*words.qualifiers, *_analogy_of(r))
+            )
+            for layer, r in self._resolved.items()
+        }
+        return ItemLookup(
+            reading, self._outcome(picks, notes, words.qualifiers)
+        )
+
+    def _outcome(
+        self,
+        picks: dict[Layer, _Pick],
+        notes: tuple[Note, ...],
+        qualifiers: tuple[str, ...],
+    ) -> LayeredAnswer | Candidates | NoEvaluation:
+        """Candidates when a layer's match is vague (D13) or its rules are
+        all qualified lines the item names none of (TR-16); else the
+        answer."""
+        if self._vague:
+            # The candidates come from one layer (D56).
+            layer = self._vague[0][0].layer
+            return Candidates(
+                place=_ref(self._local),
+                candidates=tuple(
+                    candidate
+                    for material, rules in self._candidate_rules
+                    for candidate in self._candidate_lines(
+                        material, rules, layer, picks, notes, qualifiers
+                    )
+                ),
+            )
+        for layer, pick in picks.items():
+            if isinstance(pick, tuple):
+                continue
+            material = _material_ref(self._resolved[layer].material)
+            return Candidates(
+                place=_ref(self._local),
+                candidates=tuple(
+                    Candidate(
+                        material,
+                        qualifier,
+                        self._answer({**picks, layer: rules}, notes),
+                    )
+                    for qualifier, rules in pick.items()
+                ),
+            )
+        return self._answer(picks, notes)
+
+    def _candidate_lines(
+        self,
+        material: Material,
+        rules: _ByLayer,
+        layer: Layer,
+        picks: dict[Layer, _Pick],
+        notes: tuple[Note, ...],
+        qualifiers: tuple[str, ...],
+    ) -> tuple[Candidate, ...]:
+        """One candidate's lines, or its refusal when none of its own rules
+        names a qualifier the item states, as its direct lookup gives
+        (AC-30)."""
+        own = [
+            rule
+            for by_layer in (rules, self._rules)
+            for layer_rules in by_layer.values()
+            for rule in layer_rules
+        ]
+        if read_words(qualifiers, qualifiers, own).uncovered:
+            refusal = NoEvaluation(
+                reason=NoEvaluationReason.UNCOVERED_QUALIFIER
+            )
+            return (Candidate(_material_ref(material), None, refusal),)
+        return tuple(
+            Candidate(
+                _material_ref(material),
+                qualifier,
+                self._answer(
+                    {
+                        **picks,
+                        **_other_picks(rules, layer, qualifiers),
+                        layer: line,
+                    },
+                    notes,
+                    dict.fromkeys(rules, material),
+                ),
+            )
+            for qualifier, line in _lines(pick_rules(rules[layer], qualifiers))
+        )
+
+    def _answer(
+        self,
+        picks: Mapping[Layer, _Pick],
+        notes: tuple[Note, ...],
+        materials: Mapping[Layer, Material] | None = None,
+    ) -> LayeredAnswer | NoEvaluation:
+        """The answer from each layer's picked rules, on the layer's
+        matched material unless `materials` names another."""
+        chosen = {
+            layer: r.material for layer, r in self._resolved.items()
+        } | dict(materials or {})
+
+        def matched(layer: Layer) -> tuple[MatchedRule, ...]:
+            pick = picks.get(layer, ())
+            # Lines left on a layer when another layer gives the
+            # candidates all travel, so none is hidden.
+            rules = (
+                pick
+                if isinstance(pick, tuple)
+                else tuple(r for line in pick.values() for r in line)
+            )
+            material = chosen.get(layer)
+            if material is None:
+                return ()
+            return tuple(MatchedRule(rule=r, material=material) for r in rules)
+
+        answer = self._use_case.assemble(
+            self._local, self._state, matched(Layer.LOCAL), matched(Layer.STATE)
+        )
+        if isinstance(answer, NoEvaluation) or not notes:
+            return answer
+        return dataclasses.replace(answer, notes=answer.notes + notes)
+
+
+def _lines(pick: _Pick) -> list[tuple[str | None, tuple[Rule, ...]]]:
+    """A candidate's deciding rules as one unqualified line, or one line
+    per qualifier (TR-16)."""
+    if isinstance(pick, tuple):
+        return [(None, pick)]
+    return list(pick.items())
+
+
+def _other_picks(
+    rules: _ByLayer,
+    layer: Layer,
+    qualifiers: tuple[str, ...],
+) -> dict[Layer, _Pick]:
+    """A candidate's deciding rules on each layer but the one giving the
+    candidates."""
+    return {
+        other: pick_rules(found, qualifiers)
+        for other, found in rules.items()
+        if other is not layer
+    }
+
+
+def _names(resolved: Resolved) -> tuple[str, ...]:
+    """The matched material's name and the matched alias."""
+    if resolved.alias is None:
+        return (resolved.material.canonical_name,)
+    return (resolved.material.canonical_name, resolved.alias.alias)
+
+
+def _analogy_of(resolved: Resolved) -> tuple[str, ...]:
+    if resolved.alias is None:
+        return ()
+    return analogy_words(resolved.alias, resolved.material)
+
+
+def _not_found(item: str, matches: Sequence[_LayerMatch]) -> ItemLookup:
+    closest = dict.fromkeys(
+        material.canonical_name
+        for m in matches
+        if isinstance(m.match, Uncertain)
+        for material in m.match.closest
+    )
+    unrecognized = tuple(
+        dict.fromkeys(w for w in words_of(item) if w not in QUALIFIER_STOPWORDS)
+    )
+    return ItemLookup(
+        Reading(item, unrecognized=unrecognized),
+        NoEvaluation(
+            reason=NoEvaluationReason.UNCERTAIN_MATERIAL,
+            closest=tuple(closest)[:_CLOSEST_CAP],
+        ),
+    )
+
+
+def _kind(outcome: LayeredAnswer | Candidates | NoEvaluation) -> str:
+    if isinstance(outcome, NoEvaluation):
+        return outcome.reason
+    if isinstance(outcome, Candidates):
+        return "candidates"
+    return outcome.status
+
+
 def _ref(place: Jurisdiction) -> PlaceRef:
     return PlaceRef(name=place.name, slug=place.slug)
+
+
+def _material_ref(material: Material) -> MaterialRef:
+    return MaterialRef(material.canonical_name, material.slug)

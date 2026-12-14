@@ -23,6 +23,8 @@ from src.api.deps import (
 )
 from src.api.schemas.admin import (
     AdminErrorWire,
+    AliasApprovalWire,
+    BatchApprovalWire,
     BatchDetailWire,
     BatchListWire,
     CandidateApprovalWire,
@@ -193,11 +195,15 @@ def get_batch(
 )
 def approve_batch(
     batch_id: uuid.UUID,
+    body: BatchApprovalWire | None = None,
     review: ReviewBatch = Depends(get_review_batch),
     reader: ReadBatches = Depends(get_read_batches),
 ) -> BatchDetailWire:
-    logger.info("admin: approve batch=%s", batch_id)
-    return _step(batch_id, reader, review.approve)
+    analogies = body.analogies if body is not None else []
+    logger.info(
+        "admin: approve batch=%s analogies=%d", batch_id, len(analogies)
+    )
+    return _step(batch_id, reader, lambda b: review.approve(b, analogies))
 
 
 @router.post(
@@ -238,11 +244,22 @@ def reject_alias(
 def approve_alias(
     batch_id: uuid.UUID,
     alias_id: uuid.UUID,
+    body: AliasApprovalWire | None = None,
     review: ReviewBatch = Depends(get_review_batch),
     reader: ReadBatches = Depends(get_read_batches),
 ) -> BatchDetailWire:
-    logger.info("admin: approve alias=%s batch=%s alone", alias_id, batch_id)
-    return _step(batch_id, reader, lambda b: review.approve_alias(b, alias_id))
+    analogy = body.analogy if body is not None else False
+    logger.info(
+        "admin: approve alias=%s batch=%s alone analogy=%s",
+        alias_id,
+        batch_id,
+        analogy,
+    )
+    return _step(
+        batch_id,
+        reader,
+        lambda b: review.approve_alias(b, alias_id, analogy=analogy),
+    )
 
 
 @router.post(
