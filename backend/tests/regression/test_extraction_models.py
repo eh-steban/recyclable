@@ -6,6 +6,7 @@ from datetime import date
 from src.domain.ingestion.model_choice import (
     HAIKU_MODEL_ID,
     OPUS_MODEL_ID,
+    SONNET_MODEL_ID,
     choose_extraction_model,
     models_clearing_bar,
 )
@@ -74,8 +75,13 @@ def test_an_unanchored_proposal_is_scored_on_its_source_wording() -> None:
     assert scored.quote == extracted.source_wording
 
 
-def test_a_model_with_unscored_preparation_is_never_chosen() -> None:
-    """Until anchoring scores the steps, D6's full bar is not met."""
+def _denver_text() -> str:
+    source = load_extraction_set().source(DENVER_PAGE)
+    assert source is not None
+    return source.text
+
+
+def test_a_model_whose_steps_match_no_passage_is_never_chosen() -> None:
     denver_set = for_source(load_extraction_set(), DENVER_PAGE)
     extraction = denver_page_extraction()
     reworded = replace(
@@ -88,33 +94,36 @@ def test_a_model_with_unscored_preparation_is_never_chosen() -> None:
         ),
     )
 
-    report = score_model_output(denver_set, reworded, DENVER_PAGE)
+    report = score_model_output(
+        denver_set, reworded, DENVER_PAGE, _denver_text()
+    )
 
-    assert report.preparation_scored is False
-    assert report.wrong_fields == ()
+    assert report.preparation_scored is True
+    assert any(
+        field.endswith("preparation steps") for field in report.wrong_fields
+    )
     entry = ModelResult(HAIKU_MODEL_ID, report).entry()
     assert entry["clears_bar"] is False
-    assert entry["clears_bar_without_preparation"] is True
     stored = model_report(
         [ModelResult(HAIKU_MODEL_ID, report)],
         source_url=DENVER_PAGE,
-        prompt_version="extract_rules_v1",
-        scored_on=date(2026, 12, 13),
+        prompt_version="extract_rules_v4",
+        scored_on=date(2026, 12, 14),
     )
     assert choose_extraction_model(models_clearing_bar(stored)) == (
-        OPUS_MODEL_ID
+        SONNET_MODEL_ID
     )
 
 
 def test_the_report_entry_says_whether_preparation_was_scored() -> None:
     denver_set = for_source(load_extraction_set(), DENVER_PAGE)
     report = score_model_output(
-        denver_set, denver_page_extraction(), DENVER_PAGE
+        denver_set, denver_page_extraction(), DENVER_PAGE, _denver_text()
     )
 
     entry = ModelResult(OPUS_MODEL_ID, report).entry()
 
-    assert entry["preparation_scored"] is False
+    assert entry["preparation_scored"] is True
 
 
 def test_narrowing_to_a_source_keeps_only_its_cases() -> None:

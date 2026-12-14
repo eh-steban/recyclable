@@ -22,10 +22,15 @@ from src.domain.ingestion.jev import JevRead
 from src.domain.ingestion.registered_source import RegisteredSourceId
 from src.domain.knowledge_base.rule import AcceptedStatus, Disposition, RuleId
 
+# The prompt version a correction batch records: no prompt made it.
+CORRECTION_PROMPT_VERSION: Final = "owner_correction"
+
 
 class BatchOrigin(StrEnum):
     SOURCE = "source"
     DEMAND = "demand"
+    # One rule the owner corrected, on the source of the rule it replaces.
+    CORRECTION = "correction"
 
 
 class BatchState(StrEnum):
@@ -72,6 +77,10 @@ class BatchStateError(DomainError):
 
 class BatchWrongStateError(BatchStateError):
     """A review step the batch's state does not allow."""
+
+
+class RuleNotPendingError(DomainError):
+    """A review step on a rule proposal the owner already decided."""
 
 
 class AliasNotRejectedError(DomainError):
@@ -212,11 +221,11 @@ class IngestionBatch:
     catch_alls: tuple[CatchAllProposal, ...] = ()
 
     def __post_init__(self) -> None:
-        from_source = self.origin is BatchOrigin.SOURCE
+        from_source = self.origin is not BatchOrigin.DEMAND
         if from_source != (self.registered_source_id is not None):
             raise ValueError(
                 "a batch names its registered source exactly when its"
-                + f" origin is source; origin={self.origin}"
+                + f" origin is not demand; origin={self.origin}"
             )
 
     @classmethod
@@ -236,6 +245,32 @@ class IngestionBatch:
             model_id=model_id,
             prompt_version=prompt_version,
             started_at=started_at,
+        )
+
+    @classmethod
+    def correction(
+        cls,
+        *,
+        id: IngestionBatchId,
+        registered_source_id: RegisteredSourceId,
+        rule: RuleProposal,
+        model_id: str,
+        at: datetime,
+    ) -> Self:
+        """A finished batch holding one rule the owner corrected (D22).
+
+        `model_id` is Jev's: no extraction model wrote the rule.
+        """
+        return cls(
+            id=id,
+            origin=BatchOrigin.CORRECTION,
+            registered_source_id=registered_source_id,
+            model_id=model_id,
+            prompt_version=CORRECTION_PROMPT_VERSION,
+            started_at=at,
+            run_state=RunState.FINISHED,
+            finished_at=at,
+            rules=(rule,),
         )
 
     def _require(self, *states: RunState, to: str) -> None:
@@ -329,15 +364,29 @@ class IngestionBatch:
             ),
         )
 
+    def approve_rule(self, rule_id: uuid.UUID) -> Self:
+        """Approve one pending or failed rule; the batch stays pending."""
+        self._require_review(BatchState.PENDING, to="approve a rule")
+        self._require(RunState.FINISHED, to="approve a rule")
+        return self._decide_rule(rule_id, RuleProposalState.APPROVED)
+
     def reject_rule(self, rule_id: uuid.UUID) -> Self:
         self._require_review(BatchState.PENDING, to="reject a rule")
-        _ = _find(self.rules, rule_id, "RuleProposal")
+        return self._decide_rule(rule_id, RuleProposalState.REJECTED)
+
+    def _decide_rule(
+        self, rule_id: uuid.UUID, state: RuleProposalState
+    ) -> Self:
+        rule = _find(self.rules, rule_id, "RuleProposal")
+        if rule.state not in _APPROVABLE_RULE_STATES:
+            raise RuleNotPendingError(
+                f"rule {rule_id} is {rule.state}; only a pending or failed"
+                + " rule is decided"
+            )
         return dataclasses.replace(
             self,
             rules=tuple(
-                dataclasses.replace(r, state=RuleProposalState.REJECTED)
-                if r.id == rule_id
-                else r
+                dataclasses.replace(r, state=state) if r.id == rule_id else r
                 for r in self.rules
             ),
         )

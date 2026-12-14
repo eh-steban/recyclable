@@ -4,9 +4,9 @@ Shapes per private/specs/contracts/ingestion-report.md.
 """
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, ClassVar, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
 
 class BatchSourceWire(BaseModel):
@@ -115,6 +115,52 @@ class BatchDetailWire(BaseModel):
     replaced_rule_ids: list[str]
 
 
+class LiveRuleWire(BaseModel):
+    id: str
+    material: str
+    material_slug: str
+    qualifier: str | None
+    accepted_status: str
+    disposition: str
+    quote: str
+    source_url: str
+    steps: list[str]
+    effective_from: date | None
+    confidence: str  # "high" | "medium" | "low"
+    extraction_id: str | None
+
+
+class LiveRulesWire(BaseModel):
+    place: str
+    rules: list[LiveRuleWire]
+
+
+type _Text = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1)
+]
+
+
+class RuleCorrectionWire(BaseModel):
+    """The owner's corrected version of a live rule."""
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
+    accepted_status: Literal["accepted", "rejected", "conditional", "unknown"]
+    disposition: Literal[
+        "curbside_recycle",
+        "dropoff",
+        "compost",
+        "landfill",
+        "hazardous_waste",
+        "donate",
+        "unknown",
+    ]
+    qualifier: _Text | None = None
+    effective_from: date | None = None
+    steps: list[_Text] = []
+    stated_support: _Text
+
+
 class AdminErrorWire(BaseModel):
     """`{"error": code}`; `detail` names the conflicting key."""
 
@@ -123,6 +169,10 @@ class AdminErrorWire(BaseModel):
         "batch_wrong_state",
         "run_not_finished",
         "alias_not_rejected",
+        "rule_not_pending",
+        "rule_not_current",
         "approval_conflict",
+        "not_anchored",
+        "jev_unavailable",
     ]
     detail: str | None = None

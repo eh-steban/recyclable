@@ -6,11 +6,13 @@ Tests substitute fakes via `app.dependency_overrides`.
 """
 
 from collections.abc import Generator
+from datetime import UTC, datetime
 
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from src.application.answer_query import AnswerQuery
+from src.application.change_rule import ChangeRule
 from src.application.get_jurisdiction_page import GetJurisdictionPage
 from src.application.get_material_page import GetMaterialPage
 from src.application.read_batches import ReadBatches
@@ -37,6 +39,7 @@ from src.infra.db.repos.rule_repo import PgRuleRepo
 from src.infra.db.repos.source_document_repo import PgSourceDocumentRepo
 from src.infra.db.session import get_session
 from src.infra.external.anthropic_client import AnthropicClient
+from src.infra.external.jev_client import TypesafeJevClient
 
 # ---------------------------------------------------------------------------
 # Session
@@ -192,4 +195,23 @@ def get_review_batch(
         material_repo=material_repo,
         rule_repo=rule_repo,
         catch_all_repo=PgCatchAllRepo(session),
+    )
+
+
+def get_change_rule(
+    session: Session = Depends(get_db),
+    jurisdiction_repo: JurisdictionRepo = Depends(get_jurisdiction_repo),
+    material_repo: MaterialRepo = Depends(get_material_repo),
+    rule_repo: RuleRepo = Depends(get_rule_repo),
+    source_repo: SourceRepo = Depends(get_source_repo),
+) -> ChangeRule:
+    """Provide the ChangeRule application service (admin routes)."""
+    return ChangeRule(
+        ingestion_repo=PgIngestionRepo(session),
+        jurisdiction_repo=jurisdiction_repo,
+        source_repo=source_repo,
+        material_repo=material_repo,
+        rule_repo=rule_repo,
+        judge=lambda: TypesafeJevClient(settings.typesafe_api_key),
+        clock=lambda: datetime.now(tz=UTC),
     )

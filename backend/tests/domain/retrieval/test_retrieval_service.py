@@ -5,6 +5,7 @@ service never calls location resolution itself.
 
 import dataclasses
 import uuid
+from datetime import datetime
 
 from src.domain.knowledge_base.jurisdiction import JurisdictionId
 from src.domain.knowledge_base.material import MaterialId
@@ -85,6 +86,12 @@ class MemRuleRepo:
             else r
             for r in self._rules
         ] + [new_rule]
+
+    def retire(self, rule_id: RuleId, at: datetime) -> None:
+        self._rules = [
+            dataclasses.replace(r, retired_at=at) if r.id == rule_id else r
+            for r in self._rules
+        ]
 
 
 class MemSourceRepo:

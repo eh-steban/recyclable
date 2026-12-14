@@ -8,7 +8,7 @@ Fetches the registered address (INV-LLM-006), reads it into text, asks
 the extraction model, anchors each proposal and has Jev read it, and
 commits a pending batch of proposals; nothing it writes is a rule
 (INV-LLM-003). The model is the cheapest one the stored eval report
-(eval/extraction-models.json) shows clearing the bar, else Opus. While
+(eval/extraction-models.json) shows clearing the bar, else Sonnet (D50). While
 Jev is unreachable the run is committed as waiting and sleeps, for up to
 a day. Needs ANTHROPIC_API_KEY and TYPESAFE_API_KEY.
 """

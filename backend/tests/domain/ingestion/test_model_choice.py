@@ -1,4 +1,4 @@
-"""Model choice: the cheapest model a stored eval report clears, else Opus."""
+"""Model choice: the cheapest model a stored eval report clears, else Sonnet."""
 
 import json
 
@@ -23,8 +23,8 @@ def test_the_candidates_are_the_current_models_cheapest_first() -> None:
     )
 
 
-def test_with_no_stored_report_runs_use_opus() -> None:
-    assert choose_extraction_model(frozenset()) == OPUS_MODEL_ID
+def test_with_no_stored_report_runs_use_sonnet() -> None:
+    assert choose_extraction_model(frozenset()) == SONNET_MODEL_ID
 
 
 def test_the_cheapest_model_that_cleared_the_bar_is_chosen() -> None:
@@ -40,7 +40,7 @@ def test_sonnet_is_chosen_when_haiku_misses_the_bar() -> None:
 
 
 def test_a_model_outside_the_candidates_is_never_chosen() -> None:
-    assert choose_extraction_model(frozenset({"claude-x"})) == OPUS_MODEL_ID
+    assert choose_extraction_model(frozenset({"claude-x"})) == SONNET_MODEL_ID
 
 
 def test_the_report_names_the_models_that_cleared_the_bar() -> None:
@@ -81,7 +81,7 @@ def test_a_model_whose_preparation_was_not_scored_never_clears(
     assert choose_extraction_model(cleared) == OPUS_MODEL_ID
 
 
-def test_with_only_unscored_preparation_runs_stay_on_opus() -> None:
+def test_with_only_unscored_preparation_runs_stay_on_sonnet() -> None:
     report = json.dumps(
         {
             "models": [
@@ -96,7 +96,7 @@ def test_with_only_unscored_preparation_runs_stay_on_opus() -> None:
     )
 
     assert choose_extraction_model(models_clearing_bar(report)) == (
-        OPUS_MODEL_ID
+        SONNET_MODEL_ID
     )
 
 

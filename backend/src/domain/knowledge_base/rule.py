@@ -2,7 +2,7 @@
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 from typing import override
 
@@ -67,7 +67,8 @@ class Rule:
     References other aggregates by typed id -- never by object reference
     (aggregates.md Principle 4).
 
-    INV-AUTH-002: only rules with superseded_by=None are current.
+    INV-AUTH-002: only a rule neither replaced (superseded_by) nor
+    retired (retired_at) is current; both are kept.
     INV-DATA-002: at most one current rule per (jurisdiction, material,
     qualifier, effective_from); `qualifier` tells apart two lines on one
     material, as "up to 5 gallons" and "over 5 gallons" (D43).
@@ -90,6 +91,7 @@ class Rule:
     qualifier: str | None = None
     superseded_by: RuleId | None = None
     extraction_id: uuid.UUID | None = None
+    retired_at: datetime | None = None
 
     def __post_init__(self) -> None:
         if not self.source_quote:

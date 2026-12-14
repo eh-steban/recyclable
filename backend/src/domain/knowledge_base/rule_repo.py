@@ -4,6 +4,7 @@ find_for() implements exact-tuple match for INV-PROD-002:
 no cross-jurisdiction fallback, no cross-material fallback.
 """
 
+from datetime import datetime
 from typing import Protocol
 
 from src.domain.knowledge_base.jurisdiction import JurisdictionId
@@ -19,7 +20,16 @@ class RuleRepo(Repo[Rule, RuleId], Protocol):
         INV-AUTH-002).
 
         Raises RuleNotCurrentError, writing nothing, when `old_id` is
-        missing or already replaced.
+        missing or not current.
+        """
+        ...
+
+    def retire(self, rule_id: RuleId, at: datetime) -> None:
+        """Mark the current rule retired at `at`; it is kept, and no longer
+        current (INV-AUTH-002).
+
+        Raises RuleNotCurrentError, writing nothing, when `rule_id` is
+        missing or not current.
         """
         ...
 
@@ -34,7 +44,8 @@ class RuleRepo(Repo[Rule, RuleId], Protocol):
     ) -> list[Rule]:
         """Return current rules for an exact (jurisdiction, material) tuple.
 
-        Returns only rules with superseded_by IS NULL (INV-AUTH-002).
+        Returns only current rules: not replaced, not retired
+        (INV-AUTH-002).
         """
         ...
 
@@ -43,7 +54,8 @@ class RuleRepo(Repo[Rule, RuleId], Protocol):
     ) -> list[Rule]:
         """Return all current rules for a jurisdiction.
 
-        Returns only rules with superseded_by IS NULL (INV-AUTH-002).
+        Returns only current rules: not replaced, not retired
+        (INV-AUTH-002).
         Used by SEO page use cases to enumerate the active material set
         for a jurisdiction without iterating over all materials.
         """

@@ -42,6 +42,7 @@ from src.domain.ingestion.extraction_llm import (
 from src.domain.ingestion.ingestion_repo import IngestionRepo
 from src.domain.ingestion.jev import JevJudge, JevUnavailable
 from src.domain.ingestion.proposals import (
+    BatchOrigin,
     BatchProposals,
     IngestionBatch,
     IngestionBatchId,
@@ -269,7 +270,9 @@ class IngestSource:
         url: str,
     ) -> IngestionBatch:
         for pending in self._ingestion_repo.find_pending_batches(registered.id):
-            if pending.id == current.id:
+            # An owner's correction is not a run's to retire (D22).
+            ours = pending.origin is BatchOrigin.SOURCE
+            if pending.id == current.id or not ours:
                 continue
             self._ingestion_repo.save_batch(pending.retire())
             logger.info(

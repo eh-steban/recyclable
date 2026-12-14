@@ -1,12 +1,13 @@
 """SQLAlchemy ORM model for recycling rules."""
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import (
     ARRAY,
     CheckConstraint,
     Date,
+    DateTime,
     ForeignKey,
     Index,
     String,
@@ -41,8 +42,8 @@ class RuleORM(Base):
         ),
         # One current rule per (jurisdiction, material, qualifier,
         # effective_from), a missing qualifier or date counting as one
-        # value (INV-DATA-002, D43). Superseded rules (superseded_by IS
-        # NOT NULL) are exempt.
+        # value (INV-DATA-002, D43). Replaced and retired rules are
+        # exempt (TR-18).
         Index(
             "uq_rules_current_per_key",
             "jurisdiction_id",
@@ -50,7 +51,9 @@ class RuleORM(Base):
             "qualifier",
             "effective_from",
             unique=True,
-            postgresql_where=text("superseded_by IS NULL"),
+            postgresql_where=text(
+                "superseded_by IS NULL AND retired_at IS NULL"
+            ),
             postgresql_nulls_not_distinct=True,
         ),
     )
@@ -105,6 +108,10 @@ class RuleORM(Base):
             initially="DEFERRED",
         ),
         nullable=True,
+    )
+    # Set when the owner retires the rule; it is kept and not current.
+    retired_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
     # The rule proposal approval wrote this rule from; None only on a
     # hand-seeded rule (INV-DATA-001).

@@ -102,6 +102,7 @@ _ACCEPTANCE_CHECKS: list[tuple[str, str, int, int | None]] = [
             SELECT id FROM jurisdictions WHERE slug = 'denver-co-us'
           )
           AND superseded_by IS NULL
+          AND retired_at IS NULL
           AND source_document_id IS NOT NULL
           AND length(source_quote) > 0
         """,

@@ -1,9 +1,10 @@
 """Which model extracts: the cheapest one a stored eval report clears (D6).
 
 The model ids are pinned here; the extraction adapter refuses any other.
-Until a stored report shows a model clearing the bar, runs use Opus. An
-entry clears only when its preparation steps were scored: D6's bar counts
-them, and a share over status and disposition alone does not meet it.
+Until a stored report shows a model clearing the bar, runs use Sonnet
+(D50). An entry clears only when its preparation steps were scored:
+D6's bar counts them, and a share over status and disposition alone
+does not meet it.
 """
 
 import json
@@ -23,7 +24,7 @@ class ModelReportError(ValueError):
 
 
 def choose_extraction_model(cleared: Collection[str]) -> str:
-    return next((m for m in EXTRACTION_MODELS if m in cleared), OPUS_MODEL_ID)
+    return next((m for m in EXTRACTION_MODELS if m in cleared), SONNET_MODEL_ID)
 
 
 def _cleared(entry: object) -> str | None:

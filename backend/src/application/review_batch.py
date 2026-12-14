@@ -226,17 +226,8 @@ class ReviewBatch:
         batch = self._batch(batch_id)
         approved = batch.approve()
         document = self._source(batch)
-        place = document.jurisdiction_id
         rules = [r for r in batch.rules if r.state in _APPROVABLE]
-        materials = _Materials(self._material_repo, rules)
-        _check_conflicts(
-            place,
-            rules,
-            self._rule_repo.find_for_jurisdiction(place),
-            materials,
-        )
-
-        materials.rename_linked()
+        materials = self._checked_materials(document, rules)
         for parent in batch.parents:
             if parent.state is not ProposalState.PENDING:
                 continue
@@ -276,6 +267,42 @@ class ReviewBatch:
             len(lines),
         )
         return approved
+
+    def approve_rule(
+        self, batch_id: IngestionBatchId, rule_id: uuid.UUID
+    ) -> IngestionBatch:
+        """Make one pending or failed rule current by itself, written as
+        batch approval writes it; the batch stays pending (D22, AC-81)."""
+        batch = self._batch(batch_id)
+        after = batch.approve_rule(rule_id)
+        [proposal] = [r for r in batch.rules if r.id == rule_id]
+        document = self._source(batch)
+        materials = self._checked_materials(document, [proposal])
+        self._write_rule(proposal, document, materials)
+        self._ingestion_repo.save_batch(after)
+        logger.info(
+            "review_batch: batch=%s approved rule=%s alone replaced=%s",
+            batch_id,
+            rule_id,
+            proposal.replaces_rule_id,
+        )
+        return after
+
+    def _checked_materials(
+        self, document: SourceDocument, rules: Sequence[RuleProposal]
+    ) -> _Materials:
+        """The rules' materials, once approving the rules is known to leave
+        one current rule per key (TR-09); linked ones renamed (D36)."""
+        place = document.jurisdiction_id
+        materials = _Materials(self._material_repo, rules)
+        _check_conflicts(
+            place,
+            rules,
+            self._rule_repo.find_for_jurisdiction(place),
+            materials,
+        )
+        materials.rename_linked()
+        return materials
 
     def _write_rule(
         self,

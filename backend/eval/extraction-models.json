@@ -11,44 +11,35 @@
     {
       "model_id": "claude-sonnet-5-5",
       "clears_bar": false,
-      "clears_bar_without_preparation": true,
-      "invented": 0,
-      "missed": [
-        "denver-page-plastic-bag-no-bags"
-      ],
-      "found": {
-        "count": 88,
-        "total": 89
-      },
-      "anchored": {
-        "count": 88,
-        "total": 88
-      },
-      "fields_right": {
-        "count": 329,
-        "total": 352
-      },
-      "preparation_scored": false,
-      "aliases_found": 17,
-      "aliases_missed": [
-        "alias-vegetable-can",
-        "alias-beer-can",
-        "alias-water-bottle",
-        "alias-toilet-paper-tube",
-        "alias-packing-peanuts",
-        "alias-coffee-cup"
-      ]
-    },
-    {
-      "model_id": "claude-opus-5-5",
-      "clears_bar": false,
       "clears_bar_without_preparation": false,
-      "invented": 1,
+      "invented": 23,
       "missed": [
-        "denver-page-plastic-bag-no-bags"
+        "denver-page-loose-bottle-cap",
+        "denver-page-plastic-cup",
+        "denver-page-plastic-bottle-prescription",
+        "denver-page-spray-bottle",
+        "denver-page-plastic-clamshell",
+        "denver-page-plastic-bag",
+        "denver-page-aluminum-can",
+        "denver-page-scrap-metal",
+        "denver-page-metal-hanger",
+        "denver-page-cookware",
+        "denver-page-mirror",
+        "denver-page-ceramic",
+        "denver-page-drinking-glass",
+        "denver-page-paperboard-box-cereal",
+        "denver-page-paperboard-box-frozen-food",
+        "denver-page-paperboard-box-gift",
+        "denver-page-foil-coated-paperboard",
+        "denver-page-office-paper",
+        "denver-page-tissue-paper",
+        "denver-page-shredded-paper",
+        "denver-page-paper-plate",
+        "denver-page-wrapping-paper",
+        "denver-page-book"
       ],
       "found": {
-        "count": 88,
+        "count": 66,
         "total": 89
       },
       "anchored": {
@@ -56,19 +47,62 @@
         "total": 89
       },
       "fields_right": {
-        "count": 328,
-        "total": 352
+        "count": 268,
+        "total": 330
       },
-      "preparation_scored": false,
-      "aliases_found": 15,
+      "preparation_scored": true,
+      "aliases_found": 18,
       "aliases_missed": [
         "alias-vegetable-can",
         "alias-water-bottle",
-        "alias-juice-carton",
-        "alias-shipping-box",
+        "alias-toilet-paper-tube",
+        "alias-packing-peanuts",
+        "alias-straw"
+      ]
+    },
+    {
+      "model_id": "claude-opus-5-5",
+      "clears_bar": false,
+      "clears_bar_without_preparation": false,
+      "invented": 18,
+      "missed": [
+        "denver-page-plastic-bag-no-bags",
+        "denver-page-loose-bottle-cap",
+        "denver-page-plastic-cup",
+        "denver-page-plastic-bucket",
+        "denver-page-bubble-wrap",
+        "denver-page-scrap-metal",
+        "denver-page-metal-hanger",
+        "denver-page-cookware",
+        "denver-page-window-glass",
+        "denver-page-mirror",
+        "denver-page-ceramic",
+        "denver-page-drinking-glass",
+        "denver-page-light-bulb",
+        "denver-page-foil-coated-paperboard",
+        "denver-page-tissue-paper",
+        "denver-page-shredded-paper",
+        "denver-page-paper-plate",
+        "denver-page-wrapping-paper",
+        "denver-page-book"
+      ],
+      "found": {
+        "count": 70,
+        "total": 89
+      },
+      "anchored": {
+        "count": 88,
+        "total": 88
+      },
+      "fields_right": {
+        "count": 258,
+        "total": 350
+      },
+      "preparation_scored": true,
+      "aliases_found": 20,
+      "aliases_missed": [
         "alias-toilet-paper-tube",
         "alias-pie-tray",
-        "alias-coffee-cup",
         "alias-straw"
       ]
     }

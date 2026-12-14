@@ -21,6 +21,8 @@ It prints the threshold and the anchoring cut-off to set in
 JEV_THRESHOLD and ANCHOR_MIN_RATIO; the owner sets them.
 """
 
+import dataclasses
+import json
 import os
 from datetime import UTC, datetime
 
@@ -65,6 +67,8 @@ from tests.regression.extraction_set import EvalSource, load_extraction_set
 from tests.utils.fakes.extraction_llm import DENVER_PAGE
 
 _API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+# Each model's raw extraction, kept so scoring can be redone offline.
+_OUTPUTS_DIR = MODEL_REPORT_PATH.parent / "extraction-outputs"
 if not _API_KEY:
     raise RuntimeError(
         "the live extraction eval makes billable Haiku, Sonnet and Opus"
@@ -82,7 +86,14 @@ def _run(model_id: str, request: ExtractionRequest) -> ModelResult:
     except ExtractionError as exc:
         print(f"{model_id}: extraction failed: {exc}")
         return ModelResult(model_id, None, error=str(exc))
-    report = score_model_output(denver_set, extraction, DENVER_PAGE)
+    _OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
+    _ = (_OUTPUTS_DIR / f"{model_id}.json").write_text(
+        json.dumps(dataclasses.asdict(extraction), default=str, indent=1),
+        encoding="utf-8",
+    )
+    report = score_model_output(
+        denver_set, extraction, DENVER_PAGE, request.source_text
+    )
     print(f"== {model_id}\n{format_report(report)}")
     return ModelResult(model_id, report)
 

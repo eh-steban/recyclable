@@ -32,6 +32,7 @@ from src.domain.ingestion.proposals import (
     AliasProposalState,
     BatchState,
     IngestionBatch,
+    IngestionBatchId,
     RuleProposal,
     RuleProposalState,
     RunState,
@@ -320,6 +321,26 @@ def test_a_second_run_retires_the_pending_batch() -> None:
     assert stored_first is not None
     assert stored_first.state is BatchState.RETIRED
     assert run.ingestion.find_pending_batches(run.registered.id) == [second]
+
+
+def test_a_run_leaves_a_pending_correction_on_its_source() -> None:
+    run = _Run()
+    llm = FakeExtractionLLM(denver_page_extraction())
+    first = run.ingest(llm)
+    correction = IngestionBatch.correction(
+        id=IngestionBatchId(uuid.uuid4()),
+        registered_source_id=run.registered.id,
+        rule=_rule(first, "glass bottle"),
+        model_id="jev-1.13.0",
+        at=datetime(2026, 12, 13, tzinfo=UTC),
+    )
+    run.ingestion.save_batch(correction)
+
+    _ = run.ingest(llm)
+
+    stored = run.ingestion.find_batch(correction.id)
+    assert stored is not None
+    assert stored.state is BatchState.PENDING
 
 
 # -- refusals and failures (AC-20, TR-02, AC-08) -----------------------------

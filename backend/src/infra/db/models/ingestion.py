@@ -91,11 +91,12 @@ class IngestionBatchORM(Base):
     __tablename__: str = "ingestion_batches"
     __table_args__: tuple[CheckConstraint | Index, ...] = (
         CheckConstraint(
-            _one_of("origin", ("source", "demand")),
+            _one_of("origin", ("source", "demand", "correction")),
             name="ck_ingestion_batches_origin",
         ),
         CheckConstraint(
-            "(origin = 'source') = (registered_source_id IS NOT NULL)",
+            "(origin IN ('source', 'correction'))"
+            + " = (registered_source_id IS NOT NULL)",
             name="ck_ingestion_batches_source_origin",
         ),
         CheckConstraint(

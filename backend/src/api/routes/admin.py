@@ -9,31 +9,47 @@ body is sent.
 
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
-from src.api.deps import get_read_batches, get_review_batch
+from src.api.deps import get_change_rule, get_read_batches, get_review_batch
 from src.api.schemas.admin import (
     AdminErrorWire,
     BatchDetailWire,
     BatchListWire,
+    LiveRulesWire,
+    RuleCorrectionWire,
 )
+from src.application.change_rule import ChangeRule
 from src.application.mappers.batch_to_wire import (
     batch_detail_to_wire,
     batch_summary_to_wire,
 )
+from src.application.mappers.live_rules_to_wire import (
+    correction_from_wire,
+    live_rules_to_wire,
+)
 from src.application.read_batches import ReadBatches
 from src.application.review_batch import ReviewBatch
-from src.domain.exceptions import ApprovalConflictError, EntityNotFoundError
+from src.domain.exceptions import (
+    ApprovalConflictError,
+    EntityNotFoundError,
+    RuleNotCurrentError,
+)
+from src.domain.ingestion.jev import JevUnavailable
 from src.domain.ingestion.proposals import (
     AliasNotRejectedError,
     BatchStateError,
     BatchWrongStateError,
     IngestionBatch,
     IngestionBatchId,
+    RuleNotPendingError,
 )
+from src.domain.ingestion.verification import CorrectionNotAnchoredError
+from src.domain.knowledge_base.rule import RuleId
 
 logger = logging.getLogger(__name__)
 
@@ -69,10 +85,11 @@ _ERRORS: dict[int | str, dict[str, object]] = {
     409: {
         "model": AdminErrorWire,
         "description": (
-            "batch_wrong_state, run_not_finished, alias_not_rejected or"
-            + " approval_conflict"
+            "batch_wrong_state, run_not_finished, alias_not_rejected,"
+            + " rule_not_pending, rule_not_current or approval_conflict"
         ),
     },
+    503: {"model": AdminErrorWire, "description": "jev_unavailable"},
 }
 
 
@@ -80,14 +97,11 @@ def _not_found(batch_id: uuid.UUID) -> AdminRequestError:
     return AdminRequestError(404, "not_found", f"no batch {batch_id}")
 
 
-def _step(
-    batch_id: uuid.UUID,
-    reader: ReadBatches,
-    step: Callable[[IngestionBatchId], IngestionBatch],
-) -> BatchDetailWire:
-    """Run one review step and return the batch as it now stands."""
+@contextmanager
+def _refusals(subject: str) -> Generator[None]:
+    """Render a refused step as its contract error."""
     try:
-        _ = step(IngestionBatchId(batch_id))
+        yield
     except EntityNotFoundError as exc:
         raise AdminRequestError(404, "not_found", str(exc)) from exc
     except BatchWrongStateError as exc:
@@ -96,15 +110,36 @@ def _step(
         raise AdminRequestError(409, "run_not_finished", str(exc)) from exc
     except AliasNotRejectedError as exc:
         raise AdminRequestError(409, "alias_not_rejected", str(exc)) from exc
+    except RuleNotPendingError as exc:
+        raise AdminRequestError(409, "rule_not_pending", str(exc)) from exc
+    except RuleNotCurrentError as exc:
+        raise AdminRequestError(409, "rule_not_current", str(exc)) from exc
     except ApprovalConflictError as exc:
-        logger.warning(
-            "admin: approval refused batch=%s reason=%s", batch_id, exc
-        )
+        logger.warning("admin: approval refused %s reason=%s", subject, exc)
         raise AdminRequestError(409, "approval_conflict", str(exc)) from exc
+    except CorrectionNotAnchoredError as exc:
+        raise AdminRequestError(422, "not_anchored", str(exc)) from exc
+    except JevUnavailable as exc:
+        logger.warning("admin: Jev unavailable %s: %s", subject, exc)
+        raise AdminRequestError(503, "jev_unavailable", str(exc)) from exc
+
+
+def _detail(batch_id: uuid.UUID, reader: ReadBatches) -> BatchDetailWire:
     review = reader.get(IngestionBatchId(batch_id))
     if review is None:
         raise _not_found(batch_id)
     return batch_detail_to_wire(review)
+
+
+def _step(
+    batch_id: uuid.UUID,
+    reader: ReadBatches,
+    step: Callable[[IngestionBatchId], IngestionBatch],
+) -> BatchDetailWire:
+    """Run one review step and return the batch as it now stands."""
+    with _refusals(f"batch={batch_id}"):
+        _ = step(IngestionBatchId(batch_id))
+    return _detail(batch_id, reader)
 
 
 @router.get("/batches", response_model=BatchListWire)
@@ -123,10 +158,7 @@ def get_batch(
     batch_id: uuid.UUID,
     reader: ReadBatches = Depends(get_read_batches),
 ) -> BatchDetailWire:
-    review = reader.get(IngestionBatchId(batch_id))
-    if review is None:
-        raise _not_found(batch_id)
-    return batch_detail_to_wire(review)
+    return _detail(batch_id, reader)
 
 
 @router.post(
@@ -186,3 +218,65 @@ def approve_alias(
 ) -> BatchDetailWire:
     logger.info("admin: approve alias=%s batch=%s alone", alias_id, batch_id)
     return _step(batch_id, reader, lambda b: review.approve_alias(b, alias_id))
+
+
+@router.post(
+    "/batches/{batch_id}/rules/{rule_id}/approve",
+    response_model=BatchDetailWire,
+    responses=_ERRORS,
+)
+def approve_rule(
+    batch_id: uuid.UUID,
+    rule_id: uuid.UUID,
+    review: ReviewBatch = Depends(get_review_batch),
+    reader: ReadBatches = Depends(get_read_batches),
+) -> BatchDetailWire:
+    logger.info("admin: approve rule=%s batch=%s alone", rule_id, batch_id)
+    return _step(batch_id, reader, lambda b: review.approve_rule(b, rule_id))
+
+
+@router.get(
+    "/jurisdictions/{jurisdiction_slug}/rules",
+    response_model=LiveRulesWire,
+    responses=_ERRORS,
+)
+def live_rules(
+    jurisdiction_slug: str,
+    change: ChangeRule = Depends(get_change_rule),
+) -> LiveRulesWire:
+    with _refusals(f"jurisdiction={jurisdiction_slug}"):
+        return live_rules_to_wire(change.live_rules(jurisdiction_slug))
+
+
+@router.post(
+    "/rules/{rule_id}/retire",
+    response_model=LiveRulesWire,
+    responses=_ERRORS,
+)
+def retire_rule(
+    rule_id: uuid.UUID,
+    change: ChangeRule = Depends(get_change_rule),
+) -> LiveRulesWire:
+    logger.info("admin: retire rule=%s", rule_id)
+    with _refusals(f"rule={rule_id}"):
+        return live_rules_to_wire(change.retire(RuleId(rule_id)))
+
+
+@router.post(
+    "/rules/{rule_id}/corrections",
+    response_model=BatchDetailWire,
+    status_code=201,
+    responses=_ERRORS,
+)
+def propose_correction(
+    rule_id: uuid.UUID,
+    body: RuleCorrectionWire,
+    change: ChangeRule = Depends(get_change_rule),
+    reader: ReadBatches = Depends(get_read_batches),
+) -> BatchDetailWire:
+    logger.info("admin: propose correction of rule=%s", rule_id)
+    with _refusals(f"rule={rule_id}"):
+        batch = change.propose_correction(
+            RuleId(rule_id), correction_from_wire(body)
+        )
+    return _detail(batch.id.value, reader)

@@ -2,8 +2,9 @@
 
 import logging
 import uuid
+from datetime import datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import and_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -22,6 +23,9 @@ from src.infra.db.models.rule import RuleORM
 from src.infra.db.repos._exceptions import translate_repo_exceptions
 
 logger = logging.getLogger(__name__)
+
+# The current-rule predicate; it is also the current-rule index's (TR-18).
+_CURRENT = (RuleORM.superseded_by.is_(None), RuleORM.retired_at.is_(None))
 
 
 class PgRuleRepo:
@@ -67,7 +71,7 @@ class PgRuleRepo:
                     "qualifier",
                     "effective_from",
                 ],
-                index_where=(RuleORM.superseded_by.is_(None)),
+                index_where=and_(*_CURRENT),
                 set_=changing,
                 # Only update when content actually changed.
                 where=(
@@ -94,10 +98,7 @@ class PgRuleRepo:
         with translate_repo_exceptions("Rule", str(new_rule.id)):
             marked = self._session.execute(
                 update(RuleORM)
-                .where(
-                    RuleORM.id == old_id.value,
-                    RuleORM.superseded_by.is_(None),
-                )
+                .where(RuleORM.id == old_id.value, *_CURRENT)
                 .values(superseded_by=new_rule.id.value)
                 .returning(RuleORM.id)
             ).scalar_one_or_none()
@@ -107,11 +108,23 @@ class PgRuleRepo:
                 insert(RuleORM).values(self._row(new_rule))
             )
 
+    def retire(self, rule_id: RuleId, at: datetime) -> None:
+        logger.debug("retire rule_id=%s", rule_id)
+        with translate_repo_exceptions("Rule", str(rule_id)):
+            marked = self._session.execute(
+                update(RuleORM)
+                .where(RuleORM.id == rule_id.value, *_CURRENT)
+                .values(retired_at=at)
+                .returning(RuleORM.id)
+            ).scalar_one_or_none()
+        if marked is None:
+            raise RuleNotCurrentError(str(rule_id))
+
     def find_current(self) -> list[Rule]:
         logger.debug("find_current")
         rows = self._session.execute(
             select(RuleORM)
-            .where(RuleORM.superseded_by.is_(None))
+            .where(*_CURRENT)
             .order_by(RuleORM.jurisdiction_id, RuleORM.material_id)
         ).scalars()
         return [self._to_domain(row) for row in rows]
@@ -130,7 +143,7 @@ class PgRuleRepo:
     ) -> list[Rule]:
         """Return the active rule for an exact (jurisdiction, material) tuple.
 
-        Filters: exact tuple match + superseded_by IS NULL (INV-AUTH-002).
+        Filters: exact tuple match, current only (INV-AUTH-002).
         Orders by effective_from DESC NULLS LAST, then the unqualified rule
         before qualified ones (D43), then id, so the pick is stable; LIMIT 1.
         Returns an empty list when no active rule exists.
@@ -146,7 +159,7 @@ class PgRuleRepo:
             .where(
                 RuleORM.jurisdiction_id == jurisdiction_id.value,
                 RuleORM.material_id == material_id.value,
-                RuleORM.superseded_by.is_(None),
+                *_CURRENT,
             )
             .order_by(
                 RuleORM.effective_from.desc().nullslast(),
@@ -165,7 +178,7 @@ class PgRuleRepo:
     ) -> list[Rule]:
         """Return all active rules for a jurisdiction.
 
-        Filters: jurisdiction match + superseded_by IS NULL (INV-AUTH-002).
+        Filters: jurisdiction match, current only (INV-AUTH-002).
         Orders by effective_from DESC NULLS LAST for deterministic output.
         Used by SEO page use cases to enumerate the active material set
         without iterating over all materials.
@@ -177,7 +190,7 @@ class PgRuleRepo:
             select(RuleORM)
             .where(
                 RuleORM.jurisdiction_id == jurisdiction_id.value,
-                RuleORM.superseded_by.is_(None),
+                *_CURRENT,
             )
             .order_by(RuleORM.effective_from.desc().nullslast())
         )
@@ -210,6 +223,7 @@ class PgRuleRepo:
                 else None
             ),
             "extraction_id": rule.extraction_id,
+            "retired_at": rule.retired_at,
         }
 
     @staticmethod
@@ -234,4 +248,5 @@ class PgRuleRepo:
                 else None
             ),
             extraction_id=row.extraction_id,
+            retired_at=row.retired_at,
         )

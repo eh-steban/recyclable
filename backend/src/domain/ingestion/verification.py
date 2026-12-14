@@ -108,6 +108,10 @@ ALIAS_QUESTIONS: Final[Mapping[str, JevQuestion]] = {
 }
 
 
+class CorrectionNotAnchoredError(DomainError):
+    """The owner's corrected rule is close to no passage of its source."""
+
+
 class JevOutageError(DomainError):
     """Jev stayed unreachable for MAX_JEV_OUTAGE; the run fails (D41)."""
 
@@ -187,6 +191,41 @@ def rule_state(
         state["notes"] = "\n".join(dict.fromkeys(notes))
     state["rule"] = _rule_text(rule)
     return state
+
+
+def verify_correction(
+    judge: JevJudge,
+    source_text: str,
+    rule: RuleProposal,
+    *,
+    threshold: float = JEV_THRESHOLD,
+    anchor_min_ratio: float = ANCHOR_MIN_RATIO,
+) -> RuleProposal:
+    """The owner's corrected rule, anchored and read once by Jev (D22).
+
+    Unlike a run, a rule Jev rejects is not extracted again and Jev is
+    not waited on: the owner reads Jev's read before approving, so a
+    rejected rule is only flagged failed. Raises
+    CorrectionNotAnchoredError, or JevUnavailable when Jev does not
+    answer.
+    """
+    passages = SourcePassages(source_text)
+    anchored = anchor_rule(passages, rule, anchor_min_ratio)
+    if anchored is None:
+        raise CorrectionNotAnchoredError(
+            f"no passage of the source is close to {rule.stated_support!r}"
+        )
+    rule, passage = anchored
+    answers = judge.ask(rule_state(passages, passage, rule), RULE_QUESTIONS)
+    read = JevRead(model=judge.model, answers=dict(answers))
+    if not read.rejects(threshold):
+        return dataclasses.replace(rule, jev_read=read)
+    return dataclasses.replace(
+        rule,
+        jev_read=read,
+        jev_failures=1,
+        state=RuleProposalState.FAILED,
+    )
 
 
 class VerificationLoop:

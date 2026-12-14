@@ -239,6 +239,30 @@ def test_a_failed_run_round_trips(db_session: Session) -> None:
     assert stored.rules == ()
 
 
+@pytest.mark.integration
+def test_a_correction_batch_round_trips_with_its_source(
+    db_session: Session,
+) -> None:
+    repo = PgIngestionRepo(db_session)
+    source = _register(repo, _denver(db_session))
+    [rule] = BatchProposals.from_extraction(_extraction()).rules[:1]
+    batch = IngestionBatch.correction(
+        id=repo.next_batch_id(),
+        registered_source_id=source.id,
+        rule=dataclasses.replace(
+            rule, quote=rule.stated_support, jev_read=_read("yes", 0.95)
+        ),
+        model_id="jev-1.13.0",
+        at=_FINISHED,
+    )
+
+    repo.save_batch(batch)
+    db_session.flush()
+    db_session.expire_all()
+
+    assert repo.find_batch(batch.id) == batch
+
+
 def _read(choice: str, probability: float) -> JevRead:
     return JevRead(
         model="jev-1.13.0",

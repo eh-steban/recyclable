@@ -2,17 +2,18 @@
 
 The report file is what `model_choice.models_clearing_bar` reads: its
 `models` entries carry `model_id`, `clears_bar` and `preparation_scored`.
-`clears_bar` is D6's full bar, so it is false while preparation steps go
-unscored; `clears_bar_without_preparation` keeps the result without
-preparation steps as a diagnostic.
+`clears_bar` is D6's full bar; `clears_bar_without_preparation` keeps the
+share over the other fields alone as a diagnostic.
 """
 
 import json
 from dataclasses import dataclass
 from datetime import date
 
+from src.domain.ingestion.anchoring import SourcePassages
 from src.domain.ingestion.extraction_llm import DISPOSITION_WORDS, Extraction
 from src.domain.ingestion.proposals import RuleProposal
+from src.domain.ingestion.verification import anchor_rule
 from tests.regression.extraction_scoring import (
     ExtractedAlias as ScoredAlias,
 )
@@ -32,12 +33,8 @@ _WORDS = {disposition: word for word, disposition in DISPOSITION_WORDS.items()}
 def scored_output(
     extraction: Extraction, source_url: str
 ) -> tuple[list[ScoredRule], list[ScoredAlias]]:
-    """An extraction as the scorer reads it.
-
-    Until anchoring (Story 3) finds each rule's passage, the model's
-    source wording stands in for the quote: the stated support is
-    reworded, so it would never lie in the source.
-    """
+    """An extraction as the scorer reads it, unanchored: each rule quoted
+    by the model's source wording."""
     rules = [
         ScoredRule(
             source=source_url,
@@ -82,13 +79,26 @@ def scored_proposal(source_url: str, rule: RuleProposal) -> ScoredRule:
 
 
 def score_model_output(
-    extraction_set: ExtractionSet, extraction: Extraction, source_url: str
+    extraction_set: ExtractionSet,
+    extraction: Extraction,
+    source_url: str,
+    source_text: str,
 ) -> ExtractionReport:
-    """One model's extraction scored, its reworded steps left unscored."""
-    rules, aliases = scored_output(extraction, source_url)
-    return score_extraction(
-        extraction_set, rules, aliases, score_preparation=False
-    )
+    """One model's extraction scored as a run would keep it: each rule and
+    step quoted from the passage anchoring finds, so steps are scored too.
+    A rule anchoring finds no passage for keeps its source wording."""
+    passages = SourcePassages(source_text)
+    rules: list[ScoredRule] = []
+    for extracted in extraction.rules:
+        rule = RuleProposal.from_extracted(extracted)
+        anchored = anchor_rule(passages, rule)
+        rules.append(
+            scored_proposal(
+                source_url, rule if anchored is None else anchored[0]
+            )
+        )
+    _, aliases = scored_output(extraction, source_url)
+    return score_extraction(extraction_set, rules, aliases)
 
 
 def for_source(extraction_set: ExtractionSet, url: str) -> ExtractionSet:

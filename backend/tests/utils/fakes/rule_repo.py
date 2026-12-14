@@ -2,6 +2,7 @@
 
 import dataclasses
 import uuid
+from datetime import datetime
 from typing import override
 
 from src.domain.exceptions import RuleNotCurrentError
@@ -11,6 +12,10 @@ from src.domain.knowledge_base.rule import Rule, RuleId
 from tests.utils.fakes._base import InMemoryRepo
 
 
+def _current(rule: Rule) -> bool:
+    return rule.superseded_by is None and rule.retired_at is None
+
+
 class MemRuleRepo(InMemoryRepo[Rule, RuleId]):
     @override
     def next_identity(self) -> RuleId:
@@ -18,15 +23,21 @@ class MemRuleRepo(InMemoryRepo[Rule, RuleId]):
 
     def replace(self, old_id: RuleId, new_rule: Rule) -> None:
         old = self._store.get(old_id.value)
-        if old is None or old.superseded_by is not None:
+        if old is None or not _current(old):
             raise RuleNotCurrentError(str(old_id))
         self._store[old_id.value] = dataclasses.replace(
             old, superseded_by=new_rule.id
         )
         self._store[new_rule.id.value] = new_rule
 
+    def retire(self, rule_id: RuleId, at: datetime) -> None:
+        rule = self._store.get(rule_id.value)
+        if rule is None or not _current(rule):
+            raise RuleNotCurrentError(str(rule_id))
+        self._store[rule_id.value] = dataclasses.replace(rule, retired_at=at)
+
     def find_current(self) -> list[Rule]:
-        return [r for r in self._store.values() if r.superseded_by is None]
+        return [r for r in self._store.values() if _current(r)]
 
     def find_for_jurisdiction(
         self, jurisdiction_id: JurisdictionId
@@ -34,9 +45,7 @@ class MemRuleRepo(InMemoryRepo[Rule, RuleId]):
         return [
             r
             for r in self._store.values()
-            if (
-                r.jurisdiction_id == jurisdiction_id and r.superseded_by is None
-            )
+            if r.jurisdiction_id == jurisdiction_id and _current(r)
         ]
 
     def find_for(
@@ -53,7 +62,7 @@ class MemRuleRepo(InMemoryRepo[Rule, RuleId]):
             if (
                 r.jurisdiction_id == jurisdiction_id
                 and r.material_id == material_id
-                and r.superseded_by is None
+                and _current(r)
             )
         ]
         return sorted(
