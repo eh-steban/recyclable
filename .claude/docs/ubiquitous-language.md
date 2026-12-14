@@ -60,6 +60,12 @@ term marked *(proposed)* is not yet the vocabulary.
 
 **Grounding** *(proposed)* -- the check that every claim in an answer is backed by a rule and cites its source, before the answer reaches a person.
 
+**Layer** *(proposed)* -- one level of rules that can cover an item: `state`, `local`, or `provider`. A layer is a place, and a rule's layer is its place's type; Colorado is the state layer beneath Denver's local one. An answer states every covering layer with its own quote, source, and dated label, and one layer may appear twice when two of its rules are cited.
+
+**Catch-all line** *(proposed)* -- a source's approved line about the items it does not list, such as "if it is not on this list, it goes in the trash". Stored once per source with its quote, never as a rule on a material. An answer may state it as its place's layer when no rule names the item.
+
+**Status not stated** *(proposed)* -- the refusal given when every current rule on an item states accepted status `unknown`: the source names the item but does not say whether it is taken. Distinct from no evidence, where no current rule names the item.
+
 ### Audit and quality
 
 **Answer audit record** *(proposed)* -- the record of one answer as it was given: the query, the rules and sources retrieved, the prompt and model used, the answer, and the grounding result. Kept so any answer can be explained later.

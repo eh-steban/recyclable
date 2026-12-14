@@ -48,6 +48,13 @@ class MemRuleRepo(InMemoryRepo[Rule, RuleId]):
             if r.jurisdiction_id == jurisdiction_id and _current(r)
         ]
 
+    def find_all_for(
+        self,
+        jurisdiction_id: JurisdictionId,
+        material_id: MaterialId,
+    ) -> list[Rule]:
+        return self.find_for(jurisdiction_id, material_id)
+
     def find_for(
         self,
         jurisdiction_id: JurisdictionId,

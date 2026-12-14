@@ -6,7 +6,8 @@ Tests substitute fakes via `app.dependency_overrides`.
 """
 
 from collections.abc import Generator
-from datetime import UTC, datetime
+from contextlib import contextmanager
+from datetime import UTC, date, datetime
 
 from fastapi import Depends
 from sqlalchemy.orm import Session
@@ -15,6 +16,7 @@ from src.application.answer_query import AnswerQuery
 from src.application.change_rule import ChangeRule
 from src.application.get_jurisdiction_page import GetJurisdictionPage
 from src.application.get_material_page import GetMaterialPage
+from src.application.look_up_item import LookUpItem
 from src.application.read_batches import ReadBatches
 from src.application.register_source import RegisterSource
 from src.application.review_batch import ReviewBatch
@@ -40,7 +42,7 @@ from src.infra.db.repos.material_alias_search import PgMaterialAliasSearch
 from src.infra.db.repos.material_repo import PgMaterialRepo
 from src.infra.db.repos.rule_repo import PgRuleRepo
 from src.infra.db.repos.source_document_repo import PgSourceDocumentRepo
-from src.infra.db.session import get_session
+from src.infra.db.session import get_engine, get_session
 from src.infra.external.anthropic_client import AnthropicClient
 from src.infra.external.jev_client import TypesafeJevClient
 
@@ -52,6 +54,25 @@ from src.infra.external.jev_client import TypesafeJevClient
 def get_db() -> Generator[Session]:
     """Yield a request-scoped DB session."""
     yield from get_session()
+
+
+@contextmanager
+def open_look_up_item() -> Generator[LookUpItem]:
+    """A LookUpItem on its own session, which is never committed: the
+    lookup is read-only (D57, INV-AUTH-001)."""
+    with Session(get_engine()) as session:
+        yield LookUpItem(
+            jurisdiction_repo=PgJurisdictionRepo(session),
+            material_repo=PgMaterialRepo(session),
+            rule_repo=PgRuleRepo(session),
+            source_repo=PgSourceDocumentRepo(session),
+            catch_all_repo=PgCatchAllRepo(session),
+            today=_today,
+        )
+
+
+def _today() -> date:
+    return datetime.now(tz=UTC).date()
 
 
 # ---------------------------------------------------------------------------

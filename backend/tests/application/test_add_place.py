@@ -17,6 +17,7 @@ def _colorado_command(parent: str | None = None) -> AddPlaceCommand:
         slug="colorado-us",
         name="Colorado",
         type=JurisdictionType.STATE,
+        help_url="https://cdphe.colorado.gov/recycling",
         parent_slug=parent,
     )
 
@@ -55,6 +56,7 @@ def test_an_existing_slug_keeps_its_id_and_support_and_takes_the_parent(
             slug="denver-co-us",
             name="City and County of Denver",
             type=JurisdictionType.CITY,
+            help_url="https://denvergov.org/recycle-help",
             parent_slug="colorado-us",
         )
     )
@@ -100,6 +102,7 @@ def test_a_place_cannot_sit_beneath_a_place_beneath_it(
             slug="denver-co-us",
             name="City and County of Denver",
             type=JurisdictionType.CITY,
+            help_url="https://denvergov.org/recycle-help",
             parent_slug="colorado-us",
         )
     )
@@ -120,6 +123,7 @@ def test_a_place_s_layers_are_itself_then_its_parents(
             slug="denver-co-us",
             name="City and County of Denver",
             type=JurisdictionType.CITY,
+            help_url="https://denvergov.org/recycle-help",
             parent_slug="colorado-us",
         )
     )
@@ -128,3 +132,26 @@ def test_a_place_s_layers_are_itself_then_its_parents(
 
     assert [p.slug for p in layers] == ["denver-co-us", "colorado-us"]
     assert mem_jurisdiction_repo.find_layers("nowhere") == []
+
+
+def test_stored_place_takes_the_new_help_link(
+    mem_jurisdiction_repo: MemJurisdictionRepo,
+) -> None:
+    denver = make_jurisdiction(
+        slug="denver-co-us", help_url="https://denvergov.org/old-page"
+    )
+    mem_jurisdiction_repo.save(denver)
+
+    _ = AddPlace(jurisdiction_repo=mem_jurisdiction_repo).execute(
+        AddPlaceCommand(
+            slug="denver-co-us",
+            name="City and County of Denver",
+            type=JurisdictionType.CITY,
+            help_url="https://denvergov.org/311",
+        )
+    )
+
+    stored = mem_jurisdiction_repo.find_by_slug("denver-co-us")
+    assert stored is not None
+    assert stored.id == denver.id
+    assert stored.help_url == "https://denvergov.org/311"

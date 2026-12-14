@@ -24,9 +24,10 @@ def _zip_range(start: int, end: int) -> frozenset[str]:
     return frozenset(str(z) for z in range(start, end + 1))
 
 
+# 80012, 80014, 80022, 80033 and 80123 also span other places, so they
+# resolve to none rather than to Denver (D22).
 _DENVER_ZIPS: frozenset[str] = (
-    frozenset({"80012", "80014", "80022", "80033", "80123"})
-    | _zip_range(80201, 80212)
+    _zip_range(80201, 80212)
     | _zip_range(80214, 80239)
     | frozenset({"80241"})
     | _zip_range(80243, 80244)

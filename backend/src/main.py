@@ -21,11 +21,14 @@ uvicorn invocation, routers and boot checks live here instead.
 
 import logging
 import os
-from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
 from fastapi import FastAPI
+from mcp.server.fastmcp import FastMCP
 
+from src.api.deps import open_look_up_item
+from src.api.mcp.server import LookUpProvider, build_mcp_server
 from src.api.routes.admin import AdminRequestError, admin_error_response
 from src.api.routes.admin import router as admin_router
 from src.api.routes.ask import router as ask_router
@@ -43,12 +46,21 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
-@asynccontextmanager
-async def _lifespan(_app: FastAPI) -> AsyncGenerator[None]:
-    _check_boot_config()
-    logger.info("startup checks passed")
-    yield
-    logger.info("shutdown")
+def _lifespan(
+    mcp: FastMCP,
+) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
+    """Boot checks, then the MCP session manager for the app's life; the
+    SDK requires it running before /mcp serves a request."""
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+        _check_boot_config()
+        logger.info("startup checks passed")
+        async with mcp.session_manager.run():
+            yield
+        logger.info("shutdown")
+
+    return lifespan
 
 
 def _check_boot_config() -> None:
@@ -83,14 +95,22 @@ def _check_boot_config() -> None:
 # ---------------------------------------------------------------------------
 
 
-def create_app(*, admin_enabled: bool) -> FastAPI:
+def create_app(
+    *, admin_enabled: bool, look_up: LookUpProvider = open_look_up_item
+) -> FastAPI:
     """Build the app; the admin routes exist only when `admin_enabled`
-    (INV-AUTH-003, INV-AUTH-001, TR-12)."""
+    (INV-AUTH-003, INV-AUTH-001, TR-12). The MCP server sits at /mcp
+    (D57), answering with `look_up`."""
+    mcp = build_mcp_server(look_up)
+    mcp_app = mcp.streamable_http_app()
     built = FastAPI(
         title="Recyclable Backend",
         version="0.1.0",
-        lifespan=_lifespan,
+        lifespan=_lifespan(mcp),
     )
+    # Read by tests, which start the session manager themselves.
+    built.state.mcp_server = mcp
+    built.router.routes.extend(mcp_app.routes)
     built.include_router(ask_router)
     built.include_router(pages_router)
     if admin_enabled:

@@ -50,6 +50,8 @@ class NoEvaluationReason(StrEnum):
     LLM_REJECTED = "llm_rejected"
     UNCERTAIN_MATERIAL = "uncertain_material"
     AMBIGUOUS_MATERIAL = "ambiguous_material"
+    STATUS_NOT_STATED = "status_not_stated"
+    INCOMPLETE_ANSWER = "incomplete_answer"
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,10 +60,13 @@ class NoEvaluation:
 
     reason explains why:
     - OUT_OF_JURISDICTION: location not in the supported alias set.
-    - NO_EVIDENCE: no actionable rule for (jurisdiction, material) --
-      either no current rule exists, or the only current rule has
-      accepted_status UNKNOWN (states no disposition, so it cannot ground
-      a verdict). Both reach the user as "unknown".
+    - NO_EVIDENCE: no current rule covers the item.
+    - STATUS_NOT_STATED: every current rule on the item's matched
+      materials states accepted status UNKNOWN: the source names the item
+      but not whether it is taken (D69).
+    - INCOMPLETE_ANSWER: the assembled layered answer lacks a quote,
+      source or date for a layer it states, or a layer that covers the
+      item: the stored data cannot ground it (AC-18, D29, D66).
     - VALIDATOR_REJECTED: model answered, but GroundingValidator
       hard-blocked the response (parse failure, schema mismatch, or
       grounding-citation violation). The model produced output.

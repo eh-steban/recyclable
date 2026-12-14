@@ -40,7 +40,9 @@ def _insert_jurisdiction(session: Session, slug: str) -> uuid.UUID:
     jid = uuid.uuid4()
     _ = session.execute(
         text(
-            "INSERT INTO jurisdictions (id, name, slug, type, country, supported_status) VALUES (:id, :name, :slug, :type, :country, :status)"  # noqa: E501
+            "INSERT INTO jurisdictions (id, name, slug, type, country,"
+            + " supported_status, help_url)"
+            + " VALUES (:id, :name, :slug, :type, :country, :status, :help)"
         ),
         {
             "id": str(jid),
@@ -49,6 +51,7 @@ def _insert_jurisdiction(session: Session, slug: str) -> uuid.UUID:
             "type": "city",
             "country": "US",
             "status": "supported",
+            "help": "https://example.gov/help",
         },
     )
     return jid

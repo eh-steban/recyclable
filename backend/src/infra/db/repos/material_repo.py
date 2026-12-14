@@ -3,7 +3,7 @@
 import logging
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, SQLColumnExpression, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -19,6 +19,16 @@ from src.infra.db.models.rule import RuleORM
 from src.infra.db.repos._exceptions import translate_repo_exceptions
 
 logger = logging.getLogger(__name__)
+
+
+def _name_key(text: str) -> str:
+    return " ".join(text.casefold().split())
+
+
+def _sql_name_key(column: SQLColumnExpression[str]) -> ColumnElement[str]:
+    """The column as `_name_key` reads text: lowercased, runs of
+    whitespace made one space, trimmed."""
+    return func.btrim(func.regexp_replace(func.lower(column), r"\s+", " ", "g"))
 
 
 class PgMaterialRepo:
@@ -128,6 +138,25 @@ class PgMaterialRepo:
     def all_materials(self) -> list[Material]:
         logger.debug("all_materials")
         stmt = select(MaterialORM)
+        rows = self._session.execute(stmt).scalars().all()
+        return [self._to_domain(row) for row in rows]
+
+    def find_by_name(self, text: str) -> list[Material]:
+        logger.debug("find_by_name text=%r", text)
+        key = _name_key(text)
+        if not key:
+            return []
+        aliased = select(MaterialAliasORM.material_id).where(
+            _sql_name_key(MaterialAliasORM.alias) == key
+        )
+        stmt = (
+            select(MaterialORM)
+            .where(
+                (_sql_name_key(MaterialORM.canonical_name) == key)
+                | MaterialORM.id.in_(aliased)
+            )
+            .order_by(MaterialORM.slug)
+        )
         rows = self._session.execute(stmt).scalars().all()
         return [self._to_domain(row) for row in rows]
 

@@ -1,0 +1,157 @@
+"""The layered answer: each covering layer's statement, which layer
+decides, the action, and coded notes (contract: item-answer.md v1).
+
+The answer carries no prose; every quote and URL is copied from a stored
+rule, catch-all line or source (INV-LLM-002).
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import date
+from enum import StrEnum
+from typing import Literal
+
+from src.domain.knowledge_base.material import Material
+from src.domain.knowledge_base.rule import AcceptedStatus, Disposition, Rule
+
+
+class Layer(StrEnum):
+    STATE = "state"
+    LOCAL = "local"
+
+
+class AnswerStatus(StrEnum):
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+    CONDITIONAL = "conditional"
+    CONFLICTED = "conflicted"
+    NOT_CONFIRMED = "not_confirmed"
+
+
+class DateLabel(StrEnum):
+    EFFECTIVE = "effective"
+    VERIFIED_ON = "verified_on"
+
+
+class NoteCode(StrEnum):
+    NOT_CONFIRMED = "not_confirmed"
+    STATE_REQUIRES_COLLECTION = "state_requires_collection"
+    CITY_HELP = "city_help"
+    TIEBREAK_FOLLOWED = "tiebreak_followed"
+    OPTIONS = "options"
+
+
+# Where an item goes, in the words of the answer (Reference data).
+DispositionWord = Literal[
+    "recycling",
+    "drop-off",
+    "compost",
+    "trash",
+    "hazardous waste",
+    "donation",
+]
+
+
+@dataclass(frozen=True, slots=True)
+class PlaceRef:
+    name: str
+    slug: str
+
+
+@dataclass(frozen=True, slots=True)
+class MaterialRef:
+    name: str
+    slug: str
+
+
+@dataclass(frozen=True, slots=True)
+class SourceRef:
+    title: str
+    url: str
+
+
+@dataclass(frozen=True, slots=True)
+class Action:
+    """Where the item goes, as a disposition word (Reference data), with
+    the rule's preparation steps."""
+
+    disposition: DispositionWord
+    preparation_steps: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class LayerStatement:
+    """One cited rule or catch-all line of one layer.
+
+    `quote`, `source` and `date` are None only where the stored data
+    cannot ground the statement; `check_complete` refuses such an answer.
+    `status` is None only on a catch-all line that does not decide.
+    """
+
+    layer: Layer
+    place: PlaceRef
+    material: MaterialRef | None
+    status: AcceptedStatus | None
+    quote: str | None
+    source: SourceRef | None
+    date_label: DateLabel | None
+    date: date | None
+    catch_all: bool
+    action: Action | None
+
+
+@dataclass(frozen=True, slots=True)
+class Note:
+    """A coded note; the fields its code uses are set, the rest None."""
+
+    code: NoteCode
+    by: date | None = None
+    url: str | None = None
+    rule: str | None = None
+    layer: Layer | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LayeredAnswer:
+    place: PlaceRef
+    status: AnswerStatus
+    deciding_layer: Layer | None
+    layers: tuple[LayerStatement, ...]
+    action: Action | None
+    notes: tuple[Note, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class MatchedRule:
+    """A current rule with the material the item matched on its layer."""
+
+    rule: Rule
+    material: Material
+
+
+@dataclass(frozen=True, slots=True)
+class LayerRules:
+    """One layer's place and its matched rules."""
+
+    place: PlaceRef
+    rules: tuple[MatchedRule, ...]
+
+
+# The disposition words on the wire (Reference data); `unknown` has none.
+DISPOSITION_WORDS: Mapping[Disposition, DispositionWord] = {
+    Disposition.CURBSIDE_RECYCLE: "recycling",
+    Disposition.DROPOFF: "drop-off",
+    Disposition.COMPOST: "compost",
+    Disposition.LANDFILL: "trash",
+    Disposition.HAZARDOUS_WASTE: "hazardous waste",
+    Disposition.DONATE: "donation",
+}
+
+
+def action_of(rule: Rule) -> Action | None:
+    """The rule's own action; none when its disposition is unknown
+    (TR-11)."""
+    word = DISPOSITION_WORDS.get(rule.disposition)
+    if word is None:
+        return None
+    return Action(disposition=word, preparation_steps=rule.preparation_steps)

@@ -4,3 +4,4 @@
   type: city
   country: US
   supported_status: supported
+  help_url: https://test-city.example.gov/recycling-help

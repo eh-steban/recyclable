@@ -76,6 +76,13 @@ class MemRuleRepo:
     ) -> list[Rule]:
         return list(self._rules)
 
+    def find_all_for(
+        self,
+        jurisdiction_id: JurisdictionId,
+        material_id: MaterialId,
+    ) -> list[Rule]:
+        return list(self._rules)
+
     def find_current(self) -> list[Rule]:
         return [r for r in self._rules if r.superseded_by is None]
 
@@ -436,11 +443,13 @@ class TestRetrievedSourceUrlsFromRules:
 
 class TestUnknownStatusRule:
     """A retrieved rule with accepted_status=UNKNOWN short-circuits to
-    NO_EVIDENCE before the LLM -- it states no disposition, so sending it
-    to the model would force a guessed (yet citable) verdict.
+    STATUS_NOT_STATED before the LLM -- it states no disposition, so
+    sending it to the model would force a guessed (yet citable) verdict.
     """
 
-    def test_unknown_status_returns_no_evidence_without_llm(self) -> None:
+    def test_unknown_status_returns_status_not_stated_without_llm(
+        self,
+    ) -> None:
         material = make_material(slug="mystery-plastic")
         source_id = SourceId(uuid.uuid4())
         denver = make_jurisdiction()
@@ -469,7 +478,7 @@ class TestUnknownStatusRule:
         )
 
         assert isinstance(result, NoEvaluation)
-        assert result.reason == NoEvaluationReason.NO_EVIDENCE
+        assert result.reason == NoEvaluationReason.STATUS_NOT_STATED
         assert llm.call_count == 0
 
 

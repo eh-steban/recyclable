@@ -46,6 +46,7 @@ class PgJurisdictionRepo:
                 type=jurisdiction.type.value,
                 country=jurisdiction.country,
                 supported_status=jurisdiction.supported_status.value,
+                help_url=jurisdiction.help_url,
                 parent_id=parent_id,
                 created_at=jurisdiction.created_at,
                 updated_at=jurisdiction.updated_at,
@@ -57,6 +58,7 @@ class PgJurisdictionRepo:
                     "type": jurisdiction.type.value,
                     "country": jurisdiction.country,
                     "supported_status": jurisdiction.supported_status.value,
+                    "help_url": jurisdiction.help_url,
                     "parent_id": parent_id,
                     # Only bump updated_at when content actually changed.
                     "updated_at": func.now(),
@@ -69,6 +71,7 @@ class PgJurisdictionRepo:
                         JurisdictionORM.supported_status
                         != jurisdiction.supported_status.value
                     )
+                    | (JurisdictionORM.help_url != jurisdiction.help_url)
                     | JurisdictionORM.parent_id.is_distinct_from(parent_id)
                 ),
             )
@@ -118,6 +121,7 @@ class PgJurisdictionRepo:
             supported_status=SupportedStatus(row.supported_status),
             created_at=row.created_at,
             updated_at=row.updated_at,
+            help_url=row.help_url,
             parent_id=(
                 JurisdictionId(row.parent_id)
                 if row.parent_id is not None

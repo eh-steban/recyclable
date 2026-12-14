@@ -2,10 +2,10 @@
 
 A new place is in the US and unsupported: this feature gives a parent
 such as Colorado no pages of its own. Adding a slug already stored keeps
-its id, country and supported status and sets its name, type and parent,
-so Denver keeps its id when it is linked beneath Colorado. A parent that
-is not stored, or that is the place itself or a place beneath it, is
-refused and nothing is written (TR-19).
+its id, country and supported status and sets its name, type, help link
+and parent, so Denver keeps its id when it is linked beneath Colorado. A
+parent that is not stored, or that is the place itself or a place beneath
+it, is refused and nothing is written (TR-19).
 """
 
 import dataclasses
@@ -34,6 +34,7 @@ class AddPlaceCommand:
     slug: str
     name: str
     type: JurisdictionType
+    help_url: str
     parent_slug: str | None = None
 
 
@@ -68,6 +69,7 @@ class AddPlace:
                 supported_status=SupportedStatus.UNSUPPORTED,
                 created_at=now,
                 updated_at=now,
+                help_url=command.help_url,
                 parent_id=parent_id,
             )
         else:
@@ -75,6 +77,7 @@ class AddPlace:
                 existing,
                 name=command.name,
                 type=command.type,
+                help_url=command.help_url,
                 parent_id=parent_id,
                 updated_at=now,
             )

@@ -65,6 +65,9 @@ class Jurisdiction:
     supported_status: SupportedStatus
     created_at: datetime
     updated_at: datetime
+    # The place's own help page for an item its sources do not name
+    # (D59, D63).
+    help_url: str
     # The place whose layer this one sits on, e.g. Colorado for Denver.
     parent_id: JurisdictionId | None = None
 
@@ -79,3 +82,5 @@ class Jurisdiction:
             raise ValueError("slug must be non-empty")
         if not self.name:
             raise ValueError("name must be non-empty")
+        if not self.help_url.strip():
+            raise ValueError("help_url must be non-empty")

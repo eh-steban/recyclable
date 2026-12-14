@@ -71,6 +71,7 @@ def test_jurisdiction_model():
         supported_status=SupportedStatus.SUPPORTED,
         created_at=NOW,
         updated_at=NOW,
+        help_url="https://denvergov.org/trash-and-recycling",
     )
     assert j.slug == "denver"
     assert j.type == JurisdictionType.CITY
@@ -182,6 +183,7 @@ def test_jurisdiction_orm_to_domain_roundtrip():
         supported_status="supported",
         created_at=NOW,
         updated_at=NOW,
+        help_url="https://denvergov.org/trash-and-recycling",
     )
     domain = Jurisdiction(
         id=JurisdictionId(orm.id),
@@ -192,6 +194,7 @@ def test_jurisdiction_orm_to_domain_roundtrip():
         supported_status=SupportedStatus(orm.supported_status),
         created_at=orm.created_at,
         updated_at=orm.updated_at,
+        help_url=orm.help_url,
     )
     assert domain.id.value == orm.id
     assert domain.name == orm.name

@@ -45,6 +45,7 @@ def make_jurisdiction(
     supported_status: SupportedStatus = SupportedStatus.SUPPORTED,
     created_at: datetime | None = None,
     updated_at: datetime | None = None,
+    help_url: str = "https://denvergov.org/trash-and-recycling",
     parent_id: JurisdictionId | None = None,
 ) -> Jurisdiction:
     now = datetime.now(tz=UTC)
@@ -57,6 +58,7 @@ def make_jurisdiction(
         supported_status=supported_status,
         created_at=created_at or now,
         updated_at=updated_at or now,
+        help_url=help_url,
         parent_id=parent_id,
     )
 

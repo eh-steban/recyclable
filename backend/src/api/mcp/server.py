@@ -1,0 +1,103 @@
+"""The anonymous MCP server: one read-only tool, `check_item` (D57).
+
+Served by the `mcp` SDK over streamable HTTP, mounted in the API at
+`/mcp`. Stateless with JSON responses: each call is one lookup, and no
+session state outlives it.
+"""
+
+import json
+import logging
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+from typing import Protocol
+
+from fastapi.concurrency import run_in_threadpool
+from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import CallToolResult, TextContent, ToolAnnotations
+
+from src.api.schemas.item_answer import (
+    MAX_ITEM_LEN,
+    ItemTooLongWire,
+    LookupFailedWire,
+)
+from src.application.mappers.item_answer_to_wire import item_answer_to_wire
+from src.domain.retrieval.evaluated_answer import NoEvaluation
+from src.domain.retrieval.layered_answer import LayeredAnswer
+
+logger = logging.getLogger(__name__)
+
+MCP_PATH = "/mcp"
+
+
+class ItemLookUp(Protocol):
+    def execute(
+        self, item: str, location: str
+    ) -> LayeredAnswer | NoEvaluation: ...
+
+
+# Opens a lookup on its own read-only session, closed when the call ends.
+LookUpProvider = Callable[[], AbstractContextManager[ItemLookUp]]
+
+_DESCRIPTION = (
+    "What to do with an item in a place: each layer's rule (state, local)"
+    " with its quote, source and dated label, which layer decides, and the"
+    " action; or a refusal with its reason. Codes only, no prose."
+)
+
+
+def build_mcp_server(look_up: LookUpProvider) -> FastMCP:
+    server = FastMCP(
+        name="recyclable",
+        stateless_http=True,
+        json_response=True,
+        streamable_http_path=MCP_PATH,
+        # Anonymous and read-only over public data, reached through other
+        # host names than localhost, so the SDK's localhost-only host check
+        # would refuse real clients.
+        transport_security=TransportSecuritySettings(
+            enable_dns_rebinding_protection=False
+        ),
+    )
+
+    async def check_item(item: str, location: str) -> CallToolResult:
+        if len(item) > MAX_ITEM_LEN:
+            logger.info("check_item: item_too_long item_len=%d", len(item))
+            return _result(ItemTooLongWire().model_dump(), is_error=True)
+        try:
+            result = await run_in_threadpool(_look_up, look_up, item, location)
+            wire = item_answer_to_wire(result).model_dump(mode="json")
+        except Exception:
+            # The SDK would put the exception text in the public result.
+            logger.exception(
+                "check_item: lookup_failed item_len=%d location=%r",
+                len(item),
+                location,
+            )
+            return _result(LookupFailedWire().model_dump(), is_error=True)
+        return _result(wire)
+
+    server.add_tool(
+        check_item,
+        name="check_item",
+        description=_DESCRIPTION,
+        annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False),
+    )
+    return server
+
+
+def _look_up(
+    look_up: LookUpProvider, item: str, location: str
+) -> LayeredAnswer | NoEvaluation:
+    with look_up() as use_case:
+        return use_case.execute(item, location)
+
+
+def _result(
+    content: dict[str, object], *, is_error: bool = False
+) -> CallToolResult:
+    return CallToolResult(
+        content=[TextContent(type="text", text=json.dumps(content))],
+        structuredContent=content,
+        isError=is_error,
+    )

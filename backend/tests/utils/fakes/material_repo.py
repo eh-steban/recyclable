@@ -13,6 +13,10 @@ from tests.utils.fakes._base import InMemoryRepo
 from tests.utils.fakes.rule_repo import MemRuleRepo
 
 
+def _name_key(text: str) -> str:
+    return " ".join(text.casefold().split())
+
+
 class MemMaterialRepo(InMemoryRepo[Material, MaterialId]):
     """`rules`, when given, is what `find_with_current_rule` reads."""
 
@@ -49,6 +53,17 @@ class MemMaterialRepo(InMemoryRepo[Material, MaterialId]):
 
     def all_materials(self) -> list[Material]:
         return list(self._store.values())
+
+    def find_by_name(self, text: str) -> list[Material]:
+        key = _name_key(text)
+        aliased = {
+            a.material_id for a in self._aliases if _name_key(a.alias) == key
+        }
+        return [
+            m
+            for m in self._store.values()
+            if _name_key(m.canonical_name) == key or m.id in aliased
+        ]
 
     def find_with_current_rule(self) -> list[Material]:
         if self._rules is None:

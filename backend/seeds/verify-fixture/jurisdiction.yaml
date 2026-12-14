@@ -6,3 +6,4 @@
   type: city
   country: US
   supported_status: supported
+  help_url: https://verifier.example.gov/recycling-help

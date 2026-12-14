@@ -29,6 +29,7 @@ def test_jurisdiction_wrong_type_raises_seed_schema_error() -> None:
             "type": "village",  # not in JurisdictionType enum
             "country": "US",
             "supported_status": "supported",
+            "help_url": "https://example.gov/help",
         }
     ]
     with pytest.raises(SeedSchemaError):
@@ -109,6 +110,7 @@ def test_rule_invalid_disposition_raises() -> None:
         supported_status=SupportedStatus.SUPPORTED,
         created_at=now,
         updated_at=now,
+        help_url="https://example.gov/help",
     )
     mat = Material(
         id=MaterialId(uuid.uuid4()),
@@ -179,6 +181,7 @@ def test_rules_invalid_enum_raises_seed_schema_error() -> None:
         supported_status=SupportedStatus.SUPPORTED,
         created_at=now,
         updated_at=now,
+        help_url="https://example.gov/help",
     )
     mat = Material(
         id=MaterialId(uuid.uuid4()),
@@ -259,6 +262,7 @@ def test_rule_unknown_material_slug_raises_entity_not_found() -> None:
         supported_status=SupportedStatus.SUPPORTED,
         created_at=now,
         updated_at=now,
+        help_url="https://example.gov/help",
     )
     bad_rule = [
         {
@@ -303,6 +307,7 @@ def test_rule_unknown_source_document_raises_entity_not_found() -> None:
         supported_status=SupportedStatus.SUPPORTED,
         created_at=now,
         updated_at=now,
+        help_url="https://example.gov/help",
     )
     mat = Material(
         id=MaterialId(uuid.uuid4()),
@@ -389,6 +394,7 @@ def test_regression_cases_unknown_material_raises_entity_not_found() -> None:
         supported_status=SupportedStatus.SUPPORTED,
         created_at=now,
         updated_at=now,
+        help_url="https://example.gov/help",
     )
     bad_data = [
         {
@@ -458,6 +464,7 @@ def test_schema_error_before_db_write(
                     "type": "galactic_empire",  # invalid
                     "country": "US",
                     "supported_status": "supported",
+                    "help_url": "https://example.gov/help",
                 }
             ]
         ),
@@ -522,6 +529,7 @@ def test_rules_schema_error_leaves_all_tables_empty(
                     "type": "city",
                     "country": "US",
                     "supported_status": "supported",
+                    "help_url": "https://example.gov/help",
                 }
             ]
         ),

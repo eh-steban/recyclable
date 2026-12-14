@@ -70,6 +70,7 @@ class PlaceRow(_Row):
     supported_status: SupportedStatus
     created_at: datetime
     updated_at: datetime
+    help_url: str
     parent_id: uuid.UUID | None = None
 
 
@@ -235,6 +236,7 @@ def place_row(place: Jurisdiction) -> PlaceRow:
         supported_status=place.supported_status,
         created_at=place.created_at,
         updated_at=place.updated_at,
+        help_url=place.help_url,
         parent_id=place.parent_id.value if place.parent_id else None,
     )
 
@@ -423,6 +425,7 @@ def place_of(row: PlaceRow, parent: JurisdictionId | None) -> Jurisdiction:
         supported_status=row.supported_status,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        help_url=row.help_url,
         parent_id=parent,
     )
 

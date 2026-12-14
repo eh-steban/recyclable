@@ -496,3 +496,30 @@ def test_a_place_s_parent_comes_back_from_the_file(
         ("denver-co-us", denver.id),
         ("colorado-us", colorado.id),
     ]
+
+
+@pytest.mark.integration
+def test_a_place_s_help_link_comes_back_from_the_file(
+    approved: _Approved,
+    db_engine: Engine,
+    tmp_path: Path,
+    truncate_all: Callable[[], None],
+) -> None:
+    _ = approved
+    with Session(db_engine) as session, session.begin():
+        places = PgJurisdictionRepo(session)
+        denver = places.find_by_slug("denver-co-us")
+        assert denver is not None
+        places.save(
+            dataclasses.replace(denver, help_url="https://denvergov.org/311")
+        )
+    out = tmp_path / "kb.json"
+    cli.export_approved(db_engine, out)
+    truncate_all()
+
+    _ = cli.load_approved(db_engine, out)
+
+    with Session(db_engine) as session:
+        loaded = PgJurisdictionRepo(session).find_by_slug("denver-co-us")
+    assert loaded is not None
+    assert loaded.help_url == "https://denvergov.org/311"

@@ -292,6 +292,39 @@ binds = [
   { kind = "symbol", ref = "backend/src/domain/retrieval/grounding_validator.py:GroundingValidator" },
 ]
 
+[[section.term]]
+name = "Layer"
+status = "proposed"
+definition = '''
+one level of rules that can cover an item: `state`, `local`, or `provider`. A layer is a place, and a rule's layer is its place's type; Colorado is the state layer beneath Denver's local one. An answer states every covering layer with its own quote, source, and dated label, and one layer may appear twice when two of its rules are cited.
+'''
+distinct_from = [
+  { term = "Deciding layer", note = "every covering layer is stated; at most one of them decides" },
+]
+binds = [
+  { kind = "symbol", ref = "backend/src/domain/retrieval/layered_answer.py:LayerStatement" },
+]
+
+[[section.term]]
+name = "Catch-all line"
+status = "proposed"
+definition = '''
+a source's approved line about the items it does not list, such as "if it is not on this list, it goes in the trash". Stored once per source with its quote, never as a rule on a material. An answer may state it as its place's layer when no rule names the item.
+'''
+binds = [
+  { kind = "symbol", ref = "backend/src/domain/knowledge_base/catch_all.py:CatchAllLine" },
+]
+
+[[section.term]]
+name = "Status not stated"
+status = "proposed"
+definition = '''
+the refusal given when every current rule on an item states accepted status `unknown`: the source names the item but does not say whether it is taken. Distinct from no evidence, where no current rule names the item.
+'''
+binds = [
+  { kind = "value", ref = "backend/src/domain/retrieval/evaluated_answer.py:NoEvaluationReason.STATUS_NOT_STATED" },
+]
+
 [[section]]
 name = "Audit and quality"
 

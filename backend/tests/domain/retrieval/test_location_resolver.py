@@ -105,12 +105,6 @@ class TestLocationResolverZipCodes:
             "80294",
             "80295",
             "80299",
-            # Edge entries from ranges listed in the spec
-            "80012",
-            "80014",
-            "80022",
-            "80033",
-            "80123",
         ],
     )
     def test_denver_zip_resolves(self, zip_code: str) -> None:
@@ -118,6 +112,14 @@ class TestLocationResolverZipCodes:
         assert result == DENVER_SLUG, (
             f"Expected Denver slug for ZIP {zip_code!r}"
         )
+
+    @pytest.mark.parametrize(
+        "zip_code", ["80012", "80014", "80022", "80033", "80123"]
+    )
+    def test_zip_spanning_other_places_resolves_to_none(
+        self, zip_code: str
+    ) -> None:
+        assert resolve_location(zip_code) is None
 
     def test_zip_whitespace_trimmed(self) -> None:
         result = resolve_location("  80201  ")

@@ -49,6 +49,16 @@ class RuleRepo(Repo[Rule, RuleId], Protocol):
         """
         ...
 
+    def find_all_for(
+        self,
+        jurisdiction_id: JurisdictionId,
+        material_id: MaterialId,
+    ) -> list[Rule]:
+        """Every current rule on the exact (jurisdiction, material) tuple,
+        of every qualifier, newest `effective_from` first (INV-AUTH-002,
+        INV-PROD-002)."""
+        ...
+
     def find_for_jurisdiction(
         self, jurisdiction_id: JurisdictionId
     ) -> list[Rule]:

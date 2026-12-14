@@ -173,6 +173,32 @@ class PgRuleRepo:
             return []
         return [self._to_domain(row)]
 
+    def find_all_for(
+        self,
+        jurisdiction_id: JurisdictionId,
+        material_id: MaterialId,
+    ) -> list[Rule]:
+        logger.debug(
+            "find_all_for jurisdiction_id=%s material_id=%s",
+            jurisdiction_id,
+            material_id,
+        )
+        stmt = (
+            select(RuleORM)
+            .where(
+                RuleORM.jurisdiction_id == jurisdiction_id.value,
+                RuleORM.material_id == material_id.value,
+                *_CURRENT,
+            )
+            .order_by(
+                RuleORM.effective_from.desc().nullslast(),
+                RuleORM.qualifier.asc().nullsfirst(),
+                RuleORM.id,
+            )
+        )
+        rows = self._session.execute(stmt).scalars().all()
+        return [self._to_domain(row) for row in rows]
+
     def find_for_jurisdiction(
         self, jurisdiction_id: JurisdictionId
     ) -> list[Rule]:

@@ -19,6 +19,11 @@ class MaterialRepo(Repo[Material, MaterialId], Protocol):
 
     def all_materials(self) -> list[Material]: ...
 
+    def find_by_name(self, text: str) -> list[Material]:
+        """Every material whose canonical name or an alias equals `text`,
+        case and spacing ignored."""
+        ...
+
     def find_with_current_rule(self) -> list[Material]:
         """The materials at least one current rule is about."""
         ...

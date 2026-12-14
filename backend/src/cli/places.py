@@ -3,12 +3,12 @@
 Usage::
 
     python -m src.cli places add --slug <slug> --name <name> \\
-        --type city|county|state [--parent <slug>]
+        --type city|county|state --help-link <url> [--parent <slug>]
 
 A new place is in the US and unsupported. Adding a slug already stored
-keeps its id and supported status and sets its name, type and parent. A
-parent that is not stored, or that is the place itself or a place beneath
-it, is refused and nothing is written.
+keeps its id and supported status and sets its name, type, help link and
+parent. A parent that is not stored, or that is the place itself or a
+place beneath it, is refused and nothing is written.
 """
 
 import argparse
@@ -40,6 +40,12 @@ def _parser() -> argparse.ArgumentParser:
         "--type", required=True, choices=[t.value for t in JurisdictionType]
     )
     _ = add.add_argument(
+        "--help-link",
+        required=True,
+        metavar="URL",
+        help="The place's own help page, for items its sources do not name.",
+    )
+    _ = add.add_argument(
         "--parent",
         metavar="SLUG",
         help="The place whose layer this one sits on, e.g. colorado-us.",
@@ -57,6 +63,7 @@ def main(argv: list[str] | None = None) -> None:
         slug=cast(str, args.slug),
         name=cast(str, args.name),
         type=JurisdictionType(cast(str, args.type)),
+        help_url=cast(str, args.help_link),
         parent_slug=cast(str | None, args.parent),
     )
     try:

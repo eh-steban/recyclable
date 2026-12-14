@@ -130,8 +130,9 @@ class RetrievalService:
             )
 
         # UNKNOWN status states no disposition: the model could still cite
-        # the rule, yielding a groundless but citable verdict. Refuse as
-        # missing evidence (INV-PROD-001). find_for returns one rule (LIMIT 1).
+        # the rule, yielding a groundless but citable verdict. Refuse: the
+        # source does not state it (D69, INV-PROD-001). find_for returns one
+        # rule (LIMIT 1).
         if rules[0].accepted_status == AcceptedStatus.UNKNOWN:
             logger.info(
                 "UNKNOWN-status rule: jurisdiction=%s material=%s",
@@ -139,7 +140,7 @@ class RetrievalService:
                 material_id,
             )
             return NoEvaluation(
-                reason=NoEvaluationReason.NO_EVIDENCE,
+                reason=NoEvaluationReason.STATUS_NOT_STATED,
                 recommended_action=(
                     "No conclusive recycling rule is available for this "
                     "material in the queried jurisdiction."
