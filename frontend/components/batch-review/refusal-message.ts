@@ -14,13 +14,23 @@ const MESSAGES: Record<Refusal["error"], string> = {
   not_anchored:
     "No passage of the source is close to this support. Nothing was stored.",
   jev_unavailable: "Jev did not answer. Nothing was stored. Try again.",
+  candidate_not_listed: "This candidate is no longer listed. Reload the page.",
+  registration_refused: "Registering this candidate was refused.",
+  invalid_registration: "The backend refused this region or page range.",
   invalid_input: "The backend refused these fields. Check them and try again.",
   network_error: "Could not reach the backend. Try again.",
   internal_error: "The backend failed. Try again.",
 };
 
+/** Codes whose `detail` names the conflict or the bad field. */
+const DETAILED: ReadonlySet<Refusal["error"]> = new Set([
+  "approval_conflict",
+  "registration_refused",
+  "invalid_registration",
+]);
+
 export function refusalMessage(refusal: Refusal): string {
-  if (refusal.error === "approval_conflict" && refusal.detail) {
+  if (DETAILED.has(refusal.error) && refusal.detail) {
     return refusal.detail;
   }
   return MESSAGES[refusal.error];

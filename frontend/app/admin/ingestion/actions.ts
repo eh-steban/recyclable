@@ -5,11 +5,13 @@ import { headers } from "next/headers";
 import {
   sendApproveAlias,
   sendApproveBatch,
+  sendApproveCandidate,
   sendApproveRule,
   sendProposeCorrection,
   sendRejectAlias,
   sendRejectRule,
   sendRetireRule,
+  type CandidateApproval,
   type CorrectionResult,
   type ReviewResult,
   type RuleCorrection,
@@ -93,6 +95,19 @@ export async function proposeCorrection(
   const result = await sendProposeCorrection(ruleId, correction);
   if (result.ok) {
     revalidatePath("/admin/ingestion");
+  }
+  return result;
+}
+
+/** Registers the candidate as a source; nothing is extracted yet (AC-100). */
+export async function approveCandidate(
+  candidateId: string,
+  approval: CandidateApproval,
+): Promise<ReviewResult> {
+  await requireLocal();
+  const result = await sendApproveCandidate(candidateId, approval);
+  if (result.ok) {
+    revalidatePath("/admin/ingestion/candidates");
   }
   return result;
 }

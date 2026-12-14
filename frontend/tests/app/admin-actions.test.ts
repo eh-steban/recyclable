@@ -13,12 +13,14 @@ vi.mock("@/lib/api/admin", () => ({
   sendApproveRule: vi.fn(),
   sendRetireRule: vi.fn(),
   sendProposeCorrection: vi.fn(),
+  sendApproveCandidate: vi.fn(),
 }));
 
 import { revalidatePath } from "next/cache";
 import {
   sendApproveAlias,
   sendApproveBatch,
+  sendApproveCandidate,
   sendApproveRule,
   sendProposeCorrection,
   sendRejectAlias,
@@ -28,6 +30,7 @@ import {
 import {
   approveAlias,
   approveBatch,
+  approveCandidate,
   approveRule,
   proposeCorrection,
   rejectAlias,
@@ -36,6 +39,7 @@ import {
 } from "@/app/admin/ingestion/actions";
 import { BATCH_ID, makeBatchReview } from "@/tests/fixtures/batches";
 import { LIVE_RULE_ID, PLACE_SLUG } from "@/tests/fixtures/live-rules";
+import { CANDIDATE_ID } from "@/tests/fixtures/candidates";
 
 const CORRECTION = {
   acceptedStatus: "accepted" as const,
@@ -200,6 +204,52 @@ describe("rule-by-rule actions", () => {
     const result = await proposeCorrection(LIVE_RULE_ID, CORRECTION);
 
     expect(result).toEqual({ ok: false, error: "not_anchored", detail: null });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("source candidate actions", () => {
+  const APPROVAL = { region: "Colorado", pages: null };
+
+  beforeEach(() => {
+    vi.mocked(revalidatePath).mockReset();
+    host.value = "localhost:3000";
+  });
+
+  it("refuses an approval addressed to another host", async () => {
+    host.value = "attacker.example";
+    vi.mocked(sendApproveCandidate).mockClear();
+
+    await expect(approveCandidate(CANDIDATE_ID, APPROVAL)).rejects.toThrow(
+      "this machine only",
+    );
+    expect(sendApproveCandidate).not.toHaveBeenCalled();
+  });
+
+  it("approves a candidate and re-reads the candidate list", async () => {
+    vi.mocked(sendApproveCandidate).mockResolvedValue({ ok: true });
+
+    const result = await approveCandidate(CANDIDATE_ID, APPROVAL);
+
+    expect(result).toEqual({ ok: true });
+    expect(sendApproveCandidate).toHaveBeenCalledWith(CANDIDATE_ID, APPROVAL);
+    expect(revalidatePath).toHaveBeenCalledWith("/admin/ingestion/candidates");
+  });
+
+  it("re-reads nothing when registration is refused", async () => {
+    vi.mocked(sendApproveCandidate).mockResolvedValue({
+      ok: false,
+      error: "registration_refused",
+      detail: "the document belongs to Boulder",
+    });
+
+    const result = await approveCandidate(CANDIDATE_ID, APPROVAL);
+
+    expect(result).toEqual({
+      ok: false,
+      error: "registration_refused",
+      detail: "the document belongs to Boulder",
+    });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

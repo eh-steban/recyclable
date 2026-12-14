@@ -25,6 +25,7 @@ export { fetchAsk } from "./ask";
 export type {
   AliasProposal,
   BatchReview,
+  CandidateApproval,
   BatchSummary,
   CatchAllProposal,
   JevRead,
@@ -34,5 +35,12 @@ export type {
   ReviewResult,
   RuleCorrection,
   RuleProposal,
+  SourceCandidate,
+  SourceCandidates,
 } from "./admin";
-export { fetchBatch, fetchBatches, fetchLiveRules } from "./admin";
+export {
+  fetchBatch,
+  fetchBatches,
+  fetchCandidates,
+  fetchLiveRules,
+} from "./admin";

@@ -238,6 +238,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/jurisdictions/{jurisdiction_slug}/candidates": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Candidates */
+    get: operations["list_candidates_admin_jurisdictions__jurisdiction_slug__candidates_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/candidates/{candidate_id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve Candidate */
+    post: operations["approve_candidate_admin_candidates__candidate_id__approve_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/health": {
     parameters: {
       query?: never;
@@ -276,7 +310,10 @@ export interface components {
         | "rule_not_pending"
         | "rule_not_current"
         | "approval_conflict"
+        | "candidate_not_listed"
+        | "registration_refused"
         | "not_anchored"
+        | "invalid_registration"
         | "jev_unavailable";
       /** Detail */
       detail?: string | null;
@@ -423,6 +460,52 @@ export interface components {
       /** Finished At */
       finished_at: string | null;
       counts: components["schemas"]["BatchCountsWire"];
+    };
+    /**
+     * CandidateApprovalWire
+     * @description Registration's region and, for a PDF, its pages.
+     */
+    CandidateApprovalWire: {
+      /** Region */
+      region: string;
+      /** Pages */
+      pages?: string | null;
+    };
+    /** CandidateWire */
+    CandidateWire: {
+      /** Id */
+      id: string;
+      /** Url */
+      url: string;
+      /** Title */
+      title: string | null;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "listed" | "refused" | "approved";
+      /** Official */
+      official: boolean | null;
+      /** Layer */
+      layer: ("state" | "local") | null;
+      /** Domain Class */
+      domain_class: ("gov" | "hauler" | "news" | "other") | null;
+      /** Trust Weight */
+      trust_weight: number | null;
+      /** Refusal */
+      refusal: string | null;
+      /**
+       * Found At
+       * Format: date-time
+       */
+      found_at: string;
+    };
+    /** CandidatesWire */
+    CandidatesWire: {
+      /** Place */
+      place: string;
+      /** Candidates */
+      candidates: components["schemas"]["CandidateWire"][];
     };
     /** CatchAllProposalWire */
     CatchAllProposalWire: {
@@ -905,7 +988,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
       409: {
         headers: {
           [name: string]: unknown;
@@ -914,13 +997,13 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description Validation Error */
+      /** @description invalid_registration */
       422: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
+          "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
       /** @description jev_unavailable */
@@ -963,7 +1046,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
       409: {
         headers: {
           [name: string]: unknown;
@@ -972,13 +1055,13 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description Validation Error */
+      /** @description invalid_registration */
       422: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
+          "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
       /** @description jev_unavailable */
@@ -1022,7 +1105,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1031,13 +1114,13 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description Validation Error */
+      /** @description invalid_registration */
       422: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
+          "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
       /** @description jev_unavailable */
@@ -1081,7 +1164,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1090,13 +1173,13 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description Validation Error */
+      /** @description invalid_registration */
       422: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
+          "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
       /** @description jev_unavailable */
@@ -1140,7 +1223,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1149,13 +1232,13 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description Validation Error */
+      /** @description invalid_registration */
       422: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
+          "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
       /** @description jev_unavailable */
@@ -1199,7 +1282,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1208,13 +1291,13 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description Validation Error */
+      /** @description invalid_registration */
       422: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
+          "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
       /** @description jev_unavailable */
@@ -1257,7 +1340,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1266,13 +1349,13 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description Validation Error */
+      /** @description invalid_registration */
       422: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
+          "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
       /** @description jev_unavailable */
@@ -1315,7 +1398,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1324,13 +1407,13 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description Validation Error */
+      /** @description invalid_registration */
       422: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
+          "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
       /** @description jev_unavailable */
@@ -1377,7 +1460,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current or approval_conflict */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1386,13 +1469,133 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description Validation Error */
+      /** @description invalid_registration */
       422: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  list_candidates_admin_jurisdictions__jurisdiction_slug__candidates_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        jurisdiction_slug: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CandidatesWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description invalid_registration */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  approve_candidate_admin_candidates__candidate_id__approve_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        candidate_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CandidateApprovalWire"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CandidatesWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description invalid_registration */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
       /** @description jev_unavailable */

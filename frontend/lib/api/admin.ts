@@ -19,6 +19,9 @@ type WireAdminError = components["schemas"]["AdminErrorWire"];
 type WireLiveRule = components["schemas"]["LiveRuleWire"];
 type WireLiveRules = components["schemas"]["LiveRulesWire"];
 type WireRuleCorrection = components["schemas"]["RuleCorrectionWire"];
+type WireCandidate = components["schemas"]["CandidateWire"];
+type WireCandidates = components["schemas"]["CandidatesWire"];
+type WireCandidateApproval = components["schemas"]["CandidateApprovalWire"];
 
 // -- Presentation-context types -----------------------------------------------
 
@@ -163,6 +166,33 @@ export interface RuleCorrection {
   statedSupport: string;
 }
 
+/** A page discovery found for a place; only approval registers it. */
+export interface SourceCandidate {
+  id: string;
+  url: string;
+  title: string | null;
+  state: WireCandidate["state"];
+  /** Null, like the rest of the sort, on a refused candidate. */
+  official: boolean | null;
+  layer: WireCandidate["layer"];
+  domainClass: WireCandidate["domain_class"];
+  trustWeight: number | null;
+  refusal: string | null;
+  foundAt: string;
+}
+
+/** Highest trust weight first, refused candidates last, as the backend sends. */
+export interface SourceCandidates {
+  place: string;
+  candidates: SourceCandidate[];
+}
+
+export interface CandidateApproval {
+  region: string;
+  /** A page or a range like `102-106`; a PDF only. */
+  pages: string | null;
+}
+
 /** `invalid_input` is a body the backend's own validation refused. */
 type ReviewError =
   | WireAdminError["error"]
@@ -305,6 +335,25 @@ function translateLiveRules(w: WireLiveRules): LiveRules {
   return { place: w.place, rules: w.rules.map(translateLiveRule) };
 }
 
+function translateCandidate(w: WireCandidate): SourceCandidate {
+  return {
+    id: w.id,
+    url: w.url,
+    title: w.title,
+    state: w.state,
+    official: w.official,
+    layer: w.layer,
+    domainClass: w.domain_class,
+    trustWeight: w.trust_weight,
+    refusal: w.refusal,
+    foundAt: w.found_at,
+  };
+}
+
+function translateCandidates(w: WireCandidates): SourceCandidates {
+  return { place: w.place, candidates: w.candidates.map(translateCandidate) };
+}
+
 function toWireCorrection(c: RuleCorrection): WireRuleCorrection {
   return {
     accepted_status: c.acceptedStatus,
@@ -356,6 +405,23 @@ export async function fetchLiveRules(slug: string): Promise<LiveRules | null> {
   return translateLiveRules(data);
 }
 
+/** Null when there is no place with that slug. */
+export async function fetchCandidates(
+  slug: string,
+): Promise<SourceCandidates | null> {
+  const { data, error, response } = await apiClient.GET(
+    "/admin/jurisdictions/{jurisdiction_slug}/candidates",
+    { params: { path: { jurisdiction_slug: slug } } },
+  );
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok || error || !data) {
+    throw new Error(`fetchCandidates(${slug}): HTTP ${response.status}`);
+  }
+  return translateCandidates(data);
+}
+
 // -- Review steps -------------------------------------------------------------
 
 const ADMIN_ERRORS: ReadonlySet<string> = new Set<WireAdminError["error"]>([
@@ -368,6 +434,9 @@ const ADMIN_ERRORS: ReadonlySet<string> = new Set<WireAdminError["error"]>([
   "approval_conflict",
   "not_anchored",
   "jev_unavailable",
+  "candidate_not_listed",
+  "registration_refused",
+  "invalid_registration",
 ]);
 
 function isAdminError(body: unknown): body is WireAdminError {
@@ -498,4 +567,20 @@ export async function sendProposeCorrection(
     return { ok: false, error: "internal_error", detail: null };
   }
   return { ok: true, batch: translateBatchReview(result.data) };
+}
+
+export function sendApproveCandidate(
+  candidateId: string,
+  approval: CandidateApproval,
+): Promise<ReviewResult> {
+  const body: WireCandidateApproval = {
+    region: approval.region,
+    pages: approval.pages,
+  };
+  return review("sendApproveCandidate", () =>
+    apiClient.POST("/admin/candidates/{candidate_id}/approve", {
+      params: { path: { candidate_id: candidateId } },
+      body,
+    }),
+  );
 }

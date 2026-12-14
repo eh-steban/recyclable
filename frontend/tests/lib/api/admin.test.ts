@@ -11,7 +11,9 @@ vi.mock("@/lib/api/client", () => ({
 import {
   fetchBatch,
   fetchBatches,
+  fetchCandidates,
   fetchLiveRules,
+  sendApproveCandidate,
   sendApproveAlias,
   sendApproveBatch,
   sendApproveRule,
@@ -33,6 +35,11 @@ import {
   PLACE_SLUG,
   makeWireLiveRule,
 } from "@/tests/fixtures/live-rules";
+import {
+  CANDIDATE_ID,
+  PLACE_NAME,
+  makeWireCandidate,
+} from "@/tests/fixtures/candidates";
 
 function ok(data: unknown) {
   return { data, error: undefined, response: { ok: true, status: 200 } };
@@ -540,5 +547,175 @@ describe("sendProposeCorrection", () => {
     const result = await sendProposeCorrection(LIVE_RULE_ID, correction);
 
     expect(result).toEqual({ ok: false, error: "network_error", detail: null });
+  });
+});
+
+describe("fetchCandidates", () => {
+  beforeEach(() => {
+    mockGET.mockReset();
+  });
+
+  it("translates the place and each candidate in the backend's order", async () => {
+    mockGET.mockResolvedValue(
+      ok({
+        place: PLACE_NAME,
+        candidates: [
+          makeWireCandidate(),
+          makeWireCandidate({
+            id: "c2",
+            url: "https://hauler.example/recycling",
+            title: null,
+            official: false,
+            domain_class: "hauler",
+            trust_weight: 2,
+          }),
+        ],
+      }),
+    );
+
+    const candidates = await fetchCandidates(PLACE_SLUG);
+
+    expect(mockGET).toHaveBeenCalledWith(
+      "/admin/jurisdictions/{jurisdiction_slug}/candidates",
+      { params: { path: { jurisdiction_slug: PLACE_SLUG } } },
+    );
+    expect(candidates?.place).toBe(PLACE_NAME);
+    expect(candidates?.candidates.map((c) => c.id)).toEqual([
+      CANDIDATE_ID,
+      "c2",
+    ]);
+    expect(candidates?.candidates[0]).toMatchObject({
+      official: true,
+      layer: "local",
+      domainClass: "gov",
+      trustWeight: 3,
+      foundAt: "2026-12-13T09:00:00Z",
+    });
+    expect(candidates?.candidates[1].title).toBeNull();
+  });
+
+  it("keeps a refused candidate's reason and its missing sort as null", async () => {
+    mockGET.mockResolvedValue(
+      ok({
+        place: PLACE_NAME,
+        candidates: [
+          makeWireCandidate({
+            state: "refused",
+            official: null,
+            layer: null,
+            domain_class: null,
+            trust_weight: null,
+            refusal: "resolves to a private address",
+          }),
+        ],
+      }),
+    );
+
+    const candidates = await fetchCandidates(PLACE_SLUG);
+
+    expect(candidates?.candidates[0]).toMatchObject({
+      state: "refused",
+      official: null,
+      layer: null,
+      domainClass: null,
+      trustWeight: null,
+      refusal: "resolves to a private address",
+    });
+  });
+
+  it("returns null for a place the backend does not have", async () => {
+    mockGET.mockResolvedValue(refused(404, { error: "not_found" }));
+
+    expect(await fetchCandidates("nowhere")).toBeNull();
+  });
+
+  it("throws on a server error", async () => {
+    mockGET.mockResolvedValue(refused(500, "Internal Server Error"));
+
+    await expect(fetchCandidates(PLACE_SLUG)).rejects.toThrow("HTTP 500");
+  });
+});
+
+describe("sendApproveCandidate", () => {
+  beforeEach(() => {
+    mockPOST.mockReset();
+  });
+
+  it("posts the region and pages at the candidate's route", async () => {
+    mockPOST.mockResolvedValue(
+      ok({
+        place: PLACE_NAME,
+        candidates: [makeWireCandidate({ state: "approved" })],
+      }),
+    );
+
+    const result = await sendApproveCandidate(CANDIDATE_ID, {
+      region: "Colorado",
+      pages: "102-106",
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(mockPOST).toHaveBeenCalledWith(
+      "/admin/candidates/{candidate_id}/approve",
+      {
+        params: { path: { candidate_id: CANDIDATE_ID } },
+        body: { region: "Colorado", pages: "102-106" },
+      },
+    );
+  });
+
+  it("carries candidate_not_listed when the candidate is already decided", async () => {
+    mockPOST.mockResolvedValue(refused(409, { error: "candidate_not_listed" }));
+
+    const result = await sendApproveCandidate(CANDIDATE_ID, {
+      region: "Colorado",
+      pages: null,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "candidate_not_listed",
+      detail: null,
+    });
+  });
+
+  it("carries the detail of a refused registration", async () => {
+    mockPOST.mockResolvedValue(
+      refused(409, {
+        error: "registration_refused",
+        detail: "the document belongs to Boulder",
+      }),
+    );
+
+    const result = await sendApproveCandidate(CANDIDATE_ID, {
+      region: "Colorado",
+      pages: null,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "registration_refused",
+      detail: "the document belongs to Boulder",
+    });
+  });
+
+  it("carries invalid_registration for a bad page range", async () => {
+    mockPOST.mockResolvedValue(
+      refused(422, {
+        error: "invalid_registration",
+        detail: "pages must be a page or a range",
+      }),
+    );
+
+    const result = await sendApproveCandidate(CANDIDATE_ID, {
+      region: "Colorado",
+      pages: "abc",
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "invalid_registration",
+      detail: "pages must be a page or a range",
+    });
   });
 });

@@ -18,7 +18,7 @@ export default function AdminIngestionError({
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
       <p role="alert" className="text-red-700">
-        Could not load the batches. Is the backend running with ADMIN_ENABLED?
+        Could not load this page. Is the backend running with ADMIN_ENABLED?
       </p>
       <button
         type="button"

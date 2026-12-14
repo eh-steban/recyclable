@@ -21,6 +21,12 @@ export default async function AdminIngestionPage() {
       >
         Live rules for Denver
       </Link>
+      <Link
+        href={`/admin/ingestion/candidates?place=${DENVER_SLUG}`}
+        className="mb-4 ml-4 inline-block text-sm text-blue-700 hover:underline"
+      >
+        Source candidates for Denver
+      </Link>
       <BatchList batches={batches} />
     </main>
   );
