@@ -1,0 +1,29 @@
+"""An unserved request keeps the caller's city or ZIP, never their street
+address (TR-23)."""
+
+import pytest
+
+from src.domain.retrieval.unserved_request import recorded_location
+
+
+@pytest.mark.parametrize(
+    ("location", "city", "kept"),
+    [
+        ("1600 Main St, Denver, CO 80202", None, "80202"),
+        ("80202-1234", "Denver", "80202"),
+        ("denver, co", "Denver", "Denver"),
+        ("1600 Main St, Springfield", None, "Springfield"),
+        ("1600 Main St", None, None),
+        ("14500 W Colfax Ave, Lakewood, CO 80401", None, "80401"),
+        ("14500 W Colfax Ave, Lakewood", "Lakewood", "Lakewood"),
+        ("10200 E Girard Ave, Aurora, CO", None, "Aurora"),
+        ("12000 E 47th Ave, Denver, CO 80239", None, "80239"),
+        ("12000 E 47th Ave, 80239", None, "80239"),
+        ("12000 E 47th Ave", None, None),
+        ("", None, None),
+    ],
+)
+def test_street_address_keeps_only_city_or_zip(
+    location: str, city: str | None, kept: str | None
+) -> None:
+    assert recorded_location(location, city) == kept

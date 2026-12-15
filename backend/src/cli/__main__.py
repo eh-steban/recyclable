@@ -11,6 +11,7 @@ Supported subcommands:
 - ``export-approved`` -- write the approved data to a file
 - ``load-approved``   -- load an approved-data file
 - ``aliases`` -- propose one alias on a stored material
+- ``unserved`` -- list unserved items and places by request count
 """
 
 import importlib
@@ -28,6 +29,7 @@ _LAZY_SUBCOMMANDS = {
     "export-approved": ("approved_data", "export_main"),
     "load-approved": ("approved_data", "load_main"),
     "aliases": ("aliases", "main"),
+    "unserved": ("unserved", "main"),
 }
 
 
@@ -52,6 +54,7 @@ def main() -> None:
             "  export-approved -- write the approved data to a file\n"
             "  load-approved   -- load an approved-data file\n"
             "  aliases -- propose one alias on a stored material\n"
+            "  unserved -- list unserved items and places by request count\n"
         )
         print(usage, file=sys.stderr)
         sys.exit(1)

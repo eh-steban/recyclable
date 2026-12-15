@@ -11,7 +11,7 @@ import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 from src.application.answer_cache import AnswerCache, CacheTag
 from src.domain.knowledge_base.catch_all import CatchAllLine
@@ -71,6 +71,12 @@ from src.domain.retrieval.qualifiers import (
     negated_words,
     pick_rules,
     read_words,
+)
+from src.domain.retrieval.unserved_request import (
+    UnservedRequest,
+    UnservedRequestLog,
+    recorded_location,
+    unserved_reason,
 )
 
 logger = logging.getLogger(__name__)
@@ -198,6 +204,8 @@ class LookUpItem:
         material_normalizer: MaterialNormalizer,
         today: Callable[[], date],
         answer_cache: AnswerCache,
+        unserved_log: UnservedRequestLog,
+        now: Callable[[], datetime],
     ) -> None:
         self._places: JurisdictionRepo = jurisdiction_repo
         self._directory: PlaceDirectory = place_directory
@@ -205,6 +213,8 @@ class LookUpItem:
         self._normalizer: MaterialNormalizer = material_normalizer
         self._today: Callable[[], date] = today
         self._cache: AnswerCache = answer_cache
+        self._unserved: UnservedRequestLog = unserved_log
+        self._now: Callable[[], datetime] = now
         self._layers: LayerReads = LayerReads(
             rules=rule_repo, sources=source_repo, catch_alls=catch_all_repo
         )
@@ -216,7 +226,8 @@ class LookUpItem:
         answer; every answer notes a hauler may differ (AC-37, AC-58).
 
         A repeat request is answered from the cache while nothing the answer
-        reads has changed (TR-20)."""
+        reads has changed (TR-20). A request it does not serve is recorded,
+        cache hits included (D66)."""
         started = time.perf_counter()
         # Read before the store, so an answer built from a later store is
         # tagged older and dropped by the next lookup.
@@ -229,10 +240,21 @@ class LookUpItem:
         if result is None:
             result = self._look_up(item, location)
             self._cache.put(item, location, tag, result)
+        unserved = unserved_reason(result.outcome)
+        if unserved is not None:
+            self._unserved.record(
+                UnservedRequest(
+                    item=item,
+                    location=recorded_location(location, self._city(location)),
+                    reason=unserved,
+                    requested_at=self._now(),
+                )
+            )
         logger.info(
-            "look_up_item: outcome=%s item_len=%d has_provider=%s"
+            "look_up_item: outcome=%s unserved=%s item_len=%d has_provider=%s"
             + " unrecognized=%d cached=%s duration_ms=%.1f",
             _kind(result.outcome),
+            unserved,
             len(item),
             provider is not None,
             len(result.reading.unrecognized),
@@ -240,6 +262,10 @@ class LookUpItem:
             (time.perf_counter() - started) * 1000,
         )
         return result
+
+    def _city(self, location: str) -> str | None:
+        places = resolve_location(location, self._directory)
+        return places[0].name if len(places) == 1 else None
 
     def _look_up(self, item: str, location: str) -> ItemLookup:
         places = resolve_location(location, self._directory)

@@ -33,6 +33,7 @@ from tests.utils.fakes.material_alias_search import MemMaterialAliasSearch
 from tests.utils.fakes.material_repo import MemMaterialRepo
 from tests.utils.fakes.rule_repo import MemRuleRepo
 from tests.utils.fakes.source_repo import MemSourceRepo
+from tests.utils.fakes.unserved_request_log import MemUnservedRequestLog
 
 TODAY = date(2026, 12, 14)
 
@@ -61,6 +62,8 @@ class LookupWorld:
             material_normalizer=self._normalizer(),
             today=lambda: TODAY,
             answer_cache=cache,
+            unserved_log=MemUnservedRequestLog(),
+            now=lambda: datetime(2026, 12, 14, 9, 30, tzinfo=UTC),
         )
 
     def material_page(self, today: date = TODAY) -> GetMaterialPage:

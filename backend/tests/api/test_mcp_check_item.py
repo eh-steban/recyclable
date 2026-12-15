@@ -4,7 +4,7 @@ import dataclasses
 import json
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import cast
 
 from fastapi import FastAPI
@@ -59,6 +59,7 @@ from tests.utils.fakes.material_alias_search import MemMaterialAliasSearch
 from tests.utils.fakes.material_repo import MemMaterialRepo
 from tests.utils.fakes.rule_repo import MemRuleRepo
 from tests.utils.fakes.source_repo import MemSourceRepo
+from tests.utils.fakes.unserved_request_log import MemUnservedRequestLog
 from tests.utils.mcp_client import mcp_session
 
 DENVER = PlaceRef(name="Denver", slug="denver-co-us")
@@ -496,6 +497,8 @@ async def test_two_calls_share_one_cache() -> None:
             ),
             today=lambda: date(2026, 12, 14),
             answer_cache=cache,
+            unserved_log=MemUnservedRequestLog(),
+            now=lambda: datetime(2026, 12, 14, 9, 30, tzinfo=UTC),
         )
 
     app = create_app(admin_enabled=False, look_up=provide)

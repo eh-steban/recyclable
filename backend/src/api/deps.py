@@ -31,6 +31,7 @@ from src.domain.knowledge_base.material_repo import MaterialRepo
 from src.domain.knowledge_base.rule_repo import RuleRepo
 from src.domain.knowledge_base.source_repo import SourceRepo
 from src.domain.retrieval.location_resolver import PlaceDirectory
+from src.domain.retrieval.unserved_request import UnservedRequest
 from src.infra.db.repos.candidate_repo import PgCandidateRepo
 from src.infra.db.repos.catch_all_repo import PgCatchAllRepo
 from src.infra.db.repos.ingestion_repo import PgIngestionRepo
@@ -39,6 +40,7 @@ from src.infra.db.repos.material_alias_search import PgMaterialAliasSearch
 from src.infra.db.repos.material_repo import PgMaterialRepo
 from src.infra.db.repos.rule_repo import PgRuleRepo
 from src.infra.db.repos.source_document_repo import PgSourceDocumentRepo
+from src.infra.db.repos.unserved_request_repo import PgUnservedRequestRepo
 from src.infra.db.session import get_engine, get_session
 from src.infra.external.jev_client import TypesafeJevClient
 from src.infra.places.census_places import load_places
@@ -63,8 +65,11 @@ def get_place_directory() -> PlaceDirectory:
 @contextmanager
 def open_look_up_item(cache: AnswerCache) -> Generator[LookUpItem]:
     """A LookUpItem on its own session, which is never committed: the
-    lookup is read-only (D57, INV-AUTH-001). `cache` is the app's one
-    answer cache, shared by every lookup (TR-20)."""
+    lookup reads the knowledge base only (D57, INV-AUTH-001). The requests
+    it does not serve are written to the log once that session has closed,
+    so a lookup never holds two pooled connections at once (D66). `cache`
+    is the app's one answer cache, shared by every lookup (TR-20)."""
+    pending = _PendingUnserved()
     with Session(get_engine()) as session:
         yield LookUpItem(
             jurisdiction_repo=PgJurisdictionRepo(session),
@@ -78,11 +83,30 @@ def open_look_up_item(cache: AnswerCache) -> Generator[LookUpItem]:
             ),
             today=_today,
             answer_cache=cache,
+            unserved_log=pending,
+            now=_now,
         )
+    if pending.requests:
+        with Session(get_engine()) as log, log.begin():
+            repo = PgUnservedRequestRepo(log, now=_now)
+            for request in pending.requests:
+                repo.record(request)
+
+
+class _PendingUnserved:
+    def __init__(self) -> None:
+        self.requests: list[UnservedRequest] = []
+
+    def record(self, request: UnservedRequest, /) -> None:
+        self.requests.append(request)
+
+
+def _now() -> datetime:
+    return datetime.now(tz=UTC)
 
 
 def _today() -> date:
-    return datetime.now(tz=UTC).date()
+    return _now().date()
 
 
 # ---------------------------------------------------------------------------

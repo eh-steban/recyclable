@@ -51,6 +51,10 @@ from src.domain.retrieval.layered_answer import (
     PlaceCandidates,
     PlaceRef,
 )
+from src.domain.retrieval.unserved_request import (
+    UnservedReason,
+    UnservedRequest,
+)
 from tests.utils.builders.knowledge_base import (
     make_jurisdiction,
     make_material,
@@ -65,8 +69,10 @@ from tests.utils.fakes.material_alias_search import MemMaterialAliasSearch
 from tests.utils.fakes.material_repo import MemMaterialRepo
 from tests.utils.fakes.rule_repo import MemRuleRepo
 from tests.utils.fakes.source_repo import MemSourceRepo
+from tests.utils.fakes.unserved_request_log import MemUnservedRequestLog
 
 TODAY = date(2026, 12, 14)
+NOW = datetime(2026, 12, 14, 9, 30, tzinfo=UTC)
 
 
 @dataclasses.dataclass
@@ -84,6 +90,9 @@ class _World:
     similar: dict[JurisdictionId, list[tuple[MaterialId, float]]] = (
         dataclasses.field(default_factory=dict)
     )
+    unserved: MemUnservedRequestLog = dataclasses.field(
+        default_factory=MemUnservedRequestLog
+    )
 
     def look_up(self, today: date = TODAY) -> LookUpItem:
         return LookUpItem(
@@ -98,6 +107,8 @@ class _World:
             ),
             today=lambda: today,
             answer_cache=AnswerCache(),
+            unserved_log=self.unserved,
+            now=lambda: NOW,
         )
 
     def material(
@@ -1188,3 +1199,141 @@ def test_city_with_neither_its_place_nor_its_state_stored_is_no_evidence() -> (
     result = world.look_up().execute("aluminum can", "Boulder")
 
     assert result.outcome == NoEvaluation(reason=NoEvaluationReason.NO_EVIDENCE)
+
+
+# -- unserved requests (Task 8.3) ----------------------------------------------
+
+
+def _recorded(
+    item: str, location: str | None, reason: UnservedReason
+) -> list[UnservedRequest]:
+    return [UnservedRequest(item, location, reason, NOW)]
+
+
+def test_unknown_item_is_recorded_as_unknown_item() -> None:
+    world = _world()
+    foil = world.material("aluminum-foil", "aluminum foil")
+    _ = world.denver_rule(foil, AcceptedStatus.ACCEPTED, "Foil")
+
+    _ = world.look_up().execute("tinfoyl", "Denver")
+
+    assert world.unserved.records == _recorded(
+        "tinfoyl", "Denver", UnservedReason.UNKNOWN_ITEM
+    )
+
+
+def test_item_no_layer_covers_is_recorded_as_uncovered_item() -> None:
+    world = dataclasses.replace(_world(), places=MemJurisdictionRepo())
+    _ = world.material("aluminum-can", "aluminum can")
+
+    _ = world.look_up().execute("aluminum can", "Boulder")
+
+    assert world.unserved.records == _recorded(
+        "aluminum can", "Boulder", UnservedReason.UNCOVERED_ITEM
+    )
+
+
+def test_location_outside_colorado_is_recorded_as_unsupported_location() -> (
+    None
+):
+    world = _world()
+    can = world.material("aluminum-can", "aluminum can")
+    _ = world.denver_rule(can, AcceptedStatus.ACCEPTED, "Aluminum cans")
+
+    _ = world.look_up().execute("aluminum can", "1100 Congress Ave, Austin")
+
+    assert world.unserved.records == _recorded(
+        "aluminum can", "Austin", UnservedReason.UNSUPPORTED_LOCATION
+    )
+
+
+def test_uncovered_qualifier_is_recorded_as_uncovered_qualifier() -> None:
+    world = _world()
+    cardboard = world.material("cardboard-box", "cardboard box", "shipping box")
+    paper = world.material("paper", "mixed paper")
+    _ = world.denver_rule(cardboard, AcceptedStatus.ACCEPTED, "Cardboard boxes")
+    _ = _qualified(world, paper, "wet or greasy", "Wet or greasy paper: trash")
+
+    _ = world.look_up().execute("wet shipping box", "80202")
+
+    assert world.unserved.records == _recorded(
+        "wet shipping box", "80202", UnservedReason.UNCOVERED_QUALIFIER
+    )
+
+
+def test_status_not_stated_is_recorded_as_status_not_stated() -> None:
+    world = _world()
+    can = world.material("aluminum-can", "aluminum can")
+    _ = world.denver_rule(
+        can, AcceptedStatus.UNKNOWN, "Aluminum cans", Disposition.UNKNOWN
+    )
+    _ = world.state_rule(can, AcceptedStatus.UNKNOWN, "Metal cans")
+
+    _ = world.look_up().execute("aluminum can", "Denver")
+
+    assert world.unserved.records == _recorded(
+        "aluminum can", "Denver", UnservedReason.STATUS_NOT_STATED
+    )
+
+
+def test_incomplete_answer_is_recorded_as_incomplete_answer() -> None:
+    world = _world()
+    can = world.material("aluminum-can", "aluminum can")
+    unheld = make_source_document(jurisdiction_id=world.denver.id)
+    world.rules.save(
+        make_rule(
+            jurisdiction_id=world.denver.id,
+            material_id=can.id,
+            source_document_id=unheld.id,
+            accepted_status=AcceptedStatus.ACCEPTED,
+            source_quote="Aluminum cans",
+        )
+    )
+
+    result = world.look_up().execute("aluminum can", "Denver")
+
+    assert result.outcome == NoEvaluation(
+        reason=NoEvaluationReason.INCOMPLETE_ANSWER
+    )
+    assert world.unserved.records == _recorded(
+        "aluminum can", "Denver", UnservedReason.INCOMPLETE_ANSWER
+    )
+
+
+def test_partly_unserved_request_is_recorded() -> None:
+    world = _world()
+    jar = world.material("glass-jar", "glass jar")
+    can = world.material("steel-can", "steel can")
+    _ = world.denver_rule(jar, AcceptedStatus.ACCEPTED, "Glass jars")
+    _ = world.denver_rule(can, AcceptedStatus.ACCEPTED, "Steel cans and lids")
+
+    _ = world.look_up().execute("glass jar lid", "Denver")
+
+    assert world.unserved.records == _recorded(
+        "glass jar lid", "Denver", UnservedReason.PARTLY_UNSERVED
+    )
+
+
+def test_repeated_unknown_item_is_recorded_twice() -> None:
+    world = _world()
+    foil = world.material("aluminum-foil", "aluminum foil")
+    _ = world.denver_rule(foil, AcceptedStatus.ACCEPTED, "Foil")
+    lookup = world.look_up()
+
+    _ = lookup.execute("tinfoyl", "Denver")
+    _ = lookup.execute("tinfoyl", "Denver")
+
+    assert world.unserved.records == 2 * _recorded(
+        "tinfoyl", "Denver", UnservedReason.UNKNOWN_ITEM
+    )
+
+
+def test_served_answers_and_candidates_are_not_recorded() -> None:
+    world = _world()
+    can = world.material("aluminum-can", "aluminum can")
+    _ = world.denver_rule(can, AcceptedStatus.ACCEPTED, "Aluminum cans")
+
+    _ = world.look_up().execute("aluminum can", "Denver")
+    _ = world.look_up().execute("aluminum can", "80012")
+
+    assert world.unserved.records == []

@@ -2,7 +2,7 @@
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 from fastapi import FastAPI
@@ -28,6 +28,7 @@ from src.infra.db.repos.rule_repo import PgRuleRepo
 from src.infra.db.repos.source_document_repo import PgSourceDocumentRepo
 from src.main import create_app
 from tests.api.test_mcp_check_item import DENVER_CAN
+from tests.utils.fakes.unserved_request_log import MemUnservedRequestLog
 from tests.utils.mcp_client import mcp_session
 
 LIMIT = 30
@@ -122,6 +123,8 @@ async def test_rate_limited_calls_leave_every_table_unchanged(
             ),
             today=lambda: date(2026, 12, 14),
             answer_cache=cache,
+            unserved_log=MemUnservedRequestLog(),
+            now=lambda: datetime(2026, 12, 14, 9, 30, tzinfo=UTC),
         )
 
     before = _snapshot(db_session)

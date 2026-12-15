@@ -40,6 +40,7 @@ from tests.utils.fakes.material_alias_search import MemMaterialAliasSearch
 from tests.utils.fakes.material_repo import MemMaterialRepo
 from tests.utils.fakes.rule_repo import MemRuleRepo
 from tests.utils.fakes.source_repo import MemSourceRepo
+from tests.utils.fakes.unserved_request_log import MemUnservedRequestLog
 
 TODAY = date(2026, 12, 14)
 _SLUGS = ("colorado-us", "denver-co-us")
@@ -98,6 +99,8 @@ class _World:
             ),
             today=lambda: today,
             answer_cache=self.cache if cache is None else cache,
+            unserved_log=MemUnservedRequestLog(),
+            now=lambda: datetime(2026, 12, 14, 9, 30, tzinfo=UTC),
         )
 
     def fresh(self, item: str, location: str) -> ItemLookup:

@@ -24,6 +24,7 @@ from src.infra.db.models.source_document import (
     SourceDocumentORM,
     SourceTextVersionORM,
 )
+from src.infra.db.models.unserved_request import UnservedRequestORM
 
 __all__ = [
     "Base",
@@ -43,4 +44,5 @@ __all__ = [
     "CatchAllProposalORM",
     "CatchAllLineORM",
     "SourceTextVersionORM",
+    "UnservedRequestORM",
 ]

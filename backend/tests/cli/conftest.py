@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 # Tables listed in FK-safe truncation order (children before parents).
 _TRUNCATE_TABLES = [
+    "unserved_requests",
     "catch_all_lines",
     "source_text_versions",
     "catch_all_proposals",
