@@ -41,6 +41,9 @@ MCP_PATH = "/mcp"
 # Lookups one client address may make per window (D26).
 RATE_LIMIT = 30
 RATE_WINDOW_SECONDS = 60
+# All callers together, so a shared or missing address cannot take the
+# tool down for everyone, nor many addresses overload it.
+GLOBAL_RATE_LIMIT = 600
 
 
 class ItemLookUp(Protocol):
@@ -71,8 +74,11 @@ class RateLimit:
         limit: int = RATE_LIMIT,
         window_seconds: int = RATE_WINDOW_SECONDS,
         clock: Callable[[], float] = time.monotonic,
+        global_limit: int = GLOBAL_RATE_LIMIT,
     ) -> None:
         self.limit: int = limit
+        self._global_limit: int = global_limit
+        self._all_calls: deque[float] = deque()
         self.window_seconds: int = window_seconds
         self._clock: Callable[[], float] = clock
         self._calls: dict[str, deque[float]] = {}
@@ -90,13 +96,21 @@ class RateLimit:
             calls = self._calls.setdefault(client, deque())
             while calls and calls[0] <= cutoff:
                 _ = calls.popleft()
-            if len(calls) >= self.limit:
+            while self._all_calls and self._all_calls[0] <= cutoff:
+                _ = self._all_calls.popleft()
+            if (
+                len(calls) >= self.limit
+                or len(self._all_calls) >= self._global_limit
+            ):
                 return False
             calls.append(now)
+            self._all_calls.append(now)
             return True
 
 
-def build_mcp_server(look_up: LookUpProvider) -> FastMCP:
+def build_mcp_server(
+    look_up: LookUpProvider, client_ip_header: str = ""
+) -> FastMCP:
     server = FastMCP(
         name="recyclable",
         stateless_http=True,
@@ -118,7 +132,8 @@ def build_mcp_server(look_up: LookUpProvider) -> FastMCP:
         ctx: Context[ServerSession, object, Request],
         provider: str | None = None,
     ) -> CallToolResult:
-        if not rate_limit.allow(_client(ctx)):
+        request = ctx.request_context.request
+        if not rate_limit.allow(client_key(request, client_ip_header)):
             logger.info("check_item: rate_limited")
             return _result(
                 RateLimitedWire(
@@ -164,12 +179,18 @@ def build_mcp_server(look_up: LookUpProvider) -> FastMCP:
     return server
 
 
-def _client(ctx: Context[ServerSession, object, Request]) -> str:
-    """The caller's address; calls with none share one window."""
-    request = ctx.request_context.request
-    if request is None or request.client is None:
+def client_key(request: Request | None, client_ip_header: str) -> str:
+    """The caller's address: the edge's header when one is configured
+    and set, else the socket peer. Headers a caller can write, such as
+    X-Forwarded-For, are never read. Calls with no address share one
+    window."""
+    if request is None:
         return ""
-    return request.client.host
+    if client_ip_header:
+        edge = request.headers.get(client_ip_header, "").strip()
+        if edge:
+            return edge
+    return "" if request.client is None else request.client.host
 
 
 def _look_up(

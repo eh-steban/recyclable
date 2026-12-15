@@ -111,7 +111,10 @@ type CachedLookUpProvider = Callable[
 
 
 def create_app(
-    *, admin_enabled: bool, look_up: CachedLookUpProvider = open_look_up_item
+    *,
+    admin_enabled: bool,
+    look_up: CachedLookUpProvider = open_look_up_item,
+    client_ip_header: str = settings.client_ip_header,
 ) -> FastAPI:
     """Build the app; the admin routes exist only when `admin_enabled`
     (INV-AUTH-003, INV-AUTH-001, TR-12). The MCP server at /mcp (D57)
@@ -122,7 +125,7 @@ def create_app(
     def cached_look_up() -> AbstractContextManager[ItemLookUp]:
         return look_up(answer_cache)
 
-    mcp = build_mcp_server(cached_look_up)
+    mcp = build_mcp_server(cached_look_up, client_ip_header)
     mcp_app = mcp.streamable_http_app()
     built = FastAPI(
         title="Recyclable Backend",

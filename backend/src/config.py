@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     # Mounts the admin routes; only the local compose stack sets it
     # (INV-AUTH-003, D16).
     admin_enabled: bool = False
+    # The header the hosting edge sets to the caller's address and
+    # overwrites on every request (Railway: X-Real-IP). Empty keys the
+    # MCP rate limit on the socket peer, as in local dev.
+    client_ip_header: str = ""
 
 
 settings = Settings()

@@ -10,9 +10,10 @@ from mcp import ClientSession
 from mcp.types import CallToolResult
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
+from starlette.requests import Request
 
 from src.api.deps import get_place_directory
-from src.api.mcp.server import RateLimit
+from src.api.mcp.server import RateLimit, client_key
 from src.application.answer_cache import AnswerCache
 from src.application.look_up_item import LookUpItem
 from src.domain.knowledge_base.material_normalizer import (
@@ -145,3 +146,48 @@ def test_call_after_the_window_passes_is_allowed_again() -> None:
     now[0] = 60.0
 
     assert limit.allow(CALLER) is True
+
+
+def _request(headers: dict[str, str], peer: str = "10.1.2.3") -> Request:
+    return Request(
+        {
+            "type": "http",
+            "headers": [
+                (k.lower().encode(), v.encode()) for k, v in headers.items()
+            ],
+            "client": (peer, 443),
+        }
+    )
+
+
+def test_edge_header_names_the_caller_when_configured() -> None:
+    request = _request({"X-Real-IP": "203.0.113.7"})
+
+    assert client_key(request, "X-Real-IP") == "203.0.113.7"
+
+
+def test_caller_headers_are_ignored_when_no_edge_header_is_configured() -> None:
+    request = _request(
+        {"X-Real-IP": "203.0.113.7", "X-Forwarded-For": "198.51.100.1"}
+    )
+
+    assert client_key(request, "") == "10.1.2.3"
+
+
+def test_forwarded_for_is_never_read_in_place_of_the_edge_header() -> None:
+    request = _request({"X-Forwarded-For": "198.51.100.1"})
+
+    assert client_key(request, "X-Real-IP") == "10.1.2.3"
+
+
+def test_global_cap_rejects_new_callers_once_reached() -> None:
+    limit = RateLimit(
+        limit=2, window_seconds=60, clock=lambda: 0.0, global_limit=3
+    )
+
+    assert [limit.allow(c) for c in ("a", "b", "c", "d")] == [
+        True,
+        True,
+        True,
+        False,
+    ]
