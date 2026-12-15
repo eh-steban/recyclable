@@ -247,6 +247,7 @@ def test_page_and_lookup_share_deciding_layer_and_disposition(
     page = _page(world, material_slug)
 
     assert isinstance(lookup, AnswerWire), lookup
+    assert page.status == lookup.status
     assert page.deciding_layer == lookup.deciding_layer
     assert page.layers == lookup.layers
 
@@ -340,6 +341,7 @@ def test_refused_answer_shows_no_layers() -> None:
 
     page = _page(world, "tin-can")
 
+    assert page.status == "unknown"
     assert page.deciding_layer is None
     assert page.layers == []
 
@@ -367,5 +369,6 @@ def test_qualified_only_material_states_no_single_answer() -> None:
     page = _page(world, "cardboard")
 
     assert isinstance(lookup, LookupCandidatesWire), lookup
+    assert page.status == "unknown"
     assert page.deciding_layer is None
     assert page.layers == []

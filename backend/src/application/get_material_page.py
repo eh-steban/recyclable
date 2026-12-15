@@ -130,6 +130,7 @@ class GetMaterialPage:
                 warnings=list(rule.warnings),
             ),
             citations=citations,
+            status="unknown" if refused else answer.status,
             deciding_layer=None if refused else answer.deciding_layer,
             layers=[] if refused else layers_to_wire(answer),
         )

@@ -12,6 +12,7 @@ import {
   makeWireRule,
 } from "@/tests/fixtures/materials";
 import { makeWireCitation } from "@/tests/fixtures/citations";
+import { makeWireLayer } from "@/tests/fixtures/answers";
 
 // -- translateMaterialPage ----------------------------------------------------
 
@@ -25,6 +26,9 @@ describe("translateMaterialPage", () => {
       }),
       rule: makeWireRule(),
       citations: [],
+      status: "unknown" as const,
+      deciding_layer: null,
+      layers: [],
     };
     const page = translateMaterialPage(wire);
 
@@ -42,6 +46,9 @@ describe("translateMaterialPage", () => {
         preparation_steps: ["Rinse"],
       }),
       citations: [],
+      status: "unknown" as const,
+      deciding_layer: null,
+      layers: [],
     };
     const page = translateMaterialPage(wire);
 
@@ -56,6 +63,9 @@ describe("translateMaterialPage", () => {
       material: makeWireMaterialDetail(),
       rule: makeWireRule(),
       citations: [makeWireCitation({ quote: "Some quote" })],
+      status: "unknown" as const,
+      deciding_layer: null,
+      layers: [],
     };
     const page = translateMaterialPage(wire);
 
@@ -69,9 +79,43 @@ describe("translateMaterialPage", () => {
       material: makeWireMaterialDetail(),
       rule: makeWireRule(),
       citations: [],
+      status: "unknown" as const,
+      deciding_layer: null,
+      layers: [],
     };
     const page = translateMaterialPage(wire);
     expect(page.citations).toHaveLength(0);
+  });
+});
+
+describe("translateMaterialPage -- layered answer", () => {
+  it("translates the deciding layer and each layer's quote, source and date", () => {
+    const wire = {
+      jurisdiction: makeWireJurisdiction(),
+      material: makeWireMaterialDetail(),
+      rule: makeWireRule(),
+      citations: [],
+      status: "rejected" as const,
+      deciding_layer: "state" as const,
+      layers: [
+        makeWireLayer({
+          layer: "state",
+          quote: "Aluminum is on the statewide list.",
+          date_label: "verified_on",
+          date: "2026-11-02",
+        }),
+      ],
+    };
+    const page = translateMaterialPage(wire);
+
+    expect(page.decidingLayer).toBe("state");
+    expect(page.layers).toHaveLength(1);
+    expect(page.layers[0]).toMatchObject({
+      layer: "state",
+      quote: "Aluminum is on the statewide list.",
+      dateLabel: "verified_on",
+      date: "2026-11-02",
+    });
   });
 });
 
@@ -90,6 +134,9 @@ describe("fetchMaterialPage", () => {
         material: makeWireMaterialDetail(),
         rule: makeWireRule(),
         citations: [],
+        status: "unknown" as const,
+        deciding_layer: null,
+        layers: [],
       },
       error: undefined,
       response: { ok: true, status: 200 },

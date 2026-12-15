@@ -2,17 +2,15 @@ import type {
   Action,
   Candidate,
   ItemAnswer,
-  LayerStatement,
   Lookup,
   Note,
   Refusal,
 } from "@/lib/api";
+import { HEADING, LayerBlock, StatusBadge } from "./layer-statement";
 
 interface AnswerCardProps {
   lookup: Lookup;
 }
-
-const HEADING = "text-sm font-semibold uppercase tracking-wide text-gray-500";
 
 export function AnswerCard({ lookup }: AnswerCardProps) {
   return (
@@ -89,36 +87,6 @@ function ActionBlock({ action }: { action: Action }) {
   );
 }
 
-function LayerBlock({ statement: s }: { statement: LayerStatement }) {
-  const label = s.dateLabel === "effective" ? "Effective" : "Verified on";
-  return (
-    <div className="border-t border-gray-200 pt-4">
-      <h2 className={HEADING}>
-        {s.layer === "state" ? "State" : "Local"}: {s.place.name}
-      </h2>
-      <blockquote
-        className={[
-          "mt-2 border-l-2 border-gray-300 pl-3",
-          "text-sm italic text-gray-600",
-        ].join(" ")}
-      >
-        {s.quote}
-      </blockquote>
-      <p className="mt-1 text-sm">
-        <a
-          href={s.source.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-medium text-blue-600 hover:underline"
-        >
-          {s.source.title}
-        </a>
-      </p>
-      <p className="text-xs text-gray-500">{`${label} ${s.date}`}</p>
-    </div>
-  );
-}
-
 function CandidateList({ candidates }: { candidates: Candidate[] }) {
   return (
     <>
@@ -158,23 +126,6 @@ function Suggestions({ closest }: { closest: string[] }) {
         </>
       )}
     </>
-  );
-}
-
-const STATUS: Record<ItemAnswer["status"], [string, string]> = {
-  accepted: ["Accepted", "bg-green-100 text-green-800"],
-  rejected: ["Not accepted", "bg-red-100 text-red-800"],
-  conditional: ["Conditional", "bg-yellow-100 text-yellow-800"],
-  conflicted: ["Sources disagree", "bg-orange-100 text-orange-800"],
-  not_confirmed: ["Not confirmed", "bg-gray-100 text-gray-700"],
-};
-
-function StatusBadge({ status }: { status: ItemAnswer["status"] }) {
-  const [text, cls] = STATUS[status];
-  return (
-    <span className={`rounded-sm px-2 py-0.5 text-sm font-medium ${cls}`}>
-      {text}
-    </span>
   );
 }
 

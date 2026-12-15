@@ -62,5 +62,6 @@
         'Keep dry -- wet cardboard goes to landfill',
       ]),
     }),
+    'status': <AnswerStatus.ACCEPTED: 'accepted'>,
   })
 # ---

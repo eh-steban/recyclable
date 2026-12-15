@@ -801,6 +801,11 @@ export interface components {
       rule: components["schemas"]["RuleWire"];
       /** Citations */
       citations: components["schemas"]["CitationWire"][];
+      /** Status */
+      status: components["schemas"]["AnswerStatus"] | "unknown";
+      deciding_layer: components["schemas"]["Layer"] | null;
+      /** Layers */
+      layers: components["schemas"]["LayerWire"][];
     };
     /**
      * MaterialSummaryWire
@@ -818,6 +823,9 @@ export interface components {
       /** Needs Preparation */
       needs_preparation: boolean;
       citation: components["schemas"]["CitationWire"];
+      /** Status */
+      status: components["schemas"]["AnswerStatus"] | "unknown";
+      deciding_layer: components["schemas"]["Layer"] | null;
     };
     /** MaterialWire */
     MaterialWire: {

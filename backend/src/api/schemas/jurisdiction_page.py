@@ -87,6 +87,8 @@ class MaterialPageWire(BaseModel):
     material: MaterialDetailWire
     rule: RuleWire
     citations: list[CitationWire]
+    # The layered answer's status, as on the row; "unknown" when refused.
+    status: AnswerStatus | Literal["unknown"]
     deciding_layer: Layer | None
     # Empty when the layered answer is refused.
     layers: list[LayerWire]

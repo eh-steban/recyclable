@@ -21,7 +21,7 @@ type WireCandidate = WireCandidates["candidates"][number];
 
 // -- Presentation-context types -------------------------------------------
 
-type LayerName = Schemas["Layer"];
+export type LayerName = Schemas["Layer"];
 
 interface Place {
   name: string;
@@ -123,7 +123,7 @@ function translateAction(w: WireAction | null): Action | null {
   );
 }
 
-function translateLayer(w: WireLayer): LayerStatement {
+export function translateLayer(w: WireLayer): LayerStatement {
   return {
     layer: w.layer,
     place: w.place,

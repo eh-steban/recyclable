@@ -2577,6 +2577,35 @@
             },
             "type": "array",
             "title": "Citations"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerStatus"
+              },
+              {
+                "type": "string",
+                "const": "unknown"
+              }
+            ],
+            "title": "Status"
+          },
+          "deciding_layer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Layer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/LayerWire"
+            },
+            "type": "array",
+            "title": "Layers"
           }
         },
         "type": "object",
@@ -2584,7 +2613,10 @@
           "jurisdiction",
           "material",
           "rule",
-          "citations"
+          "citations",
+          "status",
+          "deciding_layer",
+          "layers"
         ],
         "title": "MaterialPageWire",
         "description": "Response body for GET /pages/jurisdiction/{j}/material/{m}."
@@ -2613,6 +2645,28 @@
           },
           "citation": {
             "$ref": "#/components/schemas/CitationWire"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerStatus"
+              },
+              {
+                "type": "string",
+                "const": "unknown"
+              }
+            ],
+            "title": "Status"
+          },
+          "deciding_layer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Layer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2622,7 +2676,9 @@
           "canonical_name",
           "accepted_status",
           "needs_preparation",
-          "citation"
+          "citation",
+          "status",
+          "deciding_layer"
         ],
         "title": "MaterialSummaryWire",
         "description": "List element in JurisdictionPage.materials."

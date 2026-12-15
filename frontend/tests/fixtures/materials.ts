@@ -20,6 +20,8 @@ export function makeMaterialSummary(
     acceptedStatus: "accepted",
     needsPreparation: false,
     citation: makeCitation({ quote: null }),
+    status: "accepted",
+    decidingLayer: "local",
     ...overrides,
   };
 }
@@ -52,6 +54,9 @@ export function makePage(overrides: Partial<MaterialPage> = {}): MaterialPage {
     material: makeMaterialDetail(),
     rule: makeRule(),
     citations: [makeCitation()],
+    status: "unknown",
+    decidingLayer: null,
+    layers: [],
     ...overrides,
   };
 }
@@ -67,6 +72,8 @@ export function makeWireMaterialSummary(
     accepted_status: "accepted",
     needs_preparation: false,
     citation: makeWireCitation(),
+    status: "accepted",
+    deciding_layer: "local",
     ...overrides,
   };
 }

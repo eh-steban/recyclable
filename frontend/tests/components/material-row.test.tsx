@@ -23,9 +23,19 @@ describe("MaterialRow", () => {
     expect(screen.getByText("Aluminum Cans")).toBeInTheDocument();
   });
 
-  it("renders the accepted_status badge", () => {
+  it("renders the layered status badge", () => {
     render(<MaterialRow material={aluminumCans} href={HREF} />);
-    expect(screen.getByText("accepted")).toBeInTheDocument();
+    expect(screen.getByText("Accepted")).toBeInTheDocument();
+  });
+
+  it("labels the citation as the local rule's source", () => {
+    render(<MaterialRow material={aluminumCans} href={HREF} />);
+    const citationLink = screen.getByRole("link", {
+      name: "Denver Recycling -- What to Recycle",
+    });
+    expect(citationLink.parentElement).toHaveTextContent(
+      "Local rule source: Denver Recycling -- What to Recycle",
+    );
   });
 
   it("renders the material name as a link to the detail page", () => {
@@ -74,12 +84,23 @@ describe("MaterialRow", () => {
     expect(screen.getByText("prep needed")).toBeInTheDocument();
   });
 
+  it("hides the local prep badge when the state rule decides", () => {
+    const stateDecided = {
+      ...aluminumCans,
+      needsPreparation: true,
+      decidingLayer: "state" as const,
+    };
+    render(<MaterialRow material={stateDecided} href={HREF} />);
+    expect(screen.queryByText("prep needed")).not.toBeInTheDocument();
+  });
+
   it("renders rejected status with correct badge text", () => {
     const rejectedMaterial = {
       ...aluminumCans,
       canonicalName: "Plastic Bags",
       slug: "plastic-bags",
       acceptedStatus: "rejected",
+      status: "rejected" as const,
     };
     render(
       <MaterialRow
@@ -87,7 +108,7 @@ describe("MaterialRow", () => {
         href="/recycling/colorado/denver/plastic-bags"
       />,
     );
-    expect(screen.getByText("rejected")).toBeInTheDocument();
+    expect(screen.getByText("Not accepted")).toBeInTheDocument();
     expect(screen.getByText("Plastic Bags")).toBeInTheDocument();
   });
 
@@ -97,6 +118,7 @@ describe("MaterialRow", () => {
       canonicalName: "Motor Oil",
       slug: "motor-oil",
       acceptedStatus: "conditional",
+      status: "conditional" as const,
     };
     render(
       <MaterialRow
@@ -104,7 +126,66 @@ describe("MaterialRow", () => {
         href="/recycling/colorado/denver/motor-oil"
       />,
     );
-    expect(screen.getByText("conditional")).toBeInTheDocument();
+    expect(screen.getByText("Conditional")).toBeInTheDocument();
     expect(screen.getByText("Motor Oil")).toBeInTheDocument();
+  });
+});
+
+describe("MaterialRow -- layered status", () => {
+  it("shows the status the layered answer gives", () => {
+    render(
+      <MaterialRow
+        material={{
+          ...aluminumCans,
+          status: "conflicted",
+          decidingLayer: null,
+        }}
+        href={HREF}
+      />,
+    );
+    expect(screen.getByText("Sources disagree")).toBeInTheDocument();
+  });
+
+  it("names the deciding layer", () => {
+    render(
+      <MaterialRow
+        material={{
+          ...aluminumCans,
+          status: "rejected",
+          decidingLayer: "state",
+        }}
+        href={HREF}
+      />,
+    );
+    expect(screen.getByText("Not accepted")).toBeInTheDocument();
+    expect(screen.getByText("State rule decides")).toBeInTheDocument();
+  });
+
+  it("shows no single status for an unknown answer", () => {
+    render(
+      <MaterialRow
+        material={{ ...aluminumCans, status: "unknown", decidingLayer: null }}
+        href={HREF}
+      />,
+    );
+    expect(screen.getByText("No single answer")).toBeInTheDocument();
+    expect(screen.queryByText(/rule decides/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^accepted$/i)).not.toBeInTheDocument();
+  });
+
+  it("shows only the layered verdict when the local rule disagrees", () => {
+    render(
+      <MaterialRow
+        material={{
+          ...aluminumCans,
+          acceptedStatus: "accepted",
+          status: "rejected",
+          decidingLayer: "state",
+        }}
+        href={HREF}
+      />,
+    );
+    expect(screen.getByText("Not accepted")).toBeInTheDocument();
+    expect(screen.queryByText(/^accepted$/i)).not.toBeInTheDocument();
   });
 });

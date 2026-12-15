@@ -11,6 +11,7 @@ import type { components } from "./types";
 import { apiClient } from "./client";
 import { type Citation, translateCitation } from "./citation";
 import { type Jurisdiction, translateJurisdiction } from "./jurisdiction";
+import { type LayerName, type LayerStatement, translateLayer } from "./lookup";
 
 type WireMaterialDetail = components["schemas"]["MaterialDetailWire"];
 type WireRule = components["schemas"]["RuleWire"];
@@ -37,6 +38,11 @@ export interface MaterialPage {
   material: MaterialDetail;
   rule: Rule;
   citations: Citation[];
+  /** The layered answer's status, as on the material's row. */
+  status: WireMaterialPage["status"];
+  decidingLayer: LayerName | null;
+  /** Empty when the layered answer is refused or split by qualifier. */
+  layers: LayerStatement[];
 }
 
 // -- Translation functions ----------------------------------------------------
@@ -65,6 +71,9 @@ export function translateMaterialPage(w: WireMaterialPage): MaterialPage {
     material: translateMaterialDetail(w.material),
     rule: translateRule(w.rule),
     citations: w.citations.map(translateCitation),
+    status: w.status,
+    decidingLayer: w.deciding_layer,
+    layers: w.layers.map(translateLayer),
   };
 }
 
