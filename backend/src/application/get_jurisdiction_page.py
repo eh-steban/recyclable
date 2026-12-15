@@ -15,7 +15,7 @@ MaterialSummary selection:
 import logging
 from typing import final
 
-from src.api.schemas.answer import CitationWire
+from src.api.schemas.common import CitationWire
 from src.api.schemas.jurisdiction_page import (
     JurisdictionPageWire,
     JurisdictionWire,

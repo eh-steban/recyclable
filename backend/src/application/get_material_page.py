@@ -8,7 +8,7 @@ Superseded rules excluded via RuleRepo.find_for() (INV-AUTH-002).
 import logging
 from typing import final
 
-from src.api.schemas.answer import CitationWire
+from src.api.schemas.common import CitationWire
 from src.api.schemas.jurisdiction_page import (
     JurisdictionWire,
     MaterialDetailWire,

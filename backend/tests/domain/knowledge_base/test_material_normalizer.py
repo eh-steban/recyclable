@@ -21,6 +21,7 @@ import uuid
 
 import pytest
 
+from src.domain.knowledge_base.jurisdiction import JurisdictionId
 from src.domain.knowledge_base.material import (
     Material,
     MaterialAlias,
@@ -49,6 +50,7 @@ from tests.utils.fakes.rule_repo import MemRuleRepo
 _MAT_A_ID = MaterialId(uuid.uuid4())
 _MAT_B_ID = MaterialId(uuid.uuid4())
 _MAT_C_ID = MaterialId(uuid.uuid4())
+_PLACE = JurisdictionId(uuid.uuid4())
 
 
 # ---------------------------------------------------------------------------
@@ -65,14 +67,22 @@ def _mat(material_id: MaterialId, name: str = "Test") -> Material:
     )
 
 
+def _on_place(materials: list[Material]) -> MemMaterialRepo:
+    """The materials, each with a rule on _PLACE."""
+    rules = MemRuleRepo()
+    repo = MemMaterialRepo(rules)
+    for material in materials:
+        repo.save(material)
+        rules.save(make_rule(jurisdiction_id=_PLACE, material_id=material.id))
+    return repo
+
+
 def _build_service(
     rows: list[tuple[MaterialId, float]],
     materials: list[Material],
 ) -> MaterialNormalizerService:
     """Assemble a MaterialNormalizerService with in-memory ports."""
-    repo = MemMaterialRepo()
-    for mat in materials:
-        repo.save(mat)
+    repo = _on_place(materials)
     return MaterialNormalizerService(
         alias_search=MemMaterialAliasSearch(rows), material_lookup=repo
     )
@@ -94,7 +104,7 @@ class TestTrigramResolved:
             materials=[mat_a],
         )
 
-        result = svc.normalize("cardboard")
+        result = svc.normalize("cardboard", _PLACE)
 
         assert isinstance(result, Resolved)
         assert result.material == mat_a
@@ -109,7 +119,7 @@ class TestTrigramResolved:
             materials=[mat_a, mat_b],
         )
 
-        result = svc.normalize("cardboard")
+        result = svc.normalize("cardboard", _PLACE)
 
         assert isinstance(result, Resolved)
         assert result.material == mat_a
@@ -125,7 +135,7 @@ class TestTrigramResolved:
             materials=[mat_a, mat_b],
         )
 
-        result = svc.normalize("glass")
+        result = svc.normalize("glass", _PLACE)
 
         assert isinstance(result, Resolved)
         assert result.material == mat_a
@@ -141,7 +151,7 @@ class TestTrigramResolved:
             materials=[mat_a, mat_b],
         )
 
-        result = svc.normalize("plastic")
+        result = svc.normalize("plastic", _PLACE)
 
         assert isinstance(result, Resolved)
 
@@ -164,7 +174,7 @@ class TestTrigramAmbiguous:
             materials=[mat_a, mat_b],
         )
 
-        result = svc.normalize("glas")
+        result = svc.normalize("glas", _PLACE)
 
         assert isinstance(result, Ambiguous)
         assert mat_a in result.candidates
@@ -181,7 +191,7 @@ class TestTrigramAmbiguous:
             materials=[mat_a, mat_b],
         )
 
-        result = svc.normalize("papr")
+        result = svc.normalize("papr", _PLACE)
 
         assert isinstance(result, Ambiguous)
 
@@ -194,7 +204,7 @@ class TestTrigramAmbiguous:
 
         svc = _build_service(rows=rows, materials=materials)
 
-        result = svc.normalize("material")
+        result = svc.normalize("material", _PLACE)
 
         assert isinstance(result, Ambiguous)
         assert len(result.candidates) <= 5
@@ -212,7 +222,7 @@ class TestTrigramMiss:
         """Zero similarity rows is Uncertain with no closest material."""
         svc = _build_service(rows=[], materials=[])
 
-        result = svc.normalize("xyzunknown")
+        result = svc.normalize("xyzunknown", _PLACE)
 
         assert result == Uncertain()
 
@@ -222,7 +232,7 @@ class TestTrigramMiss:
         top_sim = TRIGRAM_SIMILARITY_THRESHOLD - 0.01  # just below
         svc = _build_service(rows=[(_MAT_A_ID, top_sim)], materials=[mat_a])
 
-        result = svc.normalize("foi")
+        result = svc.normalize("foi", _PLACE)
 
         assert result == Uncertain(closest=(mat_a,))
 
@@ -233,7 +243,7 @@ class TestTrigramMiss:
         top_sim = TRIGRAM_SIMILARITY_THRESHOLD - 0.001
         svc = _build_service(rows=[(_MAT_A_ID, top_sim)], materials=[])
 
-        result = svc.normalize("met")
+        result = svc.normalize("met", _PLACE)
 
         assert result == Uncertain()
 
@@ -264,7 +274,7 @@ class TestMultiAliasSameMaterialCollapse:
             materials=[mat_a, mat_b],
         )
 
-        result = svc.normalize("cardboard")
+        result = svc.normalize("cardboard", _PLACE)
 
         # Gap = 0.15 which is exactly at TRIGRAM_SIMILARITY_GAP -> Resolved
         assert isinstance(result, Resolved)
@@ -280,7 +290,7 @@ class TestMultiAliasSameMaterialCollapse:
             materials=[mat_a],
         )
 
-        result = svc.normalize("plastic")
+        result = svc.normalize("plastic", _PLACE)
 
         assert isinstance(result, Resolved)
         assert result.material == mat_a
@@ -307,7 +317,7 @@ class TestTrigramOrphanedAlias:
         )
 
         with caplog.at_level(logging.ERROR):
-            result = svc.normalize("cardboard")
+            result = svc.normalize("cardboard", _PLACE)
 
         assert isinstance(result, Uncertain)
         # ERROR log must surface the orphaned alias
@@ -339,7 +349,7 @@ class TestTrigramAmbiguousFewerThanTwoLoadable:
             materials=[mat_a],
         )
 
-        result = svc.normalize("cardboard")
+        result = svc.normalize("cardboard", _PLACE)
 
         assert isinstance(result, Resolved)
         assert result.material == mat_a
@@ -355,7 +365,7 @@ class TestTrigramAmbiguousFewerThanTwoLoadable:
             materials=[],  # neither alias has a material row
         )
 
-        result = svc.normalize("cardboard")
+        result = svc.normalize("cardboard", _PLACE)
 
         assert isinstance(result, Uncertain)
 
@@ -373,7 +383,7 @@ class TestTrigramAmbiguousFewerThanTwoLoadable:
         )
 
         with caplog.at_level(logging.ERROR):
-            _ = svc.normalize("cardbord")
+            _ = svc.normalize("cardbord", _PLACE)
 
         assert any(
             "orphaned alias" in r.getMessage().lower()
@@ -392,9 +402,7 @@ def _words_service(
     materials: list[Material],
     aliases: tuple[MaterialAlias, ...] = (),
 ) -> MaterialNormalizerService:
-    repo = MemMaterialRepo()
-    for material in materials:
-        repo.save(material)
+    repo = _on_place(materials)
     for alias in aliases:
         repo.save_alias(alias)
     return MaterialNormalizerService(
@@ -406,7 +414,7 @@ def test_misspelling_resolves_to_its_material() -> None:
     can = _mat(_MAT_A_ID, "aluminum can")
     svc = _words_service(rows=[(_MAT_A_ID, 0.8)], materials=[can])
 
-    result = svc.normalize("alumnium can")
+    result = svc.normalize("alumnium can", _PLACE)
 
     assert result == Resolved(material=can)
 
@@ -425,7 +433,7 @@ def test_alias_on_parent_returns_children_as_candidates() -> None:
         aliases=(MaterialAlias(parent.id, "box"),),
     )
 
-    result = svc.normalize("box")
+    result = svc.normalize("box", _PLACE)
 
     assert isinstance(result, Ambiguous)
     assert set(result.candidates) == {pizza, shipping}
@@ -438,7 +446,7 @@ def test_miss_returns_closest_materials() -> None:
         rows=[(_MAT_A_ID, 0.4), (_MAT_B_ID, 0.2)], materials=[foil, film]
     )
 
-    result = svc.normalize("fol")
+    result = svc.normalize("fol", _PLACE)
 
     assert result == Uncertain(closest=(foil, film))
 
@@ -449,8 +457,8 @@ def test_leftover_words_are_returned() -> None:
     gift = MaterialAlias(pizza.id, "soiled gift box", analogy=True)
     svc = _words_service(rows=[], materials=[jar, pizza], aliases=(gift,))
 
-    by_name = svc.normalize("Glass jar lid")
-    by_alias = svc.normalize("my soiled gift box")
+    by_name = svc.normalize("Glass jar lid", _PLACE)
+    by_alias = svc.normalize("my soiled gift box", _PLACE)
 
     assert by_name == Resolved(material=jar, alias=None, leftover=("lid",))
     assert by_alias == Resolved(material=pizza, alias=gift, leftover=("my",))
@@ -484,7 +492,7 @@ def test_misspelling_returns_the_words_its_match_does_not_cover() -> None:
         aliases=(MaterialAlias(can.id, "soda tin"),),
     )
 
-    result = svc.normalize("greasy alumnium cans tin")
+    result = svc.normalize("greasy alumnium cans tin", _PLACE)
 
     assert result == Resolved(material=can, leftover=("greasy", "tin"))
 
@@ -496,8 +504,8 @@ def test_misspelling_leftover_comes_from_the_best_matching_name() -> None:
         rows=[(_MAT_A_ID, 0.72)], materials=[pizza], aliases=(gift,)
     )
 
-    by_name = svc.normalize("soiled piza box")
-    by_alias = svc.normalize("soiled gft box")
+    by_name = svc.normalize("soiled piza box", _PLACE)
+    by_alias = svc.normalize("soiled gft box", _PLACE)
 
     assert by_name == Resolved(material=pizza, leftover=("soiled",))
     assert by_alias == Resolved(material=pizza, alias=gift, leftover=())
@@ -523,8 +531,8 @@ def test_vague_containment_carries_the_leftover() -> None:
         ),
     )
 
-    children = svc.normalize("greasy box")
-    names = svc.normalize("wet jar lid")
+    children = svc.normalize("greasy box", _PLACE)
+    names = svc.normalize("wet jar lid", _PLACE)
 
     assert isinstance(children, Ambiguous)
     assert children.leftover == ("greasy",)
@@ -539,7 +547,7 @@ def test_close_cluster_carries_the_words_no_candidate_covers() -> None:
         rows=[(_MAT_A_ID, 0.72), (_MAT_B_ID, 0.65)], materials=[glass, gloss]
     )
 
-    result = svc.normalize("wet glas")
+    result = svc.normalize("wet glas", _PLACE)
 
     assert isinstance(result, Ambiguous)
     assert result.leftover == ("wet",)

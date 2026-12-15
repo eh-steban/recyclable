@@ -1,4 +1,5 @@
-"""Wire models for the `check_item` MCP tool (contract: item-answer.md v1).
+"""Wire models for the `check_item` MCP tool and POST /lookup (contract:
+item-answer.md v1).
 
 The server writes no prose: statuses, labels and notes are codes, and
 every quote and URL is copied from stored data.
@@ -17,8 +18,7 @@ from src.domain.retrieval.layered_answer import (
     Layer,
 )
 
-# The longest item text the tool takes; INV-LLM-007, the value of /ask's
-# query bound.
+# The longest item text either surface takes (INV-LLM-007).
 MAX_ITEM_LEN = 150
 MAX_LOCATION_LEN = 100
 MAX_PROVIDER_LEN = 100
@@ -245,3 +245,12 @@ class LookupFailedWire(_Wire):
     """The tool's error for an unexpected failure; its detail is only logged."""
 
     error: Literal["lookup_failed"] = "lookup_failed"
+
+
+class LookupRequest(BaseModel):
+    """POST /lookup's body: `check_item`'s arguments. The bounds are
+    checked by the route, so an over-length value is a 400, not a 422."""
+
+    item: str
+    location: str
+    provider: str | None = None

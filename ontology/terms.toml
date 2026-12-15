@@ -248,7 +248,7 @@ what a person asks the assistant: their words, and the jurisdiction they ask abo
 '''
 binds = [
   { kind = "symbol", ref = "backend/src/domain/retrieval/query.py:Query" },
-  { kind = "route", ref = "POST /ask" },
+  { kind = "route", ref = "POST /lookup" },
 ]
 
 [[section.term]]
@@ -302,7 +302,7 @@ definition = '''
 the check that every claim in an answer is backed by a rule and cites its source, before the answer reaches a person.
 '''
 binds = [
-  { kind = "symbol", ref = "backend/src/domain/retrieval/grounding_validator.py:GroundingValidator" },
+  { kind = "symbol", ref = "backend/src/domain/retrieval/check_grounding.py:check_grounding" },
 ]
 
 [[section.term]]

@@ -87,16 +87,12 @@ class MaterialNormalizerService:
         self._material_lookup = material_lookup
 
     def normalize(
-        self, query_text: str, place: JurisdictionId | None = None
+        self, query_text: str, place: JurisdictionId
     ) -> NormalizationResult:
-        """Return Resolved | Ambiguous | Uncertain for query_text; given a
-        place, only its materials are matched (D56)."""
+        """Return Resolved | Ambiguous | Uncertain for query_text; only the
+        place's materials are matched (D56)."""
         logger.debug("MaterialNormalizer.normalize: query=%r", query_text)
-        materials = (
-            self._material_lookup.all_materials()
-            if place is None
-            else self._material_lookup.find_on_place(place)
-        )
+        materials = self._material_lookup.find_on_place(place)
         words = words_of(query_text)
         result = self._contained(words, materials)
         if result is None:
@@ -150,7 +146,7 @@ class MaterialNormalizerService:
         self,
         query_text: str,
         words: tuple[str, ...],
-        place: JurisdictionId | None,
+        place: JurisdictionId,
     ) -> NormalizationResult:
         per_material_scores = self._alias_search.search(query_text, place)
         top_sim = per_material_scores[0][1] if per_material_scores else 0.0
@@ -301,5 +297,5 @@ class MaterialNormalizer(Protocol):
     """
 
     def normalize(
-        self, query_text: str, place: JurisdictionId | None = None
+        self, query_text: str, place: JurisdictionId
     ) -> NormalizationResult: ...

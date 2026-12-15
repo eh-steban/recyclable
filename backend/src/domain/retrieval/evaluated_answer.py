@@ -1,7 +1,7 @@
 """EvaluatedAnswer and NoEvaluation Values.
 
-These are the two top-level outcomes of the RetrievalService.
-The application layer maps them to the wire Answer shape.
+EvaluatedAnswer is what the answer audit record stores (D70);
+NoEvaluation is also the item lookup's refusal, with its reason.
 """
 
 from dataclasses import dataclass, field

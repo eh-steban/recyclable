@@ -5,7 +5,7 @@ Shapes per private/specs/contracts/jurisdiction-page.md.
 
 from pydantic import BaseModel
 
-from src.api.schemas.answer import CitationWire
+from src.api.schemas.common import CitationWire
 
 # ---------------------------------------------------------------------------
 # Shared types

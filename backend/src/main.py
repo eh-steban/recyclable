@@ -38,7 +38,7 @@ from src.api.deps import get_place_directory, open_look_up_item
 from src.api.mcp.server import ItemLookUp, build_mcp_server
 from src.api.routes.admin import AdminRequestError, admin_error_response
 from src.api.routes.admin import router as admin_router
-from src.api.routes.ask import router as ask_router
+from src.api.routes.lookup import build_lookup_router
 from src.api.routes.pages import router as pages_router
 from src.application.answer_cache import AnswerCache
 from src.config import settings
@@ -114,10 +114,15 @@ def create_app(
     *, admin_enabled: bool, look_up: CachedLookUpProvider = open_look_up_item
 ) -> FastAPI:
     """Build the app; the admin routes exist only when `admin_enabled`
-    (INV-AUTH-003, INV-AUTH-001, TR-12). The MCP server sits at /mcp
-    (D57), answering with `look_up`, given the app's one answer cache."""
+    (INV-AUTH-003, INV-AUTH-001, TR-12). The MCP server at /mcp (D57)
+    and POST /lookup both answer with `look_up`, given the app's one
+    answer cache."""
     answer_cache = AnswerCache()
-    mcp = build_mcp_server(lambda: look_up(answer_cache))
+
+    def cached_look_up() -> AbstractContextManager[ItemLookUp]:
+        return look_up(answer_cache)
+
+    mcp = build_mcp_server(cached_look_up)
     mcp_app = mcp.streamable_http_app()
     built = FastAPI(
         title="Recyclable Backend",
@@ -128,7 +133,7 @@ def create_app(
     built.state.mcp_server = mcp
     built.state.answer_cache = answer_cache
     built.router.routes.extend(mcp_app.routes)
-    built.include_router(ask_router)
+    built.include_router(build_lookup_router(cached_look_up))
     built.include_router(pages_router)
     if admin_enabled:
         built.include_router(admin_router)
