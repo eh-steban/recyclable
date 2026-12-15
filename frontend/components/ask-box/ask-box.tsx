@@ -1,29 +1,29 @@
 "use client";
 
 import { useState, type SubmitEvent } from "react";
-import { submitAsk } from "@/app/ask/actions";
+import { submitLookup } from "@/app/ask/actions";
 import { AnswerCard } from "@/components/answer-card";
-import type { Answer } from "@/lib/api";
+import type { Lookup } from "@/lib/api";
 
 export function AskBox() {
   const [location, setLocation] = useState("");
-  const [query, setQuery] = useState("");
+  const [item, setItem] = useState("");
   const [loading, setLoading] = useState(false);
-  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [lookup, setLookup] = useState<Lookup | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
-    setAnswer(null);
+    setLookup(null);
     setErrorMsg(null);
 
-    const result = await submitAsk({ query, location });
+    const result = await submitLookup({ item, location });
 
     setLoading(false);
 
     if (result.ok) {
-      setAnswer(result.answer);
+      setLookup(result.lookup);
     } else {
       setErrorMsg("Something went wrong, please try again.");
     }
@@ -37,14 +37,15 @@ export function AskBox() {
             htmlFor="ask-location"
             className="block text-sm font-medium text-gray-700"
           >
-            City
+            City or ZIP
           </label>
           <input
             id="ask-location"
             type="text"
             value={location}
             onChange={(e) => setLocation(e.target.value)}
-            placeholder="City (Denver supported)"
+            placeholder="Colorado city or ZIP"
+            maxLength={100}
             required
             className={[
               "mt-1 block w-full rounded-md border border-gray-300 px-3 py-2",
@@ -56,18 +57,19 @@ export function AskBox() {
 
         <div>
           <label
-            htmlFor="ask-query"
+            htmlFor="ask-item"
             className="block text-sm font-medium text-gray-700"
           >
-            Question
+            Item
           </label>
-          <textarea
-            id="ask-query"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="e.g. Can I recycle cardboard in Denver?"
+          <input
+            id="ask-item"
+            type="text"
+            value={item}
+            onChange={(e) => setItem(e.target.value)}
+            placeholder="e.g. aluminum can"
+            maxLength={150}
             required
-            rows={3}
             className={[
               "mt-1 block w-full rounded-md border border-gray-300 px-3 py-2",
               "text-sm shadow-xs focus:border-blue-500 focus:outline-hidden",
@@ -101,9 +103,9 @@ export function AskBox() {
         </p>
       )}
 
-      {answer && (
+      {lookup && (
         <div className="mt-8">
-          <AnswerCard answer={answer} />
+          <AnswerCard lookup={lookup} />
         </div>
       )}
     </div>

@@ -5,16 +5,15 @@
     "version": "0.1.0"
   },
   "paths": {
-    "/ask": {
+    "/lookup": {
       "post": {
-        "summary": "Ask",
-        "description": "Answer a recycling question grounded in jurisdiction rules.\n\nReturns HTTP 200 for all retrieval outcomes including refusals.\nReturns HTTP 400 with error='query_too_long' when query exceeds\n150 characters.",
-        "operationId": "ask_ask_post",
+        "summary": "Lookup",
+        "operationId": "lookup_lookup_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AskRequest"
+                "$ref": "#/components/schemas/LookupRequest"
               }
             }
           },
@@ -26,13 +25,40 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Answer"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AnswerWire"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LookupCandidatesWire"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlaceCandidatesWire"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NotFoundWire"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RefusalWire"
+                    }
+                  ],
+                  "title": "Response Lookup Lookup Post",
+                  "discriminator": {
+                    "propertyName": "kind",
+                    "mapping": {
+                      "answer": "#/components/schemas/AnswerWire",
+                      "candidates": "#/components/schemas/LookupCandidatesWire",
+                      "place_candidates": "#/components/schemas/PlaceCandidatesWire",
+                      "not_found": "#/components/schemas/NotFoundWire",
+                      "refusal": "#/components/schemas/RefusalWire"
+                    }
+                  }
                 }
               }
             }
           },
           "400": {
-            "description": "query_too_long -- query exceeds 150 characters",
+            "description": "item_too_long, location_too_long or provider_too_long",
             "content": {
               "application/json": {
                 "schema": {
@@ -47,6 +73,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "lookup_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -1104,6 +1140,36 @@
   },
   "components": {
     "schemas": {
+      "ActionWire": {
+        "properties": {
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "recycling",
+              "drop-off",
+              "compost",
+              "trash",
+              "hazardous waste",
+              "donation"
+            ],
+            "title": "Disposition"
+          },
+          "preparation_steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Preparation Steps"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "disposition",
+          "preparation_steps"
+        ],
+        "title": "ActionWire"
+      },
       "AdminErrorWire": {
         "properties": {
           "error": {
@@ -1200,115 +1266,262 @@
         ],
         "title": "AliasProposalWire"
       },
-      "Answer": {
+      "AnswerBodyWire": {
         "properties": {
-          "audit_record_id": {
+          "kind": {
             "type": "string",
-            "title": "Audit Record Id"
+            "const": "answer",
+            "title": "Kind",
+            "default": "answer"
           },
-          "citations": {
-            "items": {
-              "$ref": "#/components/schemas/CitationWire"
-            },
-            "type": "array",
-            "title": "Citations"
+          "place": {
+            "$ref": "#/components/schemas/PlaceWire"
           },
-          "clarifying_question": {
+          "status": {
+            "$ref": "#/components/schemas/AnswerStatus"
+          },
+          "deciding_layer": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/Layer"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Clarifying Question"
+            ]
           },
-          "confidence": {
-            "type": "string",
-            "title": "Confidence"
-          },
-          "do_not_do": {
+          "layers": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/LayerWire"
             },
             "type": "array",
-            "title": "Do Not Do"
+            "title": "Layers"
           },
-          "dropoff_options": {
-            "items": {
-              "$ref": "#/components/schemas/FacilityWire"
-            },
-            "type": "array",
-            "title": "Dropoff Options"
-          },
-          "jurisdiction": {
-            "$ref": "#/components/schemas/JurisdictionRefWire"
-          },
-          "preparation_steps": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Preparation Steps"
-          },
-          "recommended_action": {
-            "type": "string",
-            "title": "Recommended Action"
-          },
-          "refusal_reason": {
+          "action": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/ActionWire"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Refusal Reason"
+            ]
           },
-          "short_answer": {
-            "type": "string",
-            "title": "Short Answer"
+          "notes": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NotConfirmedNote"
+                },
+                {
+                  "$ref": "#/components/schemas/StateRequiresCollectionNote"
+                },
+                {
+                  "$ref": "#/components/schemas/CityHelpNote"
+                },
+                {
+                  "$ref": "#/components/schemas/TiebreakFollowedNote"
+                },
+                {
+                  "$ref": "#/components/schemas/OptionsNote"
+                },
+                {
+                  "$ref": "#/components/schemas/UnverifiedWordNote"
+                },
+                {
+                  "$ref": "#/components/schemas/BasisNote"
+                },
+                {
+                  "$ref": "#/components/schemas/ProgramMayDifferNote"
+                },
+                {
+                  "$ref": "#/components/schemas/LeftToCityNote"
+                },
+                {
+                  "$ref": "#/components/schemas/HaulerMayDifferNote"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "basis": "#/components/schemas/BasisNote",
+                  "city_help": "#/components/schemas/CityHelpNote",
+                  "hauler_may_differ": "#/components/schemas/HaulerMayDifferNote",
+                  "left_to_city": "#/components/schemas/LeftToCityNote",
+                  "not_confirmed": "#/components/schemas/NotConfirmedNote",
+                  "options": "#/components/schemas/OptionsNote",
+                  "program_may_differ": "#/components/schemas/ProgramMayDifferNote",
+                  "state_requires_collection": "#/components/schemas/StateRequiresCollectionNote",
+                  "tiebreak_followed": "#/components/schemas/TiebreakFollowedNote",
+                  "unverified_word": "#/components/schemas/UnverifiedWordNote"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "changed": {
+            "type": "null",
+            "title": "Changed"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "audit_record_id",
-          "citations",
-          "clarifying_question",
-          "confidence",
-          "do_not_do",
-          "dropoff_options",
-          "jurisdiction",
-          "preparation_steps",
-          "recommended_action",
-          "refusal_reason",
-          "short_answer"
+          "place",
+          "status",
+          "deciding_layer",
+          "layers",
+          "action",
+          "notes"
         ],
-        "title": "Answer",
-        "description": "POST /ask response body per answer.md § Response.\n\nHTTP 200 for all retrieval outcomes including refusals."
+        "title": "AnswerBodyWire",
+        "description": "An answer, without its reading: a candidate's own answer."
       },
-      "AskRequest": {
+      "AnswerStatus": {
+        "type": "string",
+        "enum": [
+          "accepted",
+          "rejected",
+          "conditional",
+          "conflicted",
+          "not_confirmed"
+        ],
+        "title": "AnswerStatus"
+      },
+      "AnswerWire": {
         "properties": {
-          "query": {
+          "kind": {
             "type": "string",
-            "title": "Query",
-            "description": "Free-text user question, max 150 chars"
+            "const": "answer",
+            "title": "Kind",
+            "default": "answer"
           },
-          "location": {
-            "type": "string",
-            "title": "Location",
-            "description": "City name, 'Denver, CO', or ZIP"
+          "place": {
+            "$ref": "#/components/schemas/PlaceWire"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AnswerStatus"
+          },
+          "deciding_layer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Layer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/LayerWire"
+            },
+            "type": "array",
+            "title": "Layers"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NotConfirmedNote"
+                },
+                {
+                  "$ref": "#/components/schemas/StateRequiresCollectionNote"
+                },
+                {
+                  "$ref": "#/components/schemas/CityHelpNote"
+                },
+                {
+                  "$ref": "#/components/schemas/TiebreakFollowedNote"
+                },
+                {
+                  "$ref": "#/components/schemas/OptionsNote"
+                },
+                {
+                  "$ref": "#/components/schemas/UnverifiedWordNote"
+                },
+                {
+                  "$ref": "#/components/schemas/BasisNote"
+                },
+                {
+                  "$ref": "#/components/schemas/ProgramMayDifferNote"
+                },
+                {
+                  "$ref": "#/components/schemas/LeftToCityNote"
+                },
+                {
+                  "$ref": "#/components/schemas/HaulerMayDifferNote"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "basis": "#/components/schemas/BasisNote",
+                  "city_help": "#/components/schemas/CityHelpNote",
+                  "hauler_may_differ": "#/components/schemas/HaulerMayDifferNote",
+                  "left_to_city": "#/components/schemas/LeftToCityNote",
+                  "not_confirmed": "#/components/schemas/NotConfirmedNote",
+                  "options": "#/components/schemas/OptionsNote",
+                  "program_may_differ": "#/components/schemas/ProgramMayDifferNote",
+                  "state_requires_collection": "#/components/schemas/StateRequiresCollectionNote",
+                  "tiebreak_followed": "#/components/schemas/TiebreakFollowedNote",
+                  "unverified_word": "#/components/schemas/UnverifiedWordNote"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "changed": {
+            "type": "null",
+            "title": "Changed"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/ReadingWire"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "query",
-          "location"
+          "place",
+          "status",
+          "deciding_layer",
+          "layers",
+          "action",
+          "notes",
+          "reading"
         ],
-        "title": "AskRequest",
-        "description": "POST /ask request body per answer.md § Request."
+        "title": "AnswerWire"
+      },
+      "BasisNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "basis",
+            "title": "Code",
+            "default": "basis"
+          },
+          "material": {
+            "$ref": "#/components/schemas/MaterialWire"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "material"
+        ],
+        "title": "BasisNote"
       },
       "BatchApprovalWire": {
         "properties": {
@@ -1815,7 +2028,35 @@
           "url"
         ],
         "title": "CitationWire",
-        "description": "A source citation in the wire response.\n\nquote is optional -- omitted when no source quote is available.\nPer answer.md § Citation."
+        "description": "A source citation; `quote` is omitted when no quote is held."
+      },
+      "CityHelpNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "city_help",
+            "title": "Code",
+            "default": "city_help"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "CityHelpNote"
+      },
+      "DateLabel": {
+        "type": "string",
+        "enum": [
+          "effective",
+          "verified_on"
+        ],
+        "title": "DateLabel"
       },
       "ErrorEnvelope": {
         "properties": {
@@ -1829,31 +2070,7 @@
           "error"
         ],
         "title": "ErrorEnvelope",
-        "description": "Typed error envelope for application-level errors.\n\nAll non-2xx application errors use this shape:\n  { \"error\": \"<machine_code>\" }\n\nKnown codes per answer.md § Known error codes:\n  query_too_long  -- 400, POST /ask, query > 150 chars\n  not_found       -- 404, page routes, slug miss\n  internal_error  -- 500, all routes, unhandled server error"
-      },
-      "FacilityWire": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "address": {
-            "type": "string",
-            "title": "Address"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "address"
-        ],
-        "title": "FacilityWire",
-        "description": "A dropoff facility.\n\nAlways [] in Step 2. Shape defined so consumers can type the\nfield ahead of Step 3."
+        "description": "The body of every application error: `{ \"error\": \"<code>\" }`."
       },
       "HTTPValidationError": {
         "properties": {
@@ -1867,6 +2084,19 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HaulerMayDifferNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "hauler_may_differ",
+            "title": "Code",
+            "default": "hauler_may_differ"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "HaulerMayDifferNote"
       },
       "JevAnswerWire": {
         "properties": {
@@ -1933,32 +2163,6 @@
         "title": "JurisdictionPageWire",
         "description": "Response body for GET /pages/jurisdiction/{slug}."
       },
-      "JurisdictionRefWire": {
-        "properties": {
-          "id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "JurisdictionRefWire",
-        "description": "A resolved jurisdiction reference. id is always a non-empty UUID."
-      },
       "JurisdictionWire": {
         "properties": {
           "id": {
@@ -1982,6 +2186,136 @@
         ],
         "title": "JurisdictionWire",
         "description": "Jurisdiction shape for SEO pages.\n\nRicher than JurisdictionRefWire from answer.md: includes slug for\nin-page link construction."
+      },
+      "Layer": {
+        "type": "string",
+        "enum": [
+          "state",
+          "local"
+        ],
+        "title": "Layer"
+      },
+      "LayerReadingWire": {
+        "properties": {
+          "layer": {
+            "$ref": "#/components/schemas/Layer"
+          },
+          "material": {
+            "$ref": "#/components/schemas/MaterialWire"
+          },
+          "alias": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alias"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "layer",
+          "material",
+          "alias"
+        ],
+        "title": "LayerReadingWire"
+      },
+      "LayerWire": {
+        "properties": {
+          "layer": {
+            "$ref": "#/components/schemas/Layer"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceWire"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MaterialWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "accepted",
+                  "rejected",
+                  "conditional"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceWire"
+          },
+          "date_label": {
+            "$ref": "#/components/schemas/DateLabel"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "catch_all": {
+            "type": "boolean",
+            "title": "Catch All"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "layer",
+          "place",
+          "material",
+          "status",
+          "quote",
+          "source",
+          "date_label",
+          "date",
+          "catch_all",
+          "action"
+        ],
+        "title": "LayerWire"
+      },
+      "LeftToCityNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "left_to_city",
+            "title": "Code",
+            "default": "left_to_city"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LeftToCityNote"
       },
       "LiveRuleWire": {
         "properties": {
@@ -2097,6 +2431,111 @@
         ],
         "title": "LiveRulesWire"
       },
+      "LookupCandidateWire": {
+        "properties": {
+          "material": {
+            "$ref": "#/components/schemas/MaterialWire"
+          },
+          "qualifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualifier"
+          },
+          "answer": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AnswerBodyWire"
+              },
+              {
+                "$ref": "#/components/schemas/RefusalBodyWire"
+              }
+            ],
+            "title": "Answer",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "answer": "#/components/schemas/AnswerBodyWire",
+                "refusal": "#/components/schemas/RefusalBodyWire"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "material",
+          "qualifier",
+          "answer"
+        ],
+        "title": "LookupCandidateWire"
+      },
+      "LookupCandidatesWire": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "candidates",
+            "title": "Kind",
+            "default": "candidates"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceWire"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/ReadingWire"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/LookupCandidateWire"
+            },
+            "type": "array",
+            "title": "Candidates"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "place",
+          "reading",
+          "candidates"
+        ],
+        "title": "LookupCandidatesWire"
+      },
+      "LookupRequest": {
+        "properties": {
+          "item": {
+            "type": "string",
+            "title": "Item"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item",
+          "location"
+        ],
+        "title": "LookupRequest",
+        "description": "POST /lookup's body: `check_item`'s arguments. The bounds are\nchecked by the route, so an over-length value is a 400, not a 422."
+      },
       "MaterialDetailWire": {
         "properties": {
           "id": {
@@ -2188,6 +2627,101 @@
         "title": "MaterialSummaryWire",
         "description": "List element in JurisdictionPage.materials."
       },
+      "MaterialWire": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "slug"
+        ],
+        "title": "MaterialWire"
+      },
+      "NoEvaluationReason": {
+        "type": "string",
+        "enum": [
+          "out_of_jurisdiction",
+          "no_evidence",
+          "validator_rejected",
+          "llm_rejected",
+          "uncertain_material",
+          "ambiguous_material",
+          "status_not_stated",
+          "incomplete_answer",
+          "uncovered_qualifier",
+          "ambiguous_place"
+        ],
+        "title": "NoEvaluationReason",
+        "description": "Reason the retrieval service could not produce an evaluated answer."
+      },
+      "NotConfirmedNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "not_confirmed",
+            "title": "Code",
+            "default": "not_confirmed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "NotConfirmedNote"
+      },
+      "NotFoundWire": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "not_found",
+            "title": "Kind",
+            "default": "not_found"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/ReadingWire"
+          },
+          "closest": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Closest"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reading",
+          "closest"
+        ],
+        "title": "NotFoundWire"
+      },
+      "OptionsNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "options",
+            "title": "Code",
+            "default": "options"
+          },
+          "layer": {
+            "$ref": "#/components/schemas/Layer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "layer"
+        ],
+        "title": "OptionsNote"
+      },
       "ParentProposalWire": {
         "properties": {
           "id": {
@@ -2218,6 +2752,153 @@
           "state"
         ],
         "title": "ParentProposalWire"
+      },
+      "PlaceCandidatesWire": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "place_candidates",
+            "title": "Kind",
+            "default": "place_candidates"
+          },
+          "reason": {
+            "type": "string",
+            "const": "ambiguous_place",
+            "title": "Reason",
+            "default": "ambiguous_place"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/ReadingWire"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceWire"
+            },
+            "type": "array",
+            "title": "Places"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reading",
+          "places"
+        ],
+        "title": "PlaceCandidatesWire",
+        "description": "A ZIP spanning several places: none is chosen (AC-35, D22)."
+      },
+      "PlaceWire": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "slug"
+        ],
+        "title": "PlaceWire"
+      },
+      "ProgramMayDifferNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "program_may_differ",
+            "title": "Code",
+            "default": "program_may_differ"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ProgramMayDifferNote"
+      },
+      "ReadingWire": {
+        "properties": {
+          "item": {
+            "type": "string",
+            "title": "Item"
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/LayerReadingWire"
+            },
+            "type": "array",
+            "title": "Layers"
+          },
+          "qualifiers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Qualifiers"
+          },
+          "unrecognized": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unrecognized"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item",
+          "layers",
+          "qualifiers",
+          "unrecognized"
+        ],
+        "title": "ReadingWire"
+      },
+      "RefusalBodyWire": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "refusal",
+            "title": "Kind",
+            "default": "refusal"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/NoEvaluationReason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "RefusalBodyWire",
+        "description": "A refusal, without its reading: a candidate's own refusal."
+      },
+      "RefusalWire": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "refusal",
+            "title": "Kind",
+            "default": "refusal"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/NoEvaluationReason"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/ReadingWire"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason",
+          "reading"
+        ],
+        "title": "RefusalWire"
       },
       "RuleCorrectionWire": {
         "properties": {
@@ -2466,6 +3147,46 @@
         "title": "RuleWire",
         "description": "Rule block for the material page.\n\nShaped to the page's use case, not to the full rules row."
       },
+      "SourceWire": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "url"
+        ],
+        "title": "SourceWire"
+      },
+      "StateRequiresCollectionNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "state_requires_collection",
+            "title": "Code",
+            "default": "state_requires_collection"
+          },
+          "by": {
+            "type": "string",
+            "format": "date",
+            "title": "By"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "by"
+        ],
+        "title": "StateRequiresCollectionNote"
+      },
       "StepWire": {
         "properties": {
           "stated_support": {
@@ -2490,6 +3211,51 @@
           "quote"
         ],
         "title": "StepWire"
+      },
+      "TiebreakFollowedNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "tiebreak_followed",
+            "title": "Code",
+            "default": "tiebreak_followed"
+          },
+          "rule": {
+            "type": "string",
+            "const": "safer_step",
+            "title": "Rule",
+            "default": "safer_step"
+          },
+          "layer": {
+            "$ref": "#/components/schemas/Layer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "layer"
+        ],
+        "title": "TiebreakFollowedNote"
+      },
+      "UnverifiedWordNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "unverified_word",
+            "title": "Code",
+            "default": "unverified_word"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "word"
+        ],
+        "title": "UnverifiedWordNote"
       },
       "ValidationError": {
         "properties": {

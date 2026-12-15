@@ -13,14 +13,17 @@ export type { MaterialDetail, MaterialPage, Rule } from "./material";
 export { fetchMaterialPage } from "./material";
 
 export type {
-  Answer,
-  AskInput,
-  AskResult,
-  Facility,
-  JurisdictionRef,
-  UnresolvedJurisdiction,
-} from "./ask";
-export { fetchAsk } from "./ask";
+  Action,
+  Candidate,
+  ItemAnswer,
+  LayerStatement,
+  Lookup,
+  LookupInput,
+  LookupResult,
+  Note,
+  Refusal,
+} from "./lookup";
+export { fetchLookup } from "./lookup";
 
 export type {
   AliasProposal,

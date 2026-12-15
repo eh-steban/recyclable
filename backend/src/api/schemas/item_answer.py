@@ -170,7 +170,7 @@ class RefusalWire(RefusalBodyWire):
     reading: ReadingWire
 
 
-class CandidateWire(_Wire):
+class LookupCandidateWire(_Wire):
     material: MaterialWire
     # Set only on a candidate that is one qualified rule's line (TR-16).
     qualifier: str | None
@@ -179,11 +179,11 @@ class CandidateWire(_Wire):
     ]
 
 
-class CandidatesWire(_Wire):
+class LookupCandidatesWire(_Wire):
     kind: Literal["candidates"] = "candidates"
     place: PlaceWire
     reading: ReadingWire
-    candidates: list[CandidateWire]
+    candidates: list[LookupCandidateWire]
 
 
 class PlaceCandidatesWire(_Wire):
@@ -204,7 +204,7 @@ class NotFoundWire(_Wire):
 
 ItemAnswerWire = Annotated[
     AnswerWire
-    | CandidatesWire
+    | LookupCandidatesWire
     | PlaceCandidatesWire
     | NotFoundWire
     | RefusalWire,

@@ -7,9 +7,9 @@ from pydantic import TypeAdapter
 
 from src.api.schemas.item_answer import (
     AnswerBodyWire,
-    CandidatesWire,
     ItemAnswerWire,
     LayerWire,
+    LookupCandidatesWire,
 )
 from src.domain.retrieval.layered_answer import DISPOSITION_WORDS
 from tests.utils.builders.lookup_world import (
@@ -26,7 +26,7 @@ def _layers(content: object) -> Iterator[LayerWire]:
     wire = _WIRE.validate_python(content)
     bodies = (
         [c.answer for c in wire.candidates]
-        if isinstance(wire, CandidatesWire)
+        if isinstance(wire, LookupCandidatesWire)
         else [wire]
     )
     for body in bodies:

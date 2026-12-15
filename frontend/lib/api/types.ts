@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-  "/ask": {
+  "/lookup": {
     parameters: {
       query?: never;
       header?: never;
@@ -13,15 +13,8 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /**
-     * Ask
-     * @description Answer a recycling question grounded in jurisdiction rules.
-     *
-     *     Returns HTTP 200 for all retrieval outcomes including refusals.
-     *     Returns HTTP 400 with error='query_too_long' when query exceeds
-     *     150 characters.
-     */
-    post: operations["ask_ask_post"];
+    /** Lookup */
+    post: operations["lookup_lookup_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -293,6 +286,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** ActionWire */
+    ActionWire: {
+      /**
+       * Disposition
+       * @enum {string}
+       */
+      disposition:
+        | "recycling"
+        | "drop-off"
+        | "compost"
+        | "trash"
+        | "hazardous waste"
+        | "donation";
+      /** Preparation Steps */
+      preparation_steps: string[];
+    };
     /**
      * AdminErrorWire
      * @description `{"error": code}`; `detail` names the conflicting key.
@@ -344,49 +353,81 @@ export interface components {
       jev_read: components["schemas"]["JevReadWire"] | null;
     };
     /**
-     * Answer
-     * @description POST /ask response body per answer.md § Response.
-     *
-     *     HTTP 200 for all retrieval outcomes including refusals.
+     * AnswerBodyWire
+     * @description An answer, without its reading: a candidate's own answer.
      */
-    Answer: {
-      /** Audit Record Id */
-      audit_record_id: string;
-      /** Citations */
-      citations: components["schemas"]["CitationWire"][];
-      /** Clarifying Question */
-      clarifying_question: string | null;
-      /** Confidence */
-      confidence: string;
-      /** Do Not Do */
-      do_not_do: string[];
-      /** Dropoff Options */
-      dropoff_options: components["schemas"]["FacilityWire"][];
-      jurisdiction: components["schemas"]["JurisdictionRefWire"];
-      /** Preparation Steps */
-      preparation_steps: string[];
-      /** Recommended Action */
-      recommended_action: string;
-      /** Refusal Reason */
-      refusal_reason: string | null;
-      /** Short Answer */
-      short_answer: string;
+    AnswerBodyWire: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "answer";
+      place: components["schemas"]["PlaceWire"];
+      status: components["schemas"]["AnswerStatus"];
+      deciding_layer: components["schemas"]["Layer"] | null;
+      /** Layers */
+      layers: components["schemas"]["LayerWire"][];
+      action: components["schemas"]["ActionWire"] | null;
+      /** Notes */
+      notes: (
+        | components["schemas"]["NotConfirmedNote"]
+        | components["schemas"]["StateRequiresCollectionNote"]
+        | components["schemas"]["CityHelpNote"]
+        | components["schemas"]["TiebreakFollowedNote"]
+        | components["schemas"]["OptionsNote"]
+        | components["schemas"]["UnverifiedWordNote"]
+        | components["schemas"]["BasisNote"]
+        | components["schemas"]["ProgramMayDifferNote"]
+        | components["schemas"]["LeftToCityNote"]
+        | components["schemas"]["HaulerMayDifferNote"]
+      )[];
+      /** Changed */
+      changed?: null;
     };
     /**
-     * AskRequest
-     * @description POST /ask request body per answer.md § Request.
+     * AnswerStatus
+     * @enum {string}
      */
-    AskRequest: {
+    AnswerStatus:
+      "accepted" | "rejected" | "conditional" | "conflicted" | "not_confirmed";
+    /** AnswerWire */
+    AnswerWire: {
       /**
-       * Query
-       * @description Free-text user question, max 150 chars
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
        */
-      query: string;
+      kind: "answer";
+      place: components["schemas"]["PlaceWire"];
+      status: components["schemas"]["AnswerStatus"];
+      deciding_layer: components["schemas"]["Layer"] | null;
+      /** Layers */
+      layers: components["schemas"]["LayerWire"][];
+      action: components["schemas"]["ActionWire"] | null;
+      /** Notes */
+      notes: (
+        | components["schemas"]["NotConfirmedNote"]
+        | components["schemas"]["StateRequiresCollectionNote"]
+        | components["schemas"]["CityHelpNote"]
+        | components["schemas"]["TiebreakFollowedNote"]
+        | components["schemas"]["OptionsNote"]
+        | components["schemas"]["UnverifiedWordNote"]
+        | components["schemas"]["BasisNote"]
+        | components["schemas"]["ProgramMayDifferNote"]
+        | components["schemas"]["LeftToCityNote"]
+        | components["schemas"]["HaulerMayDifferNote"]
+      )[];
+      /** Changed */
+      changed?: null;
+      reading: components["schemas"]["ReadingWire"];
+    };
+    /** BasisNote */
+    BasisNote: {
       /**
-       * Location
-       * @description City name, 'Denver, CO', or ZIP
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
        */
-      location: string;
+      code: "basis";
+      material: components["schemas"]["MaterialWire"];
     };
     /**
      * BatchApprovalWire
@@ -543,10 +584,7 @@ export interface components {
     };
     /**
      * CitationWire
-     * @description A source citation in the wire response.
-     *
-     *     quote is optional -- omitted when no source quote is available.
-     *     Per answer.md § Citation.
+     * @description A source citation; `quote` is omitted when no quote is held.
      */
     CitationWire: {
       /** Title */
@@ -556,41 +594,41 @@ export interface components {
       /** Quote */
       quote?: string | null;
     };
+    /** CityHelpNote */
+    CityHelpNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "city_help";
+      /** Url */
+      url: string;
+    };
+    /**
+     * DateLabel
+     * @enum {string}
+     */
+    DateLabel: "effective" | "verified_on";
     /**
      * ErrorEnvelope
-     * @description Typed error envelope for application-level errors.
-     *
-     *     All non-2xx application errors use this shape:
-     *       { "error": "<machine_code>" }
-     *
-     *     Known codes per answer.md § Known error codes:
-     *       query_too_long  -- 400, POST /ask, query > 150 chars
-     *       not_found       -- 404, page routes, slug miss
-     *       internal_error  -- 500, all routes, unhandled server error
+     * @description The body of every application error: `{ "error": "<code>" }`.
      */
     ErrorEnvelope: {
       /** Error */
       error: string;
     };
-    /**
-     * FacilityWire
-     * @description A dropoff facility.
-     *
-     *     Always [] in Step 2. Shape defined so consumers can type the
-     *     field ahead of Step 3.
-     */
-    FacilityWire: {
-      /** Id */
-      id: string;
-      /** Name */
-      name: string;
-      /** Address */
-      address: string;
-    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][];
+    };
+    /** HaulerMayDifferNote */
+    HaulerMayDifferNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "hauler_may_differ";
     };
     /** JevAnswerWire */
     JevAnswerWire: {
@@ -618,16 +656,6 @@ export interface components {
       materials: components["schemas"]["MaterialSummaryWire"][];
     };
     /**
-     * JurisdictionRefWire
-     * @description A resolved jurisdiction reference. id is always a non-empty UUID.
-     */
-    JurisdictionRefWire: {
-      /** Id */
-      id: string | null;
-      /** Name */
-      name: string;
-    };
-    /**
      * JurisdictionWire
      * @description Jurisdiction shape for SEO pages.
      *
@@ -641,6 +669,46 @@ export interface components {
       name: string;
       /** Slug */
       slug: string;
+    };
+    /**
+     * Layer
+     * @enum {string}
+     */
+    Layer: "state" | "local";
+    /** LayerReadingWire */
+    LayerReadingWire: {
+      layer: components["schemas"]["Layer"];
+      material: components["schemas"]["MaterialWire"];
+      /** Alias */
+      alias: string | null;
+    };
+    /** LayerWire */
+    LayerWire: {
+      layer: components["schemas"]["Layer"];
+      place: components["schemas"]["PlaceWire"];
+      material: components["schemas"]["MaterialWire"] | null;
+      /** Status */
+      status: ("accepted" | "rejected" | "conditional") | null;
+      /** Quote */
+      quote: string;
+      source: components["schemas"]["SourceWire"];
+      date_label: components["schemas"]["DateLabel"];
+      /**
+       * Date
+       * Format: date
+       */
+      date: string;
+      /** Catch All */
+      catch_all: boolean;
+      action: components["schemas"]["ActionWire"] | null;
+    };
+    /** LeftToCityNote */
+    LeftToCityNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "left_to_city";
     };
     /** LiveRuleWire */
     LiveRuleWire: {
@@ -675,6 +743,41 @@ export interface components {
       place: string;
       /** Rules */
       rules: components["schemas"]["LiveRuleWire"][];
+    };
+    /** LookupCandidateWire */
+    LookupCandidateWire: {
+      material: components["schemas"]["MaterialWire"];
+      /** Qualifier */
+      qualifier: string | null;
+      /** Answer */
+      answer:
+        | components["schemas"]["AnswerBodyWire"]
+        | components["schemas"]["RefusalBodyWire"];
+    };
+    /** LookupCandidatesWire */
+    LookupCandidatesWire: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "candidates";
+      place: components["schemas"]["PlaceWire"];
+      reading: components["schemas"]["ReadingWire"];
+      /** Candidates */
+      candidates: components["schemas"]["LookupCandidateWire"][];
+    };
+    /**
+     * LookupRequest
+     * @description POST /lookup's body: `check_item`'s arguments. The bounds are
+     *     checked by the route, so an over-length value is a 400, not a 422.
+     */
+    LookupRequest: {
+      /** Item */
+      item: string;
+      /** Location */
+      location: string;
+      /** Provider */
+      provider?: string | null;
     };
     /**
      * MaterialDetailWire
@@ -716,6 +819,57 @@ export interface components {
       needs_preparation: boolean;
       citation: components["schemas"]["CitationWire"];
     };
+    /** MaterialWire */
+    MaterialWire: {
+      /** Name */
+      name: string;
+      /** Slug */
+      slug: string;
+    };
+    /**
+     * NoEvaluationReason
+     * @description Reason the retrieval service could not produce an evaluated answer.
+     * @enum {string}
+     */
+    NoEvaluationReason:
+      | "out_of_jurisdiction"
+      | "no_evidence"
+      | "validator_rejected"
+      | "llm_rejected"
+      | "uncertain_material"
+      | "ambiguous_material"
+      | "status_not_stated"
+      | "incomplete_answer"
+      | "uncovered_qualifier"
+      | "ambiguous_place";
+    /** NotConfirmedNote */
+    NotConfirmedNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "not_confirmed";
+    };
+    /** NotFoundWire */
+    NotFoundWire: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "not_found";
+      reading: components["schemas"]["ReadingWire"];
+      /** Closest */
+      closest: string[];
+    };
+    /** OptionsNote */
+    OptionsNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "options";
+      layer: components["schemas"]["Layer"];
+    };
     /** ParentProposalWire */
     ParentProposalWire: {
       /** Id */
@@ -726,6 +880,74 @@ export interface components {
       children: string[];
       /** State */
       state: string;
+    };
+    /**
+     * PlaceCandidatesWire
+     * @description A ZIP spanning several places: none is chosen (AC-35, D22).
+     */
+    PlaceCandidatesWire: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "place_candidates";
+      /**
+       * Reason
+       * @default ambiguous_place
+       * @constant
+       */
+      reason: "ambiguous_place";
+      reading: components["schemas"]["ReadingWire"];
+      /** Places */
+      places: components["schemas"]["PlaceWire"][];
+    };
+    /** PlaceWire */
+    PlaceWire: {
+      /** Name */
+      name: string;
+      /** Slug */
+      slug: string;
+    };
+    /** ProgramMayDifferNote */
+    ProgramMayDifferNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "program_may_differ";
+    };
+    /** ReadingWire */
+    ReadingWire: {
+      /** Item */
+      item: string;
+      /** Layers */
+      layers: components["schemas"]["LayerReadingWire"][];
+      /** Qualifiers */
+      qualifiers: string[];
+      /** Unrecognized */
+      unrecognized: string[];
+    };
+    /**
+     * RefusalBodyWire
+     * @description A refusal, without its reading: a candidate's own refusal.
+     */
+    RefusalBodyWire: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "refusal";
+      reason: components["schemas"]["NoEvaluationReason"];
+    };
+    /** RefusalWire */
+    RefusalWire: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "refusal";
+      reason: components["schemas"]["NoEvaluationReason"];
+      reading: components["schemas"]["ReadingWire"];
     };
     /**
      * RuleCorrectionWire
@@ -809,12 +1031,57 @@ export interface components {
       /** Warnings */
       warnings: string[];
     };
+    /** SourceWire */
+    SourceWire: {
+      /** Title */
+      title: string;
+      /** Url */
+      url: string;
+    };
+    /** StateRequiresCollectionNote */
+    StateRequiresCollectionNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "state_requires_collection";
+      /**
+       * By
+       * Format: date
+       */
+      by: string;
+    };
     /** StepWire */
     StepWire: {
       /** Stated Support */
       stated_support: string;
       /** Quote */
       quote: string | null;
+    };
+    /** TiebreakFollowedNote */
+    TiebreakFollowedNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "tiebreak_followed";
+      /**
+       * Rule
+       * @default safer_step
+       * @constant
+       */
+      rule: "safer_step";
+      layer: components["schemas"]["Layer"];
+    };
+    /** UnverifiedWordNote */
+    UnverifiedWordNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "unverified_word";
+      /** Word */
+      word: string;
     };
     /** ValidationError */
     ValidationError: {
@@ -839,7 +1106,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-  ask_ask_post: {
+  lookup_lookup_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -848,7 +1115,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["AskRequest"];
+        "application/json": components["schemas"]["LookupRequest"];
       };
     };
     responses: {
@@ -858,10 +1125,15 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Answer"];
+          "application/json":
+            | components["schemas"]["AnswerWire"]
+            | components["schemas"]["LookupCandidatesWire"]
+            | components["schemas"]["PlaceCandidatesWire"]
+            | components["schemas"]["NotFoundWire"]
+            | components["schemas"]["RefusalWire"];
         };
       };
-      /** @description query_too_long -- query exceeds 150 characters */
+      /** @description item_too_long, location_too_long or provider_too_long */
       400: {
         headers: {
           [name: string]: unknown;
@@ -877,6 +1149,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description lookup_failed */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
         };
       };
     };

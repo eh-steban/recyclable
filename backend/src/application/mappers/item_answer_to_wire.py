@@ -6,13 +6,13 @@ from src.api.schemas.item_answer import (
     AnswerBodyWire,
     AnswerWire,
     BasisNote,
-    CandidatesWire,
-    CandidateWire,
     CityHelpNote,
     HaulerMayDifferNote,
     LayerReadingWire,
     LayerWire,
     LeftToCityNote,
+    LookupCandidatesWire,
+    LookupCandidateWire,
     MaterialWire,
     NotConfirmedNote,
     NoteWire,
@@ -54,7 +54,7 @@ def item_answer_to_wire(
     result: ItemLookup,
 ) -> (
     AnswerWire
-    | CandidatesWire
+    | LookupCandidatesWire
     | PlaceCandidatesWire
     | NotFoundWire
     | RefusalWire
@@ -66,11 +66,11 @@ def item_answer_to_wire(
             reading=reading, places=[_place(p) for p in outcome.places]
         )
     if isinstance(outcome, Candidates):
-        return CandidatesWire(
+        return LookupCandidatesWire(
             place=_place(outcome.place),
             reading=reading,
             candidates=[
-                CandidateWire(
+                LookupCandidateWire(
                     material=_material(c.material),
                     qualifier=c.qualifier,
                     answer=_body(c.outcome),
