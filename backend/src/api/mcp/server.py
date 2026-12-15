@@ -93,7 +93,7 @@ class RateLimit:
                 c for c, calls in self._calls.items() if calls[-1] <= cutoff
             ]:
                 del self._calls[idle]
-            calls = self._calls.setdefault(client, deque())
+            calls = self._calls.get(client, deque())
             while calls and calls[0] <= cutoff:
                 _ = calls.popleft()
             while self._all_calls and self._all_calls[0] <= cutoff:
@@ -104,6 +104,9 @@ class RateLimit:
             ):
                 return False
             calls.append(now)
+            # Stored only once allowed: a rejected caller leaves no empty
+            # window for the sweep above to read.
+            self._calls[client] = calls
             self._all_calls.append(now)
             return True
 

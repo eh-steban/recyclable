@@ -191,3 +191,17 @@ def test_global_cap_rejects_new_callers_once_reached() -> None:
         True,
         False,
     ]
+
+
+def test_a_caller_refused_by_the_global_cap_does_not_break_later_calls() -> (
+    None
+):
+    now = [0.0]
+    limit = RateLimit(
+        limit=2, window_seconds=60, clock=lambda: now[0], global_limit=1
+    )
+    assert [limit.allow("a"), limit.allow("b")] == [True, False]
+
+    now[0] = 61.0
+
+    assert [limit.allow("c"), limit.allow("b")] == [True, False]
