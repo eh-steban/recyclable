@@ -453,9 +453,7 @@ def test_item_named_only_under_a_qualifier_is_never_rejected() -> None:
 def test_city_material_and_state_alias_give_one_layered_answer() -> None:
     world = _world()
     box = world.material("pizza-box", "pizza box")
-    paper = world.material(
-        "paper-packaging", "Paper packaging", "corrugated cardboard"
-    )
+    paper = world.material("paper-packaging", "Paper packaging", "pizza box")
     _ = world.denver_rule(box, AcceptedStatus.ACCEPTED, "Pizza boxes")
     _ = world.state_rule(paper, AcceptedStatus.ACCEPTED, "Paper packaging")
     world.similar[world.denver.id] = [(box.id, 0.8)]
@@ -477,7 +475,7 @@ def test_city_material_and_state_alias_give_one_layered_answer() -> None:
         LayerReading(
             Layer.STATE,
             MaterialRef("Paper packaging", "paper-packaging"),
-            None,
+            "pizza box",
         ),
     )
 

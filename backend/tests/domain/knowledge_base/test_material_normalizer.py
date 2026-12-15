@@ -162,19 +162,20 @@ class TestTrigramResolved:
 
 
 class TestTrigramAmbiguous:
-    """Step 1 -> Ambiguous when top >= threshold but gap < TRIGRAM_SIM_GAP."""
+    """Step 1 -> Ambiguous when top >= threshold but gap < TRIGRAM_SIM_GAP,
+    and the text nearly spells each candidate's name."""
 
     def test_trigram_ambiguous_tight_cluster(self) -> None:
         """Two materials above threshold, gap < TRIGRAM_SIMILARITY_GAP."""
-        mat_a = _mat(_MAT_A_ID, "Glass")
-        mat_b = _mat(_MAT_B_ID, "Gloss")
+        mat_a = _mat(_MAT_A_ID, "Plastic tub")
+        mat_b = _mat(_MAT_B_ID, "Plastic tubs")
         # gap = 0.72 - 0.65 = 0.07 < TRIGRAM_SIMILARITY_GAP (0.15)
         svc = _build_service(
             rows=[(_MAT_A_ID, 0.72), (_MAT_B_ID, 0.65)],
             materials=[mat_a, mat_b],
         )
 
-        result = svc.normalize("glas", _PLACE)
+        result = svc.normalize("plastic tubb", _PLACE)
 
         assert isinstance(result, Ambiguous)
         assert mat_a in result.candidates
@@ -183,7 +184,7 @@ class TestTrigramAmbiguous:
     def test_trigram_ambiguous_gap_just_below_threshold(self) -> None:
         """Gap is (TRIGRAM_SIMILARITY_GAP - epsilon) -> Ambiguous."""
         mat_a = _mat(_MAT_A_ID, "Paper")
-        mat_b = _mat(_MAT_B_ID, "Paver")
+        mat_b = _mat(_MAT_B_ID, "Papers")
         top_sim = 0.80
         second_sim = top_sim - (TRIGRAM_SIMILARITY_GAP - 0.01)
         svc = _build_service(
@@ -541,13 +542,27 @@ def test_vague_containment_carries_the_leftover() -> None:
 
 
 def test_close_cluster_carries_the_words_no_candidate_covers() -> None:
-    glass = _mat(_MAT_A_ID, "glass")
-    gloss = _mat(_MAT_B_ID, "gloss")
+    tub = _mat(_MAT_A_ID, "tub")
+    tubs = _mat(_MAT_B_ID, "tubs")
     svc = _words_service(
-        rows=[(_MAT_A_ID, 0.72), (_MAT_B_ID, 0.65)], materials=[glass, gloss]
+        rows=[(_MAT_A_ID, 0.72), (_MAT_B_ID, 0.65)], materials=[tub, tubs]
     )
 
-    result = svc.normalize("wet glas", _PLACE)
+    result = svc.normalize("wet tubb", _PLACE)
 
     assert isinstance(result, Ambiguous)
     assert result.leftover == ("wet",)
+
+
+def test_similar_text_that_spells_no_name_whole_is_a_miss() -> None:
+    hdpe = _mat(_MAT_A_ID, "HDPE plastic bottle")
+    svc = _words_service(
+        rows=[(_MAT_A_ID, 0.75)],
+        materials=[hdpe],
+        aliases=(MaterialAlias(hdpe.id, "juice jug"),),
+    )
+
+    result = svc.normalize("juice carton", _PLACE)
+
+    assert isinstance(result, Uncertain)
+    assert result.closest == (hdpe,)

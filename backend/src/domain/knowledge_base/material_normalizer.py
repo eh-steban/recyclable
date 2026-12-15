@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 # Minimum pg_trgm similarity() for the top material to be trusted at all.
 # Below this value the text is a miss, answered with the closest materials.
-TRIGRAM_SIMILARITY_THRESHOLD: float = 0.7
+TRIGRAM_SIMILARITY_THRESHOLD: float = 0.6
 # Minimum margin the top material must lead the second-best distinct
 # material by to be Resolved rather than Ambiguous.
 TRIGRAM_SIMILARITY_GAP: float = 0.15
@@ -185,7 +185,8 @@ class MaterialNormalizerService:
             # Clear winner -- load and return Resolved.
             top_material = self._material_lookup.find_by_id(top_mat_id)
             if top_material is not None:
-                return self._best_name(words, top_material)
+                spelled = self._best_name(words, top_material)
+                return spelled or Uncertain(closest=(top_material,))
             # Orphaned alias -- see the close-cluster path below for why
             # this is logged at ERROR.
             logger.error(
@@ -211,28 +212,32 @@ class MaterialNormalizerService:
                 continue
             candidates.append(mat)
 
-        if len(candidates) >= 2:  # noqa: PLR2004
-            best = [self._best_name(words, m) for m in candidates]
+        best = [
+            spelled
+            for m in candidates
+            if (spelled := self._best_name(words, m)) is not None
+        ]
+        if len(best) > 1:
             return Ambiguous(
-                candidates=tuple(candidates),
+                candidates=tuple(r.material for r in best),
                 leftover=tuple(
                     w
                     for w in best[0].leftover
                     if all(w in r.leftover for r in best)
                 ),
             )
-
-        # Fell through to fewer than 2 loadable materials.
-        if not candidates:
-            return Uncertain()
-        return self._best_name(words, candidates[0])
+        if best:
+            return best[0]
+        return Uncertain(closest=tuple(candidates))
 
     def _best_name(
         self, words: tuple[str, ...], material: Material
-    ) -> Resolved:
+    ) -> Resolved | None:
         """The material with the one name or alias the words nearly spell
         best, and the words it leaves: only the matched name covers the
-        user's words, as on a contained match."""
+        user's words, as on a contained match. None when the words spell
+        no name whole: "juice carton" shares a word with the alias "juice
+        jug" but is not a jug."""
         names: list[tuple[MaterialAlias | None, str]] = [
             (None, material.canonical_name)
         ]
@@ -243,7 +248,10 @@ class MaterialNormalizerService:
         scored = [
             (alias, uncovered_words(words, [name]), words_of(name))
             for alias, name in names
+            if not uncovered_words(words_of(name), words)
         ]
+        if not scored:
+            return None
         # Fewest of the text's words left over, then most of the name's
         # own words spelled; the canonical name wins a tie.
         alias, leftover, _ = min(
