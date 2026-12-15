@@ -8,11 +8,41 @@
         'url': 'https://denvergov.org/recycling/accepted',
       }),
     ]),
+    'deciding_layer': <Layer.LOCAL: 'local'>,
     'jurisdiction': dict({
       'id': '00000000-0000-0000-0000-000000000001',
       'name': 'City and County of Denver',
       'slug': 'denver-co-us',
     }),
+    'layers': list([
+      dict({
+        'action': dict({
+          'disposition': 'recycling',
+          'preparation_steps': list([
+            'Flatten the box',
+            'Remove tape and staples',
+          ]),
+        }),
+        'catch_all': False,
+        'date': datetime.date(2026, 11, 2),
+        'date_label': <DateLabel.VERIFIED_ON: 'verified_on'>,
+        'layer': <Layer.LOCAL: 'local'>,
+        'material': dict({
+          'name': 'Cardboard',
+          'slug': 'cardboard',
+        }),
+        'place': dict({
+          'name': 'City and County of Denver',
+          'slug': 'denver-co-us',
+        }),
+        'quote': 'Cardboard is accepted curbside when flattened.',
+        'source': dict({
+          'title': 'Denver Accepted-for-Recycling',
+          'url': 'https://denvergov.org/recycling/accepted',
+        }),
+        'status': 'accepted',
+      }),
+    ]),
     'material': dict({
       'canonical_name': 'Cardboard',
       'id': '00000000-0000-0000-0000-000000000002',

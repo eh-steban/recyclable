@@ -94,6 +94,10 @@ def item_answer_to_wire(
     )
 
 
+def layers_to_wire(answer: LayeredAnswer) -> list[LayerWire]:
+    return [_layer(s) for s in answer.layers]
+
+
 def _body(
     outcome: LayeredAnswer | NoEvaluation,
 ) -> AnswerBodyWire | RefusalBodyWire:
@@ -107,7 +111,7 @@ def _answer(answer: LayeredAnswer) -> AnswerBodyWire:
         place=_place(answer.place),
         status=answer.status,
         deciding_layer=answer.deciding_layer,
-        layers=[_layer(s) for s in answer.layers],
+        layers=layers_to_wire(answer),
         action=_action(answer.action),
         notes=[_note(n) for n in answer.notes],
     )

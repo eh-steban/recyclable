@@ -120,6 +120,7 @@ def get_source_repo(
 
 
 def get_jurisdiction_page_service(
+    session: Session = Depends(get_db),
     jurisdiction_repo: JurisdictionRepo = Depends(get_jurisdiction_repo),
     material_repo: MaterialRepo = Depends(get_material_repo),
     rule_repo: RuleRepo = Depends(get_rule_repo),
@@ -131,10 +132,17 @@ def get_jurisdiction_page_service(
         material_repo=material_repo,
         rule_repo=rule_repo,
         source_repo=source_repo,
+        catch_all_repo=PgCatchAllRepo(session),
+        material_normalizer=MaterialNormalizerService(
+            alias_search=PgMaterialAliasSearch(session),
+            material_lookup=material_repo,
+        ),
+        today=_today,
     )
 
 
 def get_material_page_service(
+    session: Session = Depends(get_db),
     jurisdiction_repo: JurisdictionRepo = Depends(get_jurisdiction_repo),
     material_repo: MaterialRepo = Depends(get_material_repo),
     rule_repo: RuleRepo = Depends(get_rule_repo),
@@ -146,6 +154,12 @@ def get_material_page_service(
         material_repo=material_repo,
         rule_repo=rule_repo,
         source_repo=source_repo,
+        catch_all_repo=PgCatchAllRepo(session),
+        material_normalizer=MaterialNormalizerService(
+            alias_search=PgMaterialAliasSearch(session),
+            material_lookup=material_repo,
+        ),
+        today=_today,
     )
 
 

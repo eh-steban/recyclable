@@ -3,9 +3,13 @@
 Shapes per private/specs/contracts/jurisdiction-page.md.
 """
 
+from typing import Literal
+
 from pydantic import BaseModel
 
 from src.api.schemas.common import CitationWire
+from src.api.schemas.item_answer import LayerWire
+from src.domain.retrieval.layered_answer import AnswerStatus, Layer
 
 # ---------------------------------------------------------------------------
 # Shared types
@@ -38,6 +42,9 @@ class MaterialSummaryWire(BaseModel):
     accepted_status: str  # 'accepted' | 'rejected' | 'conditional' | 'unknown'
     needs_preparation: bool
     citation: CitationWire
+    # The layered answer's status; "unknown" when it is refused.
+    status: AnswerStatus | Literal["unknown"]
+    deciding_layer: Layer | None
 
 
 class JurisdictionPageWire(BaseModel):
@@ -80,3 +87,6 @@ class MaterialPageWire(BaseModel):
     material: MaterialDetailWire
     rule: RuleWire
     citations: list[CitationWire]
+    deciding_layer: Layer | None
+    # Empty when the layered answer is refused.
+    layers: list[LayerWire]

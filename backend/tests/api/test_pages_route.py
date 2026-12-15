@@ -18,6 +18,7 @@ from src.api.schemas.jurisdiction_page import (
     MaterialSummaryWire,
     RuleWire,
 )
+from src.domain.retrieval.layered_answer import AnswerStatus, Layer
 from src.main import app
 
 
@@ -68,6 +69,8 @@ def _jurisdiction_page() -> JurisdictionPageWire:
                     url="https://denvergov.org/recycling",
                     quote=None,
                 ),
+                status=AnswerStatus.ACCEPTED,
+                deciding_layer=Layer.LOCAL,
             )
         ],
     )
@@ -99,6 +102,8 @@ def _material_page() -> MaterialPageWire:
                 quote=None,
             )
         ],
+        deciding_layer=None,
+        layers=[],
     )
 
 

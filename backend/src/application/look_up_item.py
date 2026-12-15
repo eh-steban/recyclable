@@ -103,6 +103,89 @@ def match_on_layer(
     return _LayerMatch(layer, place, normalizer.normalize(text, place.id))
 
 
+@dataclass(frozen=True, slots=True)
+class LayerReads:
+    """The stored reads that turn each layer's deciding rules into an
+    answer, shared by the lookup and the pages (INV-PROD-003)."""
+
+    rules: RuleRepo
+    sources: SourceRepo
+    catch_alls: CatchAllRepo
+
+    def assemble(
+        self,
+        place: PlaceRef,
+        local: Jurisdiction | None,
+        state: Jurisdiction | None,
+        local_rules: tuple[MatchedRule, ...],
+        state_rules: tuple[MatchedRule, ...],
+        today: date,
+    ) -> LayeredAnswer | NoEvaluation:
+        """The layered answer from each layer's deciding rules."""
+        own_sources = (
+            []
+            if local is None
+            else self.sources.find_for_jurisdiction(local.id)
+        )
+        catch_all = self._catch_all(own_sources)
+        sources = self._sources_of(local_rules + state_rules, own_sources)
+        answer = select_layers(
+            LayerRules(place=place, rules=local_rules),
+            # With no state layer stored, the state place is never stated.
+            LayerRules(
+                place=place if state is None else _ref(state),
+                rules=state_rules,
+            ),
+            catch_all,
+            local is not None
+            and bool(self.rules.find_for_jurisdiction(local.id)),
+            None if local is None else local.help_url,
+            sources,
+            today,
+        )
+        if isinstance(answer, NoEvaluation):
+            return answer
+        covering = {
+            layer
+            for layer, matched in (
+                (Layer.LOCAL, local_rules),
+                (Layer.STATE, state_rules),
+            )
+            if any(
+                m.rule.accepted_status is not AcceptedStatus.UNKNOWN
+                for m in matched
+            )
+        }
+        return check_complete(answer, covering)
+
+    def _catch_all(
+        self, own_sources: list[SourceDocument]
+    ) -> CatchAllLine | None:
+        """The place's catch-all line, from its most authoritative source
+        that holds one."""
+        ranked = sorted(
+            own_sources, key=lambda s: (s.authority_level, s.fetched_at)
+        )
+        for source in ranked:
+            line = self.catch_alls.find_for_source(source.id)
+            if line is not None:
+                return line
+        return None
+
+    def _sources_of(
+        self,
+        matched: tuple[MatchedRule, ...],
+        own_sources: list[SourceDocument],
+    ) -> dict[SourceId, SourceDocument]:
+        sources = {s.id: s for s in own_sources}
+        for source_id in {m.rule.source_document_id for m in matched}:
+            if source_id not in sources:
+                found = self.sources.find_by_id(source_id)
+                if found is not None:
+                    sources[source_id] = found
+        return sources
+
+
 class LookUpItem:
     def __init__(  # one finder port per stored aggregate the answer reads
         self,
@@ -119,11 +202,12 @@ class LookUpItem:
         self._places: JurisdictionRepo = jurisdiction_repo
         self._directory: PlaceDirectory = place_directory
         self._rules: RuleRepo = rule_repo
-        self._sources: SourceRepo = source_repo
-        self._catch_alls: CatchAllRepo = catch_all_repo
         self._normalizer: MaterialNormalizer = material_normalizer
         self._today: Callable[[], date] = today
         self._cache: AnswerCache = answer_cache
+        self._layers: LayerReads = LayerReads(
+            rules=rule_repo, sources=source_repo, catch_alls=catch_all_repo
+        )
 
     def execute(
         self, item: str, location: str, provider: str | None = None
@@ -207,69 +291,9 @@ class LookUpItem:
         local_rules: tuple[MatchedRule, ...],
         state_rules: tuple[MatchedRule, ...],
     ) -> LayeredAnswer | NoEvaluation:
-        """The layered answer from each layer's deciding rules."""
-        own_sources = (
-            []
-            if local is None
-            else self._sources.find_for_jurisdiction(local.id)
+        return self._layers.assemble(
+            place, local, state, local_rules, state_rules, self._today()
         )
-        catch_all = self._catch_all(own_sources)
-        sources = self._sources_of(local_rules + state_rules, own_sources)
-        answer = select_layers(
-            LayerRules(place=place, rules=local_rules),
-            # With no state layer stored, the state place is never stated.
-            LayerRules(
-                place=place if state is None else _ref(state),
-                rules=state_rules,
-            ),
-            catch_all,
-            local is not None
-            and bool(self._rules.find_for_jurisdiction(local.id)),
-            None if local is None else local.help_url,
-            sources,
-            self._today(),
-        )
-        if isinstance(answer, NoEvaluation):
-            return answer
-        covering = {
-            layer
-            for layer, matched in (
-                (Layer.LOCAL, local_rules),
-                (Layer.STATE, state_rules),
-            )
-            if any(
-                m.rule.accepted_status is not AcceptedStatus.UNKNOWN
-                for m in matched
-            )
-        }
-        return check_complete(answer, covering)
-
-    def _catch_all(
-        self, own_sources: list[SourceDocument]
-    ) -> CatchAllLine | None:
-        """The place's catch-all line, from its most authoritative source
-        that holds one."""
-        ranked = sorted(
-            own_sources, key=lambda s: (s.authority_level, s.fetched_at)
-        )
-        for source in ranked:
-            line = self._catch_alls.find_for_source(source.id)
-            if line is not None:
-                return line
-        return None
-
-    def _sources_of(
-        self,
-        matched: tuple[MatchedRule, ...],
-        own_sources: list[SourceDocument],
-    ) -> dict[SourceId, SourceDocument]:
-        sources = {s.id: s for s in own_sources}
-        for source_id in {m.rule.source_document_id for m in matched}:
-            if source_id not in sources:
-                found = self._sources.find_by_id(source_id)
-                if found is not None:
-                    sources[source_id] = found
-        return sources
 
 
 class _Reader:

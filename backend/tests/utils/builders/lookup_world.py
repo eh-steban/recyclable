@@ -1,5 +1,5 @@
 """A small in-memory knowledge base -- Colorado and Denver -- served by
-the app's lookup, for tests that ask it over MCP or the web."""
+the app's lookup and its pages."""
 
 import dataclasses
 from collections.abc import Generator
@@ -7,6 +7,8 @@ from contextlib import contextmanager
 from datetime import UTC, date, datetime
 
 from src.application.answer_cache import AnswerCache
+from src.application.get_jurisdiction_page import GetJurisdictionPage
+from src.application.get_material_page import GetMaterialPage
 from src.application.look_up_item import LookUpItem
 from src.domain.knowledge_base.jurisdiction import (
     Jurisdiction,
@@ -56,12 +58,37 @@ class LookupWorld:
             source_repo=self.sources,
             catch_all_repo=self.catch_alls,
             place_directory=make_place_directory(),
-            material_normalizer=MaterialNormalizerService(
-                alias_search=MemMaterialAliasSearch([]),
-                material_lookup=self.materials,
-            ),
+            material_normalizer=self._normalizer(),
             today=lambda: TODAY,
             answer_cache=cache,
+        )
+
+    def material_page(self, today: date = TODAY) -> GetMaterialPage:
+        return GetMaterialPage(
+            jurisdiction_repo=self.places,
+            material_repo=self.materials,
+            rule_repo=self.rules,
+            source_repo=self.sources,
+            catch_all_repo=self.catch_alls,
+            material_normalizer=self._normalizer(),
+            today=lambda: today,
+        )
+
+    def jurisdiction_page(self, today: date = TODAY) -> GetJurisdictionPage:
+        return GetJurisdictionPage(
+            jurisdiction_repo=self.places,
+            material_repo=self.materials,
+            rule_repo=self.rules,
+            source_repo=self.sources,
+            catch_all_repo=self.catch_alls,
+            material_normalizer=self._normalizer(),
+            today=lambda: today,
+        )
+
+    def _normalizer(self) -> MaterialNormalizerService:
+        return MaterialNormalizerService(
+            alias_search=MemMaterialAliasSearch([]),
+            material_lookup=self.materials,
         )
 
     def material(self, slug: str, name: str, *aliases: str) -> Material:
