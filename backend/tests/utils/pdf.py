@@ -92,8 +92,30 @@ def table_page(
     return "".join(out).encode("latin-1")
 
 
+@dataclass(frozen=True)
+class Compressed:
+    """A page stream stored deflated, as most PDFs store theirs."""
+
+    deflated: bytes
+
+
+def grid_page(size: int) -> bytes:
+    """A page stream ruled into a size-by-size grid, with fine print over
+    it: slow to read as tables."""
+    lines: list[str] = []
+    for i in range(size + 1):
+        x = 20 + 570 * i / size
+        y = 20 + 750 * i / size
+        lines.append(
+            f"{x:.2f} 20 m {x:.2f} 770 l S 20 {y:.2f} m 590 {y:.2f} l S "
+        )
+    shown = "(xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx) Tj 0 4 Td " * 150
+    return ("".join(lines) + f"BT /F1 2 Tf 1 0 0 1 22 22 Tm {shown}ET").encode()
+
+
 def text_pdf(
-    pages: Sequence[Sequence[str] | bytes], title: str | None = None
+    pages: Sequence[Sequence[str] | bytes | Compressed],
+    title: str | None = None,
 ) -> bytes:
     """A PDF whose page n (1-based) shows `pages[n - 1]`: a line each, or a
     page stream such as `table_page` builds; titled in its metadata if
@@ -113,7 +135,13 @@ def text_pdf(
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     ]
     for i, page in enumerate(pages):
-        stream = page if isinstance(page, bytes) else _page_stream(page)
+        flate = " /Filter /FlateDecode" if isinstance(page, Compressed) else ""
+        if isinstance(page, Compressed):
+            stream = page.deflated
+        elif isinstance(page, bytes):
+            stream = page
+        else:
+            stream = _page_stream(page)
         objects.append(
             (
                 "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]"
@@ -122,7 +150,7 @@ def text_pdf(
             ).encode()
         )
         objects.append(
-            f"<< /Length {len(stream)} >>\nstream\n".encode()
+            f"<< /Length {len(stream)}{flate} >>\nstream\n".encode()
             + stream
             + b"\nendstream"
         )

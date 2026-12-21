@@ -1,17 +1,25 @@
 """Reading a PDF: only the registered pages, a line each (AC-90)."""
 
+import zlib
+
 import pytest
 
 from src.domain.ingestion.source_fetcher import (
     SourceFetchResult,
     UnreadableSourceError,
 )
-from src.infra.external.source_reader import SourceFormatReader
+from src.infra.external.pdf_text import missing_words
+from src.infra.external.source_reader import (
+    PdfSourceReader,
+    SourceFormatReader,
+)
 from tests.utils.pdf import (
     COLUMN_X,
+    Compressed,
     Joined,
     Open,
     Wide,
+    grid_page,
     table_page,
     text_pdf,
 )
@@ -271,4 +279,49 @@ def test_a_cell_with_no_box_of_its_own_is_read_within_its_column() -> None:
 
     assert _read_page(page)[2] == (
         "Other\tAntifreeze Containers\tNot Collected"
+    )
+
+
+def test_text_beside_a_table_row_is_read_as_its_own_line() -> None:
+    page = table_page(
+        [],
+        [_HEADER, ("Metal", "Steel Containers", "Curbside")],
+        loose=[(564, 717, "Note")],
+    )
+
+    lines = _read_page(page)
+
+    assert "Metal\tSteel Containers\tCurbside" in lines
+    assert "Note" in lines
+
+
+def test_a_pdf_that_unpacks_past_the_memory_cap_is_refused() -> None:
+    bomb = Compressed(zlib.compress(b" " * 400_000_000))
+    fetched = SourceFetchResult(
+        url=_STATE_LIST, body=text_pdf([bomb]), content_type="application/pdf"
+    )
+
+    with pytest.raises(UnreadableSourceError, match="too large"):
+        _ = PdfSourceReader(memory_cap_bytes=256 * 2**20).read(fetched)
+
+
+def test_a_pdf_that_reads_past_the_time_limit_is_refused() -> None:
+    fetched = SourceFetchResult(
+        url=_STATE_LIST,
+        body=text_pdf([grid_page(120)]),
+        content_type="application/pdf",
+    )
+
+    with pytest.raises(UnreadableSourceError, match="took longer"):
+        _ = PdfSourceReader(time_limit_s=1.0).read(fetched)
+
+
+def test_a_word_on_the_page_but_in_no_line_read_is_missing() -> None:
+    page = ["Metal", "Steel", "Containers", "Curbside", "Note", "Note"]
+
+    assert missing_words(page, ["Metal\tSteel Containers\tCurbside Note"]) == [
+        "Note"
+    ]
+    assert (
+        missing_words(page, ["Metal Steel Containers Curbside Note Note"]) == []
     )
