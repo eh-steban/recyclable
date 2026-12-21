@@ -181,3 +181,16 @@ def test_a_passage_outside_any_table_has_no_table_title() -> None:
     assert found is not None
 
     assert passages.table_title(found) is None
+
+
+def test_a_sentence_ending_inside_quotation_marks_ends_there() -> None:
+    sentence = (
+        "Plastic bags are NOT accepted in the purple carts, even if the bag"
+        + " is labeled as \u201crecyclable.\u201d"
+    )
+    passages = SourcePassages(f"{sentence} There are two main reasons:")
+
+    found = passages.best(sentence)
+
+    assert found is not None
+    assert found.passage.text == sentence

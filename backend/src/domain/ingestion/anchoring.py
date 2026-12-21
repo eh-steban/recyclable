@@ -30,7 +30,10 @@ MAX_WINDOW_CHARS: Final = 2000
 
 # A sentence ends at a stop before a space, the end, or a capital: a
 # reader may join "recycling.That" across a dropped tag.
-_CLAUSE_END: Final = re.compile(r"\n|;|:(?=\s)|[.!?](?=\s|$|[A-Z])")
+# A closing quotation mark after the stop belongs to the sentence.
+_CLAUSE_END: Final = re.compile(
+    r"\n|;|:(?=\s)|[.!?][\"\u201d\u2019']?(?=\s|$|[A-Z])"
+)
 _KEEPS_END: Final = frozenset(".!?")
 _TRIM: Final = " \t\r\n.;:,"
 
@@ -68,7 +71,7 @@ def _clauses(text: str) -> list[Passage]:
     clauses: list[Passage] = []
     start = 0
     for match in _CLAUSE_END.finditer(text):
-        end = match.end() if match.group() in _KEEPS_END else match.start()
+        end = match.end() if match.group()[0] in _KEEPS_END else match.start()
         clause = _span(text, start, end, " \t\r\n,")
         if clause is not None:
             clauses.append(clause)
