@@ -18,6 +18,9 @@ const nextConfig: NextConfig = {
   pageExtensions: adminEnabled()
     ? [...ADMIN_PAGE_EXTENSIONS, ...PAGE_EXTENSIONS]
     : PAGE_EXTENSIONS,
+  // The dev server blocks its hot-reload socket for any other origin, and
+  // a page that loses the socket never hydrates: its buttons do nothing.
+  allowedDevOrigins: ["127.0.0.1"],
 };
 
 export default nextConfig;
