@@ -21,6 +21,7 @@ from src.domain.ingestion.source_fetcher import FetchError, SourceFetchResult
 from src.infra.external.source_fetcher import (
     FETCH_MAX_BYTES,
     FETCH_TIMEOUT_S,
+    FETCH_USER_AGENT,
     HttpSourceFetcher,
     _build_opener,
     _http_get,
@@ -331,6 +332,7 @@ class TestBodySizeCap:
 
         mock_response = MagicMock()
         mock_response.read1.side_effect = endless
+        mock_response.isclosed.return_value = False
         mock_response.headers.get.return_value = "text/html"
         mock_opener = MagicMock()
         mock_opener.open.return_value = mock_response
@@ -425,6 +427,7 @@ class TestFetchResult:
     ) -> None:
         mock_response = MagicMock()
         mock_response.read1.side_effect = [b"binary data", b""]
+        mock_response.isclosed.return_value = False
         mock_response.headers = {}
         mock_opener = MagicMock()
         mock_opener.open.return_value = mock_response
@@ -438,6 +441,68 @@ class TestFetchResult:
             )
 
         assert content_type == "application/octet-stream"
+
+
+def test_a_fetch_names_itself_rather_than_python() -> None:
+    """Some hosts refuse Python's default agent with a 403."""
+    listener = socket.create_server(("127.0.0.1", 0))
+    port = cast(tuple[str, int], listener.getsockname())[1]
+    listener.settimeout(5)
+    received: list[bytes] = []
+
+    def _serve() -> None:
+        conn, _addr = listener.accept()
+        with conn:
+            received.append(conn.recv(65536))
+            conn.sendall(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n"
+                + b"Connection: close\r\n\r\n"
+            )
+
+    thread = threading.Thread(target=_serve, daemon=True)
+    thread.start()
+    try:
+        _ = _http_get(
+            f"http://example.com:{port}/", 5, ["127.0.0.1"], "example.com"
+        )
+    finally:
+        thread.join(timeout=5)
+        listener.close()
+
+    assert f"User-Agent: {FETCH_USER_AGENT}".encode() in received[0]
+    assert b"Python-urllib" not in received[0]
+
+
+def test_a_body_with_a_stated_length_is_read_to_its_end() -> None:
+    """The response closes its socket at the last byte; reading stops there."""
+    body = b"x" * 20000
+    listener = socket.create_server(("127.0.0.1", 0))
+    port = cast(tuple[str, int], listener.getsockname())[1]
+    listener.settimeout(5)
+
+    def _serve() -> None:
+        conn, _addr = listener.accept()
+        with conn:
+            _ = conn.recv(65536)
+            conn.sendall(
+                b"HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\n"
+                + f"Content-Length: {len(body)}\r\n\r\n".encode()
+                + body
+            )
+            time.sleep(0.5)
+
+    thread = threading.Thread(target=_serve, daemon=True)
+    thread.start()
+    try:
+        received, content_type = _http_get(
+            f"http://example.com:{port}/", 5, ["127.0.0.1"], "example.com"
+        )
+    finally:
+        thread.join(timeout=5)
+        listener.close()
+
+    assert received == body
+    assert content_type == "application/pdf"
 
 
 class TestWallClockDeadline:

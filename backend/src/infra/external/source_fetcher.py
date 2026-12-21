@@ -43,6 +43,8 @@ logger = logging.getLogger(__name__)
 
 FETCH_MAX_BYTES: Final[int] = 5 * 1024 * 1024
 FETCH_TIMEOUT_S: Final[int] = 30
+# Some hosts refuse Python's default agent with a 403.
+FETCH_USER_AGENT: Final[str] = "RecyclableBot/1.0"
 
 # RFC 6598 shared address space (CGNAT); not in Python's is_private set.
 _CGNAT_NETWORK: Final = ipaddress.ip_network("100.64.0.0/10")
@@ -379,7 +381,7 @@ def _read_body(response: http.client.HTTPResponse, ends_at: float) -> bytes:
     """
     chunks: list[bytes] = []
     size = 0
-    while size <= FETCH_MAX_BYTES:
+    while size <= FETCH_MAX_BYTES and not response.isclosed():
         left = ends_at - time.monotonic()
         if left <= 0:
             raise TimeoutError("the body was still arriving")
@@ -408,6 +410,7 @@ def _http_get(
     """
     ends_at = time.monotonic() + timeout
     opener = _build_opener(validated_ips, original_host)
+    opener.addheaders = [("User-Agent", FETCH_USER_AGENT)]
     try:
         response = cast(
             http.client.HTTPResponse, opener.open(url, timeout=timeout)
