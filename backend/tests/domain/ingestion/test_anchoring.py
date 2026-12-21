@@ -146,3 +146,38 @@ def test_a_passage_longer_than_a_window_anchors_nothing() -> None:
     assert len(page) > MAX_WINDOW_CHARS
 
     assert SourcePassages(page).anchor(page.replace(" | ", " ")) is None
+
+
+_TABLES = "\n".join(
+    [
+        "Table 21: Minimum Recyclables List and Collection Method",
+        "Paper Newspaper, Newsprint Curbside",
+        "Paper Corrugated Cardboard Curbside",
+        "Aluminum Aluminum Beverage Cans Curbside",
+        "Table 23: Covered Materials on Neither the MRL nor AML",
+        "Other Textile Packaging (e.g., cloth bags) Not collected",
+    ]
+)
+
+
+def test_a_table_row_is_given_the_title_of_the_table_it_sits_in() -> None:
+    passages = SourcePassages(_TABLES)
+    row = passages.anchor("Aluminum Aluminum Beverage Cans Curbside")
+    later = passages.anchor("Other Textile Packaging (e.g., cloth bags)")
+    assert row is not None
+    assert later is not None
+
+    assert passages.table_title(row) == (
+        "Table 21: Minimum Recyclables List and Collection Method"
+    )
+    assert passages.table_title(later) == (
+        "Table 23: Covered Materials on Neither the MRL nor AML"
+    )
+
+
+def test_a_passage_outside_any_table_has_no_table_title() -> None:
+    passages = SourcePassages(_PAGE)
+    found = passages.anchor("Aluminum beverage cans")
+    assert found is not None
+
+    assert passages.table_title(found) is None

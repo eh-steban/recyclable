@@ -28,6 +28,7 @@ from src.domain.ingestion.verification import (
     JevOutageError,
     VerificationLoop,
     anchor_rule,
+    rule_state,
 )
 from src.domain.knowledge_base.rule import AcceptedStatus, Disposition
 from tests.utils.fakes.jev_judge import JEV_TEST_MODEL, FakeJevJudge, no, yes
@@ -711,3 +712,28 @@ def test_a_lasting_failure_fails_the_run_at_once() -> None:
         _ = run.verify(judge, _extraction(_steel_can()))
 
     assert run.events == []
+
+
+def test_jev_reads_a_table_rows_table_title() -> None:
+    """A row means little without its table's title (MRL, AML, neither)."""
+    title = "Table 21: Minimum Recyclables List and Collection Method"
+    rows = [f"Row {n} Filler material {n} Curbside" for n in range(6)]
+    row = "Paper Newspaper, Newsprint Curbside"
+    passages = SourcePassages("\n".join([title, *rows, row]))
+    newspaper = RuleProposal.from_extracted(
+        ExtractedRule(
+            material="newspaper",
+            source_wording=row,
+            stated_support="Newspaper is on the Minimum Recyclables List.",
+            accepted_status=AcceptedStatus.ACCEPTED,
+            disposition=Disposition.CURBSIDE_RECYCLE,
+        )
+    )
+    anchored = anchor_rule(passages, newspaper)
+    assert anchored is not None
+    rule, passage = anchored
+
+    state = rule_state(passages, passage, rule)
+
+    assert title not in state["passage"]
+    assert state["table"] == title

@@ -116,6 +116,9 @@ def _lines(text: str) -> list[Passage]:
     return lines
 
 
+_TABLE_TITLE: Final = re.compile(r"^Table \d+:.*$", re.MULTILINE)
+
+
 class SourcePassages:
     """Every passage of one source, ready to score supports against."""
 
@@ -192,6 +195,16 @@ class SourcePassages:
             if (found := _key(line.text)).startswith(key)
             and not found[len(key) : len(key) + 1].isalnum()
         )
+
+    def table_title(self, passage: Passage) -> str | None:
+        """The title of the table the passage sits in, if any: the nearest
+        "Table N:" line above it. A row alone does not say which list it
+        is on."""
+        titles = [
+            match.group().strip()
+            for match in _TABLE_TITLE.finditer(self._text, 0, passage.start)
+        ]
+        return titles[-1] if titles else None
 
     def window(self, passage: Passage) -> str:
         """The passage's lines and one line on each side (D13)."""
