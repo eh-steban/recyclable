@@ -10,8 +10,8 @@ from src.infra.external.source_reader import SourceFormatReader
 from tests.utils.pdf import text_pdf
 
 _STATE_LIST = (
-    "https://circularactionalliance.org/s/"
-    + "CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf"
+    "https://circularactionalliance.org/wp-content/uploads/2026/11/"
+    + "CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL.pdf"
 )
 
 

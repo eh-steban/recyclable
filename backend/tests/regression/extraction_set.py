@@ -28,8 +28,8 @@ REQUIRED_SOURCES = (
     + "Accepted-for-Recycling",
     "https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/"
     + "Recycling-Service",
-    "https://circularactionalliance.org/s/"
-    + "CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf",
+    "https://circularactionalliance.org/wp-content/uploads/2026/11/"
+    + "CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL.pdf",
 )
 
 RULE_CASE_TYPES = frozenset({"rule", "state_table"})

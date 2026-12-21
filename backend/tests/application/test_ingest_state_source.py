@@ -38,8 +38,8 @@ from tests.utils.fakes.source_fetcher import FakeSourceFetcher, PlainTextReader
 from tests.utils.fakes.source_repo import MemSourceRepo
 
 STATE_LIST = (
-    "https://circularactionalliance.org/s/"
-    + "CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf"
+    "https://circularactionalliance.org/wp-content/uploads/2026/11/"
+    + "CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL.pdf"
 )
 _PP_RIGID = "PP rigid packaging"
 _AT = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)

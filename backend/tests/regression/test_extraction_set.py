@@ -33,8 +33,8 @@ _DENVER_FAQ = (
     + "Recycling-Service"
 )
 _STATE_LIST = (
-    "https://circularactionalliance.org/s/"
-    + "CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL-ypch.pdf"
+    "https://circularactionalliance.org/wp-content/uploads/2026/11/"
+    + "CAA-Colorado-Amended-Program-Plan-FINAL-SUBMITTAL.pdf"
 )
 _PAGE_TEXT = (
     "Metals. Accepted: Aluminum beverage cans; Tin and steel cans, like soup,"
