@@ -956,7 +956,7 @@ def _calibration_run() -> list[JudgedRule]:
                 disposition="trash",
             ),
             0.8,
-            _read("yes", 0.7),
+            _read("yes", 0.8),
         ),
         _judged(_output("lithium battery", None), 0.55, None),
     ]
@@ -965,7 +965,7 @@ def _calibration_run() -> list[JudgedRule]:
 def test_calibration_names_the_threshold_that_best_matches_the_owner() -> None:
     calibration = calibrate(_set((_ALUMINUM, _JAR, _BAG)), _calibration_run())
 
-    assert calibration.threshold == 0.71
+    assert calibration.threshold == 0.81
     assert calibration.agreement.count == 3
     assert calibration.agreement.total == 3
 
@@ -983,7 +983,7 @@ def test_a_no_is_a_rejection_whatever_its_probability() -> None:
 
     assert calibration.agreement.count == 0
     assert calibration.agreement.total == 1
-    assert calibration.threshold == 0.5
+    assert calibration.threshold == 0.75
 
 
 def test_calibration_names_the_lowest_cut_off_parting_the_invented() -> None:
@@ -1025,7 +1025,7 @@ def test_calibration_report_names_both_values() -> None:
 
     report = format_calibration(calibration)
 
-    assert "Jev threshold: 0.71 (agrees on 3/3 rules)" in report
+    assert "Jev threshold: 0.81 (agrees on 3/3 rules)" in report
     assert "Jev on table cases: n/a (0/0)" in report
     assert "Anchor cut-off: 0.56" in report
     assert "lowest expected 0.72, highest invented 0.55" in report

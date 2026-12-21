@@ -26,8 +26,9 @@ MIN_ANCHORED_SHARE = 1.0
 MIN_FOUND_SHARE = 0.85
 MIN_FIELDS_RIGHT_SHARE = 0.9
 
-# Task 3.5: the thresholds tried, 0.50 to 0.99, and the cut-offs tried.
-THRESHOLDS = tuple(round(0.5 + n / 100, 2) for n in range(50))
+# The thresholds tried, 0.75 to 1.00 (owner, 2026-12-21: lower is too
+# unsure to count as a check), and the anchoring cut-offs tried.
+THRESHOLDS = tuple(round(0.75 + n / 100, 2) for n in range(26))
 ANCHOR_CUT_OFFS = tuple(round(n / 100, 2) for n in range(101))
 
 # Material, qualifier, accepted status, disposition, preparation steps.
