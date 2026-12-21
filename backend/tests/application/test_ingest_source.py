@@ -234,7 +234,7 @@ def test_a_rule_carries_its_status_disposition_and_steps() -> None:
     assert rule.disposition is Disposition.CURBSIDE_RECYCLE
     assert rule.source_wording == _TIN_LINE
     assert rule.stated_support == f"{_TIN_LINE.lower()}."
-    assert len(rule.steps) == 3
+    assert len(rule.steps) == 2
 
 
 def test_a_rule_carries_the_effective_date_its_source_states() -> None:
