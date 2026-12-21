@@ -60,8 +60,9 @@ def _yes_no(task: str, yes: str, no: str, guidance: str) -> JevQuestion:
 
 
 _PASSAGE_ONLY: Final = (
-    "Judge only by the passage, the title of the table it sits in when"
-    + " there is one, and the notes, not by what you know of"
+    "Judge only by the passage, the table row it sits in when there is"
+    + " one (its table's title and each cell named by its column heading),"
+    + " and the notes, not by what you know of"
     + " recycling elsewhere."
 )
 
@@ -261,9 +262,9 @@ def rule_state(
     """
     notes = [step.quote for step in rule.steps if step.quote is not None]
     state = {"passage": passages.window(passage), "quote": passage.text}
-    title = passages.table_title(passage)
-    if title is not None:
-        state["table"] = title
+    table = passages.table_row(passage) or passages.table_title(passage)
+    if table is not None:
+        state["table"] = table
     if notes:
         state["notes"] = "\n".join(dict.fromkeys(notes))
     state["rule"] = _rule_text(rule)

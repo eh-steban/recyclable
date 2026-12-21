@@ -7,7 +7,8 @@ the quote (TR-07). A support close to no passage is likely invented.
 The source's lines are the extraction prompt's lines: a sentence, a
 semicolon item, or the part on either side of a colon. A comma-list item
 and a parenthetical are passages of their own, and a run of up to three
-lines is one passage, for a table row the reader split over lines.
+lines is one passage, for a table row read a cell to a line (an HTML
+table, or a PDF table drawn without rules).
 """
 
 import re
@@ -120,6 +121,19 @@ def _lines(text: str) -> list[Passage]:
 
 
 _TABLE_TITLE: Final = re.compile(r"^Table \d+:.*$", re.MULTILINE)
+# A table's title may wrap once; more lines before cells is not a header.
+MAX_TITLE_LINES: Final = 2
+# A page break's header and footer lines between two rows of one table.
+MAX_BREAK_LINES: Final = 3
+
+
+def _longest_gap(lines: list[str]) -> int:
+    """The most lines in a row without cells."""
+    longest = run = 0
+    for line in lines:
+        run = 0 if "\t" in line else run + 1
+        longest = max(longest, run)
+    return longest
 
 
 class SourcePassages:
@@ -208,6 +222,46 @@ class SourcePassages:
             for match in _TABLE_TITLE.finditer(self._text, 0, passage.start)
         ]
         return titles[-1] if titles else None
+
+    def table_row(self, passage: Passage) -> str | None:
+        """The row the passage sits in as a sentence: its table's title,
+        then each cell named by its column heading.
+
+        The reader splits a PDF row's cells by tabs. The header is the row
+        of cells right under a "Table N:" title, or under its one wrapped
+        line; rows follow it, with at most a page break's few lines
+        between. None for the header itself, a row shaped unlike it, or
+        cells under no such title.
+        """
+        start = self._text.rfind("\n", 0, passage.start) + 1
+        end = self._text.find("\n", passage.start)
+        row = self._text[start : len(self._text) if end < 0 else end]
+        titles = list(_TABLE_TITLE.finditer(self._text, 0, start))
+        if "\t" not in row or not titles:
+            return None
+        title = titles[-1]
+        below = self._text[title.start() : start].split("\n")[:-1]
+        header_at = next(
+            (i for i, line in enumerate(below) if "\t" in line), None
+        )
+        if header_at is None or header_at > MAX_TITLE_LINES:
+            return None
+        header = below[header_at]
+        if row == header or _longest_gap(below[header_at:]) > MAX_BREAK_LINES:
+            return None
+        headings = header.split("\t")
+        cells = row.split("\t")
+        if len(cells) != len(headings):
+            return None
+        named = "; ".join(
+            f"{heading.strip()} is {cell.strip()}"
+            if heading.strip()
+            else cell.strip()
+            for heading, cell in zip(headings, cells, strict=True)
+            if cell.strip()
+        )
+        name = " ".join(" ".join(below[:header_at]).split())
+        return f"{name}. {named}."
 
     def window(self, passage: Passage) -> str:
         """The passage's lines and one line on each side (D13)."""

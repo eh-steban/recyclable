@@ -3,6 +3,7 @@
 from src.domain.ingestion.anchoring import (
     ANCHOR_MIN_RATIO,
     MAX_WINDOW_CHARS,
+    Passage,
     SourcePassages,
 )
 
@@ -181,6 +182,160 @@ def test_a_passage_outside_any_table_has_no_table_title() -> None:
     assert found is not None
 
     assert passages.table_title(found) is None
+
+
+_ROWS = "\n".join(
+    [
+        "Table 21: Minimum Recyclables List and Collection Method",
+        "Material Class\tCovered Material Category\tCollection Method",
+        "Metal\tSteel Containers\tCurbside",
+        "Page 103",
+        "Metal\tAluminum Beverage Containers\tCurbside",
+        "Table 22: Additional Materials List and Solid Waste Collection",
+        "Methods Based on Collection",
+        "Material Class\tCovered Material Category\tCollection Method Based"
+        + " on Collection",
+        "Paper\tPaper Cups, Coated and Uncoated\tCurbside, Drop off, or"
+        + " Other Means",
+    ]
+)
+
+
+def test_a_table_row_reads_as_its_cells_named_by_their_headings() -> None:
+    passages = SourcePassages(_ROWS)
+    row = passages.anchor("Steel Containers Curbside")
+    assert row is not None
+
+    assert passages.table_row(row) == (
+        "Table 21: Minimum Recyclables List and Collection Method."
+        + " Material Class is Metal; Covered Material Category is Steel"
+        + " Containers; Collection Method is Curbside."
+    )
+
+
+def test_a_row_after_a_page_break_keeps_its_tables_headings() -> None:
+    passages = SourcePassages(_ROWS)
+    row = passages.anchor("Aluminum Beverage Containers Curbside")
+    assert row is not None
+
+    assert passages.table_row(row) == (
+        "Table 21: Minimum Recyclables List and Collection Method."
+        + " Material Class is Metal; Covered Material Category is Aluminum"
+        + " Beverage Containers; Collection Method is Curbside."
+    )
+
+
+def test_a_title_over_two_lines_is_read_whole() -> None:
+    passages = SourcePassages(_ROWS)
+    row = passages.anchor("Paper Cups, Coated and Uncoated")
+    assert row is not None
+
+    assert passages.table_row(row) == (
+        "Table 22: Additional Materials List and Solid Waste Collection"
+        + " Methods Based on Collection. Material Class is Paper; Covered"
+        + " Material Category is Paper Cups, Coated and Uncoated; Collection"
+        + " Method Based on Collection is Curbside, Drop off, or Other Means."
+    )
+
+
+def test_a_header_or_a_line_without_cells_is_no_table_row() -> None:
+    passages = SourcePassages(_ROWS)
+    header = passages.anchor("Material Class Covered Material Category")
+    footer = passages.anchor("Page 103")
+    assert header is not None
+    assert footer is not None
+
+    assert passages.table_row(header) is None
+    assert passages.table_row(footer) is None
+
+
+def test_an_empty_cell_is_left_out_of_the_row() -> None:
+    passages = SourcePassages(
+        "Table 23: Covered Materials on Neither the MRL nor AML\n"
+        + "Material Class\tCovered Material Category\tCollection Method\n"
+        + "\tCeramic\tNot Collected"
+    )
+    row = passages.anchor("Ceramic Not Collected")
+    assert row is not None
+
+    assert passages.table_row(row) == (
+        "Table 23: Covered Materials on Neither the MRL nor AML."
+        + " Covered Material Category is Ceramic; Collection Method is Not"
+        + " Collected."
+    )
+
+
+def test_a_row_short_of_its_headers_cells_is_no_table_row() -> None:
+    passages = SourcePassages(
+        "Table 21: Minimum Recyclables List\n"
+        + "Material Class\tCovered Material Category\tCollection Method\n"
+        + "Metal\tSteel Containers"
+    )
+    row = passages.anchor("Metal Steel Containers")
+    assert row is not None
+
+    assert passages.table_row(row) is None
+
+
+def test_cells_under_no_table_title_are_no_table_row() -> None:
+    passages = SourcePassages("Class\tCategory\nMetal\tSteel Containers")
+    row = passages.anchor("Metal Steel Containers")
+    assert row is not None
+
+    assert passages.table_row(row) is None
+
+
+def test_cells_far_below_a_table_title_are_no_row_of_that_table() -> None:
+    passages = SourcePassages(
+        "\n".join(
+            [
+                "Table 9: Collection Volumes by Year",
+                *(f"Prose line {n} about the chart above." for n in range(5)),
+                "Class\tCategory",
+                "Metal\tSteel Containers",
+            ]
+        )
+    )
+    row = passages.anchor("Metal Steel Containers")
+    assert row is not None
+
+    assert passages.table_row(row) is None
+
+
+def test_a_header_repeated_on_a_later_page_is_no_table_row() -> None:
+    header = "Material Class\tCovered Material Category\tCollection Method"
+    passages = SourcePassages(
+        "\n".join(
+            [
+                "Table 21: Minimum Recyclables List",
+                header,
+                "Metal\tSteel Containers\tCurbside",
+                "Page 103",
+                header,
+            ]
+        )
+    )
+    repeated = passages.anchor("Page 103 Material Class Covered")
+    assert repeated is not None
+    assert repeated.text.endswith("Collection Method")
+
+    last = Passage(repeated.end - len(header), repeated.end, header)
+    assert passages.table_row(last) is None
+
+
+def test_a_cell_under_an_empty_heading_reads_alone() -> None:
+    passages = SourcePassages(
+        "Table 21: Minimum Recyclables List\n"
+        + "\tCategory\tMethod\n"
+        + "Metal\tSteel Containers\tCurbside"
+    )
+    row = passages.anchor("Metal Steel Containers Curbside")
+    assert row is not None
+
+    assert passages.table_row(row) == (
+        "Table 21: Minimum Recyclables List. Metal; Category is Steel"
+        + " Containers; Method is Curbside."
+    )
 
 
 def test_a_sentence_ending_inside_quotation_marks_ends_there() -> None:

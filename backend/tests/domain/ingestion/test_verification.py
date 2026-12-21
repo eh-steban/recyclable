@@ -737,3 +737,62 @@ def test_jev_reads_a_table_rows_table_title() -> None:
 
     assert title not in state["passage"]
     assert state["table"] == title
+
+
+def test_jev_reads_a_row_with_cells_as_a_sentence_of_its_headings() -> None:
+    """A row's cells, named by their column headings, say what "Curbside"
+    is about."""
+    source = "\n".join(
+        [
+            "Table 21: Minimum Recyclables List and Collection Method",
+            "Material Class\tCovered Material Category\tCollection Method",
+            "Metal\tSteel Containers\tCurbside",
+        ]
+    )
+    passages = SourcePassages(source)
+    steel = RuleProposal.from_extracted(
+        ExtractedRule(
+            material="steel container",
+            source_wording="Steel Containers Curbside",
+            stated_support="Steel containers are collected curbside.",
+            accepted_status=AcceptedStatus.ACCEPTED,
+            disposition=Disposition.CURBSIDE_RECYCLE,
+        )
+    )
+    anchored = anchor_rule(passages, steel)
+    assert anchored is not None
+    rule, passage = anchored
+
+    state = rule_state(passages, passage, rule)
+
+    assert state["table"] == (
+        "Table 21: Minimum Recyclables List and Collection Method."
+        + " Material Class is Metal; Covered Material Category is Steel"
+        + " Containers; Collection Method is Curbside."
+    )
+
+
+def test_jev_reads_the_title_when_a_rows_cells_do_not_fit_its_header() -> None:
+    title = "Table 21: Minimum Recyclables List and Collection Method"
+    source = "\n".join(
+        [
+            title,
+            "Material Class\tCovered Material Category\tCollection Method",
+            "Metal\tSteel Containers Curbside",
+        ]
+    )
+    passages = SourcePassages(source)
+    steel = RuleProposal.from_extracted(
+        ExtractedRule(
+            material="steel container",
+            source_wording="Steel Containers Curbside",
+            stated_support="Steel containers are collected curbside.",
+            accepted_status=AcceptedStatus.ACCEPTED,
+            disposition=Disposition.CURBSIDE_RECYCLE,
+        )
+    )
+    anchored = anchor_rule(passages, steel)
+    assert anchored is not None
+    rule, passage = anchored
+
+    assert rule_state(passages, passage, rule)["table"] == title

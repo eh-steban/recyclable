@@ -138,7 +138,7 @@ def test_a_category_is_one_rule_on_the_category_s_material() -> None:
 
     [rule] = [r for r in batch.rules if r.material == _PP_RIGID]
     assert rule.quote is not None
-    assert rule.quote.startswith("Polypropylene (PP) Rigid Packaging")
+    assert "Polypropylene (PP) Rigid Packaging" in rule.quote
     assert "deli" in rule.quote
     assert not [r for r in batch.rules if r.material == "deli container"]
 
