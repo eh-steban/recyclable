@@ -242,6 +242,7 @@ def anchor_rule(
     passage = _rule_passage(passages, rule, min_ratio)
     if passage is None:
         return None
+    passage = passages.without_class(passage)
     steps = tuple(
         dataclasses.replace(
             step, quote=_quote(passages, step.stated_support, min_ratio)

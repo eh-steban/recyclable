@@ -338,6 +338,35 @@ def test_a_cell_under_an_empty_heading_reads_alone() -> None:
     )
 
 
+def test_a_rows_quote_runs_from_its_category_not_its_class() -> None:
+    passages = SourcePassages(_ROWS)
+    row = passages.anchor("Metal Steel Containers Curbside")
+    after_break = passages.anchor("Metal Aluminum Beverage Containers Curbside")
+    assert row is not None
+    assert after_break is not None
+
+    quoted = passages.without_class(row)
+
+    assert quoted.text == "Steel Containers\tCurbside"
+    assert _ROWS[quoted.start : quoted.end] == quoted.text
+    assert passages.without_class(after_break).text == (
+        "Aluminum Beverage Containers\tCurbside"
+    )
+    assert passages.without_class(quoted) == quoted
+
+
+def test_a_first_cell_that_is_no_class_stays_in_the_quote() -> None:
+    passages = SourcePassages(
+        "Table 1: Accepted Items\n"
+        + "Item\tAccepted\tNotes\n"
+        + "Glass jars\tYes\tRinse first"
+    )
+    row = passages.anchor("Glass jars Yes Rinse first")
+    assert row is not None
+
+    assert passages.without_class(row) == row
+
+
 def test_a_sentence_ending_inside_quotation_marks_ends_there() -> None:
     sentence = (
         "Plastic bags are NOT accepted in the purple carts, even if the bag"

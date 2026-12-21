@@ -765,6 +765,8 @@ def test_jev_reads_a_row_with_cells_as_a_sentence_of_its_headings() -> None:
 
     state = rule_state(passages, passage, rule)
 
+    assert rule.quote == "Steel Containers\tCurbside"
+    assert state["quote"] == rule.quote
     assert state["table"] == (
         "Table 21: Minimum Recyclables List and Collection Method."
         + " Material Class is Metal; Covered Material Category is Steel"

@@ -127,6 +127,19 @@ MAX_TITLE_LINES: Final = 2
 MAX_BREAK_LINES: Final = 3
 
 
+CLASS_HEADING: Final = "material class"
+
+
+@dataclass(frozen=True, slots=True)
+class _Row:
+    """A table row: where it starts, its table's title, and its cells."""
+
+    start: int
+    title: str
+    headings: list[str]
+    cells: list[str]
+
+
 def _longest_gap(lines: list[str]) -> int:
     """The most lines in a row without cells."""
     longest = run = 0
@@ -225,7 +238,34 @@ class SourcePassages:
 
     def table_row(self, passage: Passage) -> str | None:
         """The row the passage sits in as a sentence: its table's title,
-        then each cell named by its column heading.
+        then each cell named by its column heading; None outside a row."""
+        row = self._row(passage)
+        if row is None:
+            return None
+        named = "; ".join(
+            f"{heading.strip()} is {cell.strip()}"
+            if heading.strip()
+            else cell.strip()
+            for heading, cell in zip(row.headings, row.cells, strict=True)
+            if cell.strip()
+        )
+        return f"{row.title}. {named}."
+
+    def without_class(self, passage: Passage) -> Passage:
+        """The passage less its row's leading material class ("Metal"),
+        which names the group of rows and not the item. A first cell under
+        any other heading may be the item, so it stays."""
+        row = self._row(passage)
+        if row is None or row.headings[0].strip().casefold() != CLASS_HEADING:
+            return passage
+        start = row.start + len(row.cells[0]) + 1
+        row_end = row.start + len("\t".join(row.cells))
+        if passage.start >= start or not start < passage.end <= row_end:
+            return passage
+        return Passage(start, passage.end, self._text[start : passage.end])
+
+    def _row(self, passage: Passage) -> _Row | None:
+        """The table row the passage starts in.
 
         The reader splits a PDF row's cells by tabs. The header is the row
         of cells right under a "Table N:" title, or under its one wrapped
@@ -239,8 +279,7 @@ class SourcePassages:
         titles = list(_TABLE_TITLE.finditer(self._text, 0, start))
         if "\t" not in row or not titles:
             return None
-        title = titles[-1]
-        below = self._text[title.start() : start].split("\n")[:-1]
+        below = self._text[titles[-1].start() : start].split("\n")[:-1]
         header_at = next(
             (i for i, line in enumerate(below) if "\t" in line), None
         )
@@ -253,15 +292,8 @@ class SourcePassages:
         cells = row.split("\t")
         if len(cells) != len(headings):
             return None
-        named = "; ".join(
-            f"{heading.strip()} is {cell.strip()}"
-            if heading.strip()
-            else cell.strip()
-            for heading, cell in zip(headings, cells, strict=True)
-            if cell.strip()
-        )
-        name = " ".join(" ".join(below[:header_at]).split())
-        return f"{name}. {named}."
+        title = " ".join(" ".join(below[:header_at]).split())
+        return _Row(start, title, headings, cells)
 
     def window(self, passage: Passage) -> str:
         """The passage's lines and one line on each side (D13)."""
