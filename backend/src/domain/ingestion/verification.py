@@ -116,7 +116,9 @@ RULE_QUESTIONS: Final[Mapping[str, JevQuestion]] = {
         "a step is unsupported, or a stated step is missing",
         _PASSAGE_ONLY
         + " A step is something people do to the item before setting it"
-        + " out. How it is collected, what it is made of, and examples of it"
+        + " out, or a limit on its size or condition that a note states; a"
+        + " note's limit listed as a step is supported. How it is"
+        + " collected, what it is made of, and examples of it"
         + " are not steps, so a rule for a line stating only those rightly"
         + " lists none.",
     ),
@@ -142,18 +144,24 @@ def rule_questions(rule: RuleProposal) -> Mapping[str, JevQuestion]:
 # D26: what Jev judges about an alias.
 ALIAS_QUESTIONS: Final[Mapping[str, JevQuestion]] = {
     "names_material": _yes_no(
-        "Does the alias name the material?",
-        "people use the alias for this material",
-        "the alias names something else",
-        "Judge the words people would type.",
+        "Is a thing people call by the alias an item of this material?",
+        "it is another name for the material, or one kind or example of it",
+        "it is made of something else, or is another sort of item",
+        "People search by the name of the thing in their hand, so the alias"
+        + " is often narrower than the material and need not name what it is"
+        + " made of: a 'soda can' is an item of 'aluminum can'. The reason is"
+        + " a model's claim; do not take it as proof.",
     ),
     "means_this_material": _yes_no(
         "Would someone searching the alias mean this material rather than"
         + " one of its siblings?",
         "the alias means this material and no sibling",
         "the alias could as well mean a sibling",
-        "A soup can may be steel or aluminum, so 'soup can' does not mean"
-        + " 'steel can'.",
+        "Weigh the material only against the siblings listed; with none"
+        + " listed, the alias cannot mean one. A soup can may be steel or"
+        + " aluminum, so 'soup can' does not mean 'steel can' where 'aluminum"
+        + " can' is a sibling, but it does mean 'metal can', which covers"
+        + " both.",
     ),
 }
 
