@@ -101,8 +101,14 @@ def test_the_prompt_carries_the_layer_and_the_source_text() -> None:
     [
         # D24: made of and form; what it held goes in an alias.
         "what it is made of and its form",
-        # D28: one line, one rule.
+        # D28: one line, one rule; D55: unless it names different items.
         "one rule per line",
+        "names several different items",
+        # A line's status, steps and notes, as the triage found them read.
+        "is accepted, with that as a step",
+        "copied and not reworded",
+        "covers the page, not the question",
+        "A line can hold a note and a rule",
         # D52: each note listed once, verbatim, with what it covers.
         "List each note once under notes",
         "the line exactly as the source words it",
@@ -165,7 +171,7 @@ def test_the_prompt_stays_general(denver_words: str) -> None:
 
 
 def test_the_prompt_version_is_pinned() -> None:
-    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v8"
+    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v9"
 
 
 def _state_request() -> ExtractionRequest:

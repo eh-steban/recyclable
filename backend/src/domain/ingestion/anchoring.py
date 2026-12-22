@@ -12,6 +12,7 @@ table, or a PDF table drawn without rules).
 """
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Final
@@ -134,11 +135,26 @@ CLASS_HEADING: Final = "material class"
 
 # A line that is only the name of a list of items.
 _LIST_NAMES: Final = frozenset({"accepted", "not accepted"})
+# What may follow a heading on the line it leads ("Metals. Accepted").
+_LEADS: Final = re.compile(r"[.:,;]|\W+(?:not )?accepted\b")
 # A line further below a list's name than this is not taken as its item.
 MAX_LIST_LINES: Final = 20
+# A section's heading is a short line that is no sentence.
+MAX_HEADING_CHARS: Final = 60
+_SENTENCE_ENDS: Final = (".", "!", ";", ",")
 _THROW_OUT: Final = re.compile(
     r"\bwhen in doubt,? throw (?:it|them) (?:out|away)\b", re.IGNORECASE
 )
+
+
+@dataclass(frozen=True, slots=True)
+class _Section:
+    """The lines from `start` to before `end`, as indexes into the page's
+    lines; `headed` when the first of them is the section's heading."""
+
+    start: int
+    end: int
+    headed: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,11 +183,13 @@ class SourcePassages:
     _clauses: list[Passage]
     _lines: list[Passage]
     _candidates: list[tuple[Passage, str]]
+    _sections: list[_Section]
 
     def __init__(self, source_text: str) -> None:
         self._text = source_text
         self._clauses = _clauses(source_text)
         self._lines = _lines(source_text)
+        self._sections = self._find_sections()
         runs = [
             Passage(
                 first.start,
@@ -196,10 +214,15 @@ class SourcePassages:
 
     def best(self, support: str) -> Anchor | None:
         """The closest passage and its similarity, however low."""
+        return self._closest(support, self._candidates)
+
+    def _closest(
+        self, support: str, candidates: Iterable[tuple[Passage, str]]
+    ) -> Anchor | None:
         matcher = SequenceMatcher(None, autojunk=False)
         matcher.set_seq2(_key(support))
         best: Anchor | None = None
-        for passage, key in self._candidates:
+        for passage, key in candidates:
             matcher.set_seq1(key)
             floor = -1.0 if best is None else best.ratio
             if matcher.real_quick_ratio() <= floor:
@@ -220,21 +243,142 @@ class SourcePassages:
             return None
         return found.passage
 
-    def section(self, heading: str) -> tuple[Passage, ...]:
-        """The lines that begin with the heading, as a word or more.
+    def step_quote(
+        self, step: str, own: Passage, min_ratio: float = ANCHOR_MIN_RATIO
+    ) -> str | None:
+        """The passage a rule's step comes from: the rule's own passage
+        first, then the rest of the page.
 
-        The reader sets a section on one line led by its heading
+        A short step is close to many short lines ("recycle the clean
+        part" to a menu's "Recycle & Compost"), so away from the rule's own
+        passage it must be on the page nearly word for word.
+        """
+        within = [
+            (passage, key)
+            for passage, key in self._candidates
+            if own.start <= passage.start and passage.end <= own.end
+        ]
+        held = self._holding(step, within)
+        if held is not None:
+            return held.text
+        for candidates, floor in (
+            (self._candidates, WORDING_MIN_RATIO),
+            (within, min_ratio),
+        ):
+            found = self._closest(step, candidates)
+            if found is not None and found.ratio >= floor:
+                return found.passage.text
+        return None
+
+    def _holding(
+        self, step: str, candidates: Iterable[tuple[Passage, str]]
+    ) -> Passage | None:
+        """The shortest passage with the step's words in it, unbroken."""
+        key = _key(step).strip(_TRIM)
+        if " " not in key:
+            return None
+        words = re.compile(rf"(?<!\w){re.escape(key)}(?!\w)")
+        holding = [p for p, text in candidates if words.search(text)]
+        return min(holding, key=lambda p: p.end - p.start, default=None)
+
+    def _find_sections(self) -> list[_Section]:
+        """The sections set over several lines.
+
+        Two shapes start one: the first named list of a section
+        ("Metals", "Accepted", ...), under its heading if the line above
+        reads as one; and a question, which leads its answer. A list's name
+        starts the next section when it comes round again, or is the one
+        the page's first section opens with. A section holding only the
+        page's second list cannot be told from the end of the one before.
+        """
+        starts: dict[int, bool] = {}
+        questions: list[int] = []
+        seen: set[str] = set()
+        first = ""
+        for i, line in enumerate(self._lines):
+            name = _list_name(line)
+            if name in _LIST_NAMES:
+                first = first or name
+                if name == first or name in seen:
+                    seen = set()
+                    headed = i > 0 and self._is_heading(self._lines[i - 1])
+                    starts |= dict.fromkeys(questions, True)
+                    starts[i - 1 if headed else i] = headed
+                # A question between two lists of one section is part of it.
+                questions = []
+                seen.add(name)
+            elif line.text.endswith("?"):
+                questions.append(i)
+        starts |= dict.fromkeys(questions, True)
+        ordered = sorted(starts)
+        ends = [*ordered[1:], len(self._lines)]
+        return [
+            _Section(start, end, starts[start])
+            for start, end in zip(ordered, ends, strict=False)
+        ]
+
+    def _is_heading(self, line: Passage) -> bool:
+        return (
+            len(line.text) <= MAX_HEADING_CHARS
+            and not line.text.endswith(_SENTENCE_ENDS)
+            and _list_name(line) not in _LIST_NAMES
+        )
+
+    def section(
+        self, heading: str, note: Passage | None = None
+    ) -> tuple[Passage, ...]:
+        """The lines a note's heading leads.
+
+        A reader may set a whole section on one line led by its heading
         ("Metals. Not Accepted: Scrap metal; ..."), so "Metals" is the
-        lines of both "Metals. Accepted" and "Metals. Not Accepted".
+        lines of both "Metals. Accepted" and "Metals. Not Accepted"; or
+        set the heading on a line of its own, above the section's lines.
+        A heading naming only a list many sections have ("Accepted"), part
+        of its section's heading, or a section no heading was found for, is
+        the section the note itself is in.
         """
         key = _key(heading.strip(_TRIM))
         if not key:
             return ()
+        led = [s for s in self._sections if self._heading(s) == key]
+        if not led and key not in _LIST_NAMES:
+            lines = self._led_by(key)
+            if lines:
+                return lines
+        if not led and note is not None:
+            led = [
+                s
+                for s in self._sections
+                if self._holds(s, note) and self._may_name(key, s)
+            ]
+        return tuple(line for s in led for line in self._lines[s.start : s.end])
+
+    def _heading(self, section: _Section) -> str | None:
+        return (
+            _list_name(self._lines[section.start]) if section.headed else None
+        )
+
+    def _may_name(self, key: str, section: _Section) -> bool:
+        heading = self._heading(section)
+        return (
+            heading is None
+            or key in _LIST_NAMES
+            or key in heading
+            or key.startswith(heading)
+        )
+
+    def _holds(self, section: _Section, passage: Passage) -> bool:
+        first = self._lines[section.start]
+        last = self._lines[section.end - 1]
+        return first.start <= passage.start < last.end
+
+    def _led_by(self, key: str) -> tuple[Passage, ...]:
+        """The lines that begin with the heading and go on past it."""
         return tuple(
             line
             for line in self._lines
-            if (found := _key(line.text)).startswith(key)
-            and not found[len(key) : len(key) + 1].isalnum()
+            if (found := _list_name(line)).startswith(key)
+            and _LEADS.match(found, len(key))
         )
 
     def table_title(self, passage: Passage) -> str | None:
@@ -248,29 +392,96 @@ class SourcePassages:
         return titles[-1] if titles else None
 
     def list_name(self, passage: Passage) -> str | None:
-        """The named list an item is under ("Not Accepted"), if one starts
-        within MAX_LIST_LINES above it.
+        """The named list an item is under ("Not Accepted"), led by its
+        section's heading where the page shows one ("Metals, Not
+        Accepted"); None when none starts within MAX_LIST_LINES above."""
+        name = self._list_line(passage)
+        if name is None:
+            return None
+        found = self._lines[name].text.strip(_TRIM)
+        heading = self._list_heading(name)
+        return (
+            found
+            if heading is None
+            else f"{self._lines[heading].text.strip(_TRIM)}, {found}"
+        )
 
-        The section above the list is left out: a plain-text page does not
-        mark which line is a heading, and a wrong one would mislead.
-        """
-        above = [line for line in self._lines if line.end <= passage.start]
+    def _list_line(self, passage: Passage) -> int | None:
+        """The line naming the passage's list. The start of another section
+        ends the list; with none below, as in a page's last section, a line
+        more than MAX_LIST_LINES further down is not on it."""
+        section = next(
+            (s for s in self._sections if self._holds(s, passage)), None
+        )
+        above = [
+            i
+            for i, line in enumerate(self._lines)
+            if line.end <= passage.start
+            and (section is None or i >= section.start)
+        ]
+        if section is None or section.end == len(self._lines):
+            above = above[-MAX_LIST_LINES:]
         return next(
             (
-                line.text.strip(_TRIM)
-                for line in reversed(above[-MAX_LIST_LINES:])
-                if _list_name(line) in _LIST_NAMES
+                i
+                for i in reversed(above)
+                if _list_name(self._lines[i]) in _LIST_NAMES
             ),
             None,
         )
 
+    def _list_heading(self, name: int) -> int | None:
+        """The heading of the section the list is in, if it has one that
+        leads named lists rather than an answer."""
+        return next(
+            (
+                s.start
+                for s in self._sections
+                if s.headed
+                and s.start < name < s.end
+                and _list_name(self._lines[s.start + 1]) in _LIST_NAMES
+            ),
+            None,
+        )
+
+    def _list_window(self, passage: Passage) -> str | None:
+        """The list's heading and name, then the passage's lines and one on
+        each side that is on the same list; None outside a named list.
+
+        The next list's name right under the last item would read as that
+        item's own list."""
+        name = self._list_line(passage)
+        if name is None:
+            return None
+        heading = self._list_heading(name)
+        starts = {s.start for s in self._sections}
+        end = next(
+            (
+                i
+                for i in range(name + 1, len(self._lines))
+                if i in starts or _list_name(self._lines[i]) in _LIST_NAMES
+            ),
+            len(self._lines),
+        )
+        inside = [
+            i
+            for i in range(name + 1, end)
+            if self._lines[i].start < passage.end
+            and passage.start < self._lines[i].end
+        ]
+        if not inside:
+            return None
+        near = range(max(inside[0] - 1, name + 1), min(inside[-1] + 2, end))
+        shown = [name, *near] if heading is None else [heading, name, *near]
+        return "\n".join(self._lines[i].text for i in shown)
+
     def throw_out_line(self) -> str | None:
-        """The page's line telling people to throw out what it does not
-        take ("When in doubt, throw it out!"), if it has one."""
+        """The page's sentence telling people to throw out what it does
+        not take ("When in doubt, throw it out!"), if it has one."""
         return next(
             (
                 line.text[:MAX_WINDOW_CHARS]
-                for line in self._lines
+                for line in self._clauses
                 if _THROW_OUT.search(line.text)
             ),
             None,
@@ -336,7 +547,11 @@ class SourcePassages:
         return _Row(start, title, headings, cells)
 
     def window(self, passage: Passage) -> str:
-        """The passage's lines and one line on each side (D13)."""
+        """The passage's lines and one line on each side (D13), under the
+        name of the list they are on, if any."""
+        listed = self._list_window(passage)
+        if listed is not None and len(listed) <= MAX_WINDOW_CHARS:
+            return listed
         for spans in (self._lines, self._clauses):
             window = self._around(spans, passage)
             if len(window) <= MAX_WINDOW_CHARS:

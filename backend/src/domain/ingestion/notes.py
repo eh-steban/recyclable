@@ -2,7 +2,7 @@
 
 The model lists each note once; code anchors it and copies it into the
 steps of every rule it covers, before Jev reads the rule (D30). A note
-covers the page, or the rules whose passage lies in a line its section
+covers the page, or the rules whose passage lies in the section its
 heading leads (`SourcePassages.section`).
 """
 
@@ -10,6 +10,7 @@ import dataclasses
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Final
 
 from src.domain.ingestion.anchoring import (
     ANCHOR_MIN_RATIO,
@@ -21,6 +22,9 @@ from src.domain.ingestion.proposals import ProposedStep, RuleProposal
 from src.domain.knowledge_base.rule import AcceptedStatus
 
 logger = logging.getLogger(__name__)
+
+# D48: how extraction qualifies an item that rides on another material.
+_ATTACHED: Final = "attached to "
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,7 +59,7 @@ def anchor_notes(
             logger.warning("notes: no passage for note %r", note.wording)
             continue
         page = note.covers.strip().casefold() == NOTE_COVERS_PAGE
-        section = None if page else passages.section(note.covers)
+        section = None if page else passages.section(note.covers, passage)
         if section == ():
             logger.warning("notes: no section headed %r", note.covers)
         materials = frozenset(m.strip().casefold() for m in note.materials)
@@ -68,8 +72,10 @@ def with_notes(
 ) -> RuleProposal:
     """The rule, its steps followed by each note covering its passage. A
     rejected rule takes no notes: nothing is prepared for a bin that does
-    not take it."""
-    if rule.accepted_status is AcceptedStatus.REJECTED:
+    not take it. Nor does an item attached to another: the size limit is
+    about loose items."""
+    attached = (rule.qualifier or "").casefold().startswith(_ATTACHED)
+    if attached or rule.accepted_status is AcceptedStatus.REJECTED:
         return rule
     steps = list(rule.steps)
     quoted = {step.quote for step in steps}

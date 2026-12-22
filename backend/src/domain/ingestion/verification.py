@@ -39,6 +39,7 @@ from src.domain.ingestion.proposals import (
     BatchProposals,
     CatchAllProposal,
     ParentMaterialProposal,
+    ProposedStep,
     RuleProposal,
     RuleProposalState,
 )
@@ -76,10 +77,10 @@ RULE_QUESTIONS: Final[Mapping[str, JevQuestion]] = {
         _PASSAGE_ONLY
         + " Judge only which item it is; other questions cover the rest."
         + " Leaving out the quote's examples is not broader; leaving out"
-        + " words that limit the item is. When a line that is not a table"
-        + " row lists several items, the rule is about one of them, and"
-        + " that is the same item. The section the item is in can say what"
-        + " it is made of.",
+        + " words that limit the item is. When the quote names several items,"
+        + " each has a rule of its own: this one is the same item when the"
+        + " quote names it, and leaving out the others is not narrower. The"
+        + " section the item is in can say what it is made of.",
     ),
     "accepted_status": _yes_no(
         "Does the passage support the rule's accepted status for the item?",
@@ -248,13 +249,6 @@ def _same_rule(a: RuleProposal, b: RuleProposal) -> bool:
     return key(a) == key(b)
 
 
-def _quote(
-    passages: SourcePassages, support: str, min_ratio: float
-) -> str | None:
-    passage = passages.anchor(support, min_ratio)
-    return None if passage is None else passage.text
-
-
 def _rule_passage(
     passages: SourcePassages, rule: RuleProposal, min_ratio: float
 ) -> Passage | None:
@@ -281,6 +275,30 @@ def _names_material(text: str, material: str) -> bool:
     return not _words(material).isdisjoint(_words(text))
 
 
+def _anchored_steps(
+    passages: SourcePassages,
+    steps: Iterable[ProposedStep],
+    own: Passage,
+    min_ratio: float,
+) -> tuple[ProposedStep, ...]:
+    """Each step with the passage it comes from; steps the model split out
+    of one passage ("flatten and cut") are one step again."""
+    quoted: dict[str, ProposedStep] = {}
+    for n, step in enumerate(steps):
+        quote = passages.step_quote(step.stated_support, own, min_ratio)
+        key = quote if quote is not None else f"unquoted {n}"
+        before = quoted.get(key)
+        support = (
+            step.stated_support
+            if before is None
+            else f"{before.stated_support}; {step.stated_support}"
+        )
+        quoted[key] = dataclasses.replace(
+            step, stated_support=support, quote=quote
+        )
+    return tuple(quoted.values())
+
+
 def anchor_rule(
     passages: SourcePassages,
     rule: RuleProposal,
@@ -294,14 +312,22 @@ def anchor_rule(
     if passage is None:
         return None
     passage = passages.without_class(passage)
-    steps = tuple(
-        dataclasses.replace(
-            step, quote=_quote(passages, step.stated_support, min_ratio)
-        )
-        for step in rule.steps
-    )
+    steps = _anchored_steps(passages, rule.steps, passage, min_ratio)
     anchored = dataclasses.replace(rule, quote=passage.text, steps=steps)
     return with_notes(anchored, passage, notes), passage
+
+
+def _line_items(
+    passages: SourcePassages, rules: Iterable[RuleProposal]
+) -> dict[str, tuple[str, ...]]:
+    """The materials with a rule on each quoted line, by its quote."""
+    items: dict[str, dict[str, None]] = {}
+    for rule in rules:
+        found = _rule_passage(passages, rule, ANCHOR_MIN_RATIO)
+        if found is not None:
+            quote = passages.without_class(found).text
+            items.setdefault(quote, {})[rule.material] = None
+    return {quote: tuple(materials) for quote, materials in items.items()}
 
 
 def rule_state(
@@ -310,12 +336,14 @@ def rule_state(
     rule: RuleProposal,
     *,
     source_title: str | None = None,
+    line_items: Sequence[str] = (),
 ) -> dict[str, str]:
     """Jev's state: the passage window, where it stands on the page, the
     quote, notes, the model's rule.
 
     D13: never the whole page. Notes are the steps' own passages, so Jev
     can judge a note copied from elsewhere on the page (AC-48).
+    `line_items` are the materials of every rule on the quoted line (D55).
     """
     notes = [step.quote for step in rule.steps if step.quote is not None]
     state = {"passage": passages.window(passage), "quote": passage.text}
@@ -332,6 +360,11 @@ def rule_state(
         and (line := passages.throw_out_line()) is not None
     ):
         state["not_taken"] = line
+    if len(line_items) > 1:
+        state["items"] = (
+            "Rules were proposed for each of these from the quoted line:"
+            + f" {', '.join(line_items)}."
+        )
     if notes:
         state["notes"] = "\n".join(dict.fromkeys(notes))
     state["rule"] = _rule_text(rule)
@@ -419,6 +452,7 @@ class VerificationLoop:
         passages = SourcePassages(source_text)
         notes = anchor_notes(passages, extraction.notes, self._anchor_min_ratio)
         order = {rule.id: n for n, rule in enumerate(proposed.rules)}
+        line_items = _line_items(passages, proposed.rules)
         kept: list[RuleProposal] = []
         dropped: list[RuleProposal] = []
         queue = list(proposed.rules)
@@ -437,7 +471,11 @@ class VerificationLoop:
                     continue
                 rule, passage = anchored
                 state = rule_state(
-                    passages, passage, rule, source_title=source_title
+                    passages,
+                    passage,
+                    rule,
+                    source_title=source_title,
+                    line_items=line_items.get(passage.text, ()),
                 )
                 read = self._ask(
                     state, rule_questions(rule), on_wait, on_resume
@@ -480,9 +518,10 @@ class VerificationLoop:
     def _anchor_catch_all(
         self, passages: SourcePassages, catch_all: CatchAllProposal
     ) -> CatchAllProposal:
-        quote = _quote(
-            passages, catch_all.stated_support, self._anchor_min_ratio
+        passage = passages.anchor(
+            catch_all.stated_support, self._anchor_min_ratio
         )
+        quote = None if passage is None else passage.text
         return dataclasses.replace(catch_all, quote=quote)
 
     def _extracted_again(

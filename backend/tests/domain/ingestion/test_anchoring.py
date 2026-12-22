@@ -392,10 +392,10 @@ _LISTS = "\n".join(
 @pytest.mark.parametrize(
     ("item", "name"),
     [
-        ("Aluminum beverage cans", "Accepted"),
-        ("Scrap metal", "Not Accepted"),
-        ("Glass jars", "Accepted"),
-        ("Mirrors", "Not Accepted"),
+        ("Aluminum beverage cans", "Metals, Accepted"),
+        ("Scrap metal", "Metals, Not Accepted"),
+        ("Glass jars", "Glass, Accepted"),
+        ("Mirrors", "Glass, Not Accepted"),
     ],
 )
 def test_a_list_item_is_given_the_list_it_is_under(
@@ -406,6 +406,206 @@ def test_a_list_item_is_given_the_list_it_is_under(
     assert found is not None
 
     assert passages.list_name(found) == name
+
+
+_PLASTICS = "\n".join(
+    [
+        "Plastics",
+        "Accepted",
+        "Plastic cups",
+        "All containers should be empty.",
+        "Not Accepted",
+        "Straws",
+    ]
+)
+
+
+def _texts(lines: tuple[Passage, ...]) -> list[str]:
+    return [line.text for line in lines]
+
+
+def _found(passages: SourcePassages, text: str) -> Passage:
+    anchor = passages.best(text)
+    assert anchor is not None
+    assert anchor.passage.text == text
+    return anchor.passage
+
+
+@pytest.mark.parametrize(
+    ("section", "name"),
+    [
+        ("Metals\nWe take these metals.\nAccepted\nTin cans", "Accepted"),
+        ("Metals:\nAccepted:\nTin cans", "Metals, Accepted"),
+    ],
+)
+def test_a_section_ends_where_the_next_ones_lists_begin(
+    section: str, name: str
+) -> None:
+    passages = SourcePassages(f"{_PLASTICS}\n{section}\nNot Accepted\nTanks")
+
+    assert passages.list_name(_found(passages, "Tin cans")) == name
+    assert "Tin cans" not in _texts(passages.section("Plastics"))
+
+
+def test_a_section_without_the_second_list_ends_at_the_next() -> None:
+    page = f"Metals\nAccepted\nTin cans\n{_PLASTICS}"
+    passages = SourcePassages(page)
+
+    assert _texts(passages.section("Metals")) == [
+        "Metals",
+        "Accepted",
+        "Tin cans",
+    ]
+
+
+def test_a_heading_the_page_does_not_show_leads_nothing() -> None:
+    """The note's own section stands in only for a heading that may name
+    it; another's name must not spread the note there."""
+    page = "Can I recycle foil?\nYes.\nMetals\nCans\nEmpty all cans.\nJars"
+    passages = SourcePassages(page)
+    note = _found(passages, "Empty all cans.")
+
+    assert passages.section("Metals", note) == ()
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Metals - Accepted: Tin cans; Foil.",
+        "Metals Accepted: Tin cans; Foil.",
+        "Metals. Accepted: Tin cans; Foil.",
+    ],
+)
+def test_a_heading_leads_its_line_however_it_is_set_off(line: str) -> None:
+    assert _texts(SourcePassages(line).section("Metals")) == [line]
+
+
+def test_a_question_inside_a_list_does_not_end_it() -> None:
+    page = "Metals\nAccepted\nFoil\nNot sure?\nTin cans\nNot Accepted\nTanks"
+    passages = SourcePassages(page)
+
+    assert passages.list_name(_found(passages, "Tin cans")) == (
+        "Metals, Accepted"
+    )
+
+
+def test_an_item_deep_in_a_long_list_keeps_its_list() -> None:
+    items = "\n".join(f"Plastic thing {n}" for n in range(30))
+    page = f"Glass\nAccepted\n{items}\nNot Accepted\nMirrors\n{_PLASTICS}"
+    passages = SourcePassages(page)
+
+    window = passages.window(_found(passages, "Plastic thing 29"))
+
+    assert window == "Glass\nAccepted\nPlastic thing 28\nPlastic thing 29"
+
+
+def test_a_step_is_never_quoted_from_part_of_another_items_line() -> None:
+    page = "Glass jars\nDo not remove lids from bottles.\nEmpty all bottles."
+    passages = SourcePassages(page)
+    jars = _found(passages, "Glass jars")
+
+    assert passages.step_quote("remove lids", jars) is None
+
+
+def test_a_page_line_beats_a_loose_match_on_the_rules_own_line() -> None:
+    page = "Empty spray bottles\nEmpty all bottles."
+    passages = SourcePassages(page)
+    own = _found(passages, "Empty spray bottles")
+
+    quote = passages.step_quote("Empty all bottles", own)
+
+    assert quote == "Empty all bottles."
+
+
+def test_an_answer_below_a_list_is_not_on_that_list() -> None:
+    page = f"{_LISTS}\nCan I recycle pizza boxes?\nYes, clean pizza boxes."
+    passages = SourcePassages(page)
+    found = passages.anchor("Yes, clean pizza boxes.")
+    assert found is not None
+
+    assert passages.list_name(found) is None
+    assert passages.window(found).endswith("Yes, clean pizza boxes.")
+
+
+def test_a_list_under_no_heading_is_named_alone() -> None:
+    page = "These are the items we take in your cart.\nAccepted\nGlass jars"
+    passages = SourcePassages(page)
+    found = passages.anchor("Glass jars")
+    assert found is not None
+
+    assert passages.list_name(found) == "Accepted"
+
+
+@pytest.mark.parametrize(
+    ("item", "window"),
+    [
+        # The last item of a list never shows the next list's name.
+        ("Aluminum beverage cans", "Metals\nAccepted\nAluminum beverage cans"),
+        # Nor the next section's heading.
+        (
+            "Scrap metal",
+            "Metals\nNot Accepted\nAutomotive parts\nScrap metal",
+        ),
+        (
+            "Mirrors",
+            "Glass\nNot Accepted\nWindow or automotive glass\nMirrors",
+        ),
+    ],
+)
+def test_a_list_items_window_is_its_own_list(item: str, window: str) -> None:
+    passages = SourcePassages(_LISTS)
+    found = passages.anchor(item)
+    assert found is not None
+
+    assert passages.window(found) == window
+
+
+def test_a_window_deep_in_a_list_still_shows_the_lists_name() -> None:
+    page = "Metals\nNot Accepted\nCar parts\nTanks\nHangers\nPans\nLids"
+    passages = SourcePassages(page)
+    found = passages.anchor("Pans")
+    assert found is not None
+
+    assert passages.window(found) == "Metals\nNot Accepted\nHangers\nPans\nLids"
+
+
+_STEPS = "\n".join(
+    [
+        "Recycle & Compost",
+        "Empty prescription bottles",
+        "Empty spray bottles",
+        "Pizza boxes (recycle the clean part and discard the greasy part)",
+        "Rinse every jar before recycling it.",
+    ]
+)
+
+
+@pytest.mark.parametrize(
+    ("own", "step", "quote"),
+    [
+        ("Empty spray bottles", "empty the bottles", "Empty spray bottles"),
+        (
+            "Pizza boxes (recycle the clean part and discard the greasy part)",
+            "recycle the clean part",
+            "recycle the clean part and discard the greasy part",
+        ),
+        (
+            "Empty spray bottles",
+            "Rinse every jar before recycling it",
+            "Rinse every jar before recycling it.",
+        ),
+        # Close to a menu entry, but not on the rule's line or the page.
+        ("Empty spray bottles", "recycle the rest", None),
+    ],
+)
+def test_a_step_is_quoted_from_its_own_rules_line_first(
+    own: str, step: str, quote: str | None
+) -> None:
+    passages = SourcePassages(_STEPS)
+    found = passages.best(own)
+    assert found is not None
+
+    assert passages.step_quote(step, found.passage) == quote
 
 
 def test_a_line_above_every_list_has_no_list_name() -> None:

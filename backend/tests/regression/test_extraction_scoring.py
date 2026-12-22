@@ -394,6 +394,17 @@ def test_step_quote_not_within_the_output_step_is_a_wrong_field() -> None:
     assert report.wrong_fields == ("glass-jar: preparation steps",)
 
 
+def test_a_steps_last_full_stop_and_case_do_not_count() -> None:
+    expected = replace(_JAR, preparation=("Remove lids and caps.",))
+    output = [
+        _output(
+            "glass jar", "Glass jars", preparation=("remove lids and caps",)
+        )
+    ]
+
+    assert score_extraction(_set((expected,)), output).wrong_fields == ()
+
+
 def test_step_quote_within_a_longer_output_step_is_right() -> None:
     output = [
         _output(
@@ -782,6 +793,21 @@ def test_alias_on_another_material_is_missed() -> None:
     )
 
     assert report.aliases_missed_ids == ("tin-can",)
+
+
+def test_wrong_steps_fail_the_bar_however_many_rules_have_none() -> None:
+    stepless = [
+        replace(_JAR, id=f"r{n}", quote=f"Item {n}", preparation=())
+        for n in range(30)
+    ]
+    output = [_output("glass jar", f"Item {n}") for n in range(30)]
+    output.append(_output("glass jar", "Glass jars", preparation=("Rinse",)))
+
+    report = score_extraction(_set((_JAR, *stepless)), output)
+
+    assert report.fields_right.reaches(0.9)
+    assert (report.steps_right.count, report.steps_right.total) == (0, 1)
+    assert not report.clears_bar
 
 
 # -- AC-13, AC-15: the report --------------------------------------------------

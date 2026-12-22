@@ -188,6 +188,7 @@ class ModelResult:
             "found": _share(self.report.found),
             "anchored": _share(self.report.anchored),
             "fields_right": _share(self.report.fields_right),
+            "steps_right": _share(self.report.steps_right),
             "preparation_scored": self.report.preparation_scored,
             "aliases_found": len(self.report.aliases_found_ids),
             "aliases_missed": list(self.report.aliases_missed_ids),

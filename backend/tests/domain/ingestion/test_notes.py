@@ -1,5 +1,9 @@
 """Notes the model lists once, copied into the rules they cover (D52)."""
 
+import dataclasses
+
+import pytest
+
 from src.domain.ingestion.anchoring import SourcePassages
 from src.domain.ingestion.extraction_llm import ExtractedNote, ExtractedRule
 from src.domain.ingestion.notes import anchor_notes
@@ -115,6 +119,78 @@ def test_a_section_heading_not_on_the_page_covers_no_rule() -> None:
     note = ExtractedNote(wording=_EMPTY, covers="Batteries")
 
     assert _step_quotes(_CAN, note) == []
+
+
+_LINED_PAGE = "\n".join(
+    [
+        f"2 inches or larger: {_SIZE}.",
+        "Metals",
+        "Accepted",
+        "Aluminum beverage cans",
+        _EMPTY,
+        "Not Accepted",
+        "Scrap metal",
+        "Glass",
+        "Accepted",
+        "Glass jars",
+        "Not Accepted",
+        "Mirrors",
+        "Paper",
+        "Accepted",
+        "Paper bags",
+        "Not Accepted",
+        "Paper plates",
+        "Why do I have to rinse jars?",
+        "Rinse every jar.",
+        "Can I recycle foil?",
+        "Foil trays are accepted.",
+    ]
+)
+
+
+def _lined_step_quotes(
+    rule: RuleProposal, note: ExtractedNote
+) -> list[str | None]:
+    passages = SourcePassages(_LINED_PAGE)
+    anchored = anchor_rule(passages, rule, notes=anchor_notes(passages, [note]))
+    assert anchored is not None
+    return [step.quote for step in anchored[0].steps]
+
+
+@pytest.mark.parametrize(
+    "covers", ["Metals", "metals:", "Accepted", "Metals. Accepted"]
+)
+def test_a_heading_on_its_own_line_covers_the_lines_under_it(
+    covers: str,
+) -> None:
+    note = ExtractedNote(wording=_EMPTY, covers=covers)
+
+    assert _lined_step_quotes(_CAN, note) == [_EMPTY]
+    assert _lined_step_quotes(_JAR, note) == []
+
+
+def test_a_heading_covers_no_line_that_only_begins_with_its_word() -> None:
+    """ "Paper" is the section, not the line "Paper plates"; "Glass" is not
+    the line "Glass jars" of another section."""
+    note = ExtractedNote(wording=_SIZE, covers="Paper")
+
+    bag = _rule("paper bag", "Paper bags")
+    assert _lined_step_quotes(bag, note) == [f"{_SIZE}."]
+    assert _lined_step_quotes(_JAR, note) == []
+
+
+def test_a_question_covers_its_answer_and_no_more() -> None:
+    note = ExtractedNote("Rinse every jar.", "Why do I have to rinse jars?")
+
+    foil = _rule("foil tray", "Foil trays are accepted.")
+    assert _lined_step_quotes(foil, note) == []
+    assert _lined_step_quotes(_JAR, note) == []
+
+
+def test_an_attached_item_takes_no_notes() -> None:
+    staple = dataclasses.replace(_CAN, qualifier="attached to paper")
+
+    assert _step_quotes(staple, _PAGE_NOTE) == []
 
 
 def test_a_note_naming_materials_is_copied_only_into_their_rules() -> None:

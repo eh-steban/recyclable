@@ -858,8 +858,59 @@ def test_jev_is_told_the_page_and_the_list_an_item_is_on() -> None:
     )
 
     assert state["source"] == "Accepted for Recycling"
-    assert state["list"] == ("The quoted item is on this list: Not Accepted.")
+    assert state["list"] == (
+        "The quoted item is on this list: Glass, Not Accepted."
+    )
     assert "source" not in rule_state(passages, passage, rule)
+
+
+def _napkin_rule(material: str) -> ExtractedRule:
+    return ExtractedRule(
+        material=material,
+        source_wording="Paper towels and napkins",
+        stated_support="Paper towels and napkins are not accepted.",
+        accepted_status=AcceptedStatus.REJECTED,
+        disposition=Disposition.LANDFILL,
+    )
+
+
+def test_jev_is_told_when_other_rules_share_the_quoted_line() -> None:
+    judge = FakeJevJudge()
+
+    _ = _Run().verify(
+        judge,
+        _extraction(
+            _napkin_rule("paper towel"), _napkin_rule("napkin"), _steel_can()
+        ),
+        f"{_METALS}\nPaper\nNot Accepted\nPaper towels and napkins",
+    )
+
+    towel, napkin, can = judge.calls
+    assert towel.state["items"] == napkin.state["items"]
+    assert "paper towel, napkin" in towel.state["items"]
+    assert "items" not in can.state
+
+
+def test_steps_split_out_of_one_instruction_are_one_step() -> None:
+    line = "Shipping boxes (flatten and cut to 2 ft)"
+    passages = SourcePassages(line)
+    rule = RuleProposal.from_extracted(
+        ExtractedRule(
+            material="cardboard box",
+            source_wording=line,
+            stated_support="Shipping boxes are accepted.",
+            accepted_status=AcceptedStatus.ACCEPTED,
+            disposition=Disposition.CURBSIDE_RECYCLE,
+            steps=("flatten and cut", "cut to 2 ft"),
+        )
+    )
+
+    anchored = anchor_rule(passages, rule)
+
+    assert anchored is not None
+    [step] = anchored[0].steps
+    assert step.stated_support == "flatten and cut; cut to 2 ft"
+    assert step.quote == "flatten and cut to 2 ft"
 
 
 def test_a_rejected_item_sent_to_trash_carries_the_throw_out_line() -> None:

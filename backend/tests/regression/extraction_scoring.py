@@ -83,6 +83,8 @@ class ExtractionReport:
     aliases_found_ids: tuple[str, ...]
     aliases_missed_ids: tuple[str, ...]
     preparation_scored: bool = True
+    # Matched rules expected to have steps whose steps are right (D57).
+    steps_right: Share = Share(0, 0)
 
     @property
     def clears_bar(self) -> bool:
@@ -91,6 +93,10 @@ class ExtractionReport:
             and self.anchored.reaches(MIN_ANCHORED_SHARE)
             and self.found.reaches(MIN_FOUND_SHARE)
             and self.fields_right.reaches(MIN_FIELDS_RIGHT_SHARE)
+            and (
+                not self.steps_right.total
+                or self.steps_right.reaches(MIN_FIELDS_RIGHT_SHARE)
+            )
         )
 
 
@@ -331,9 +337,9 @@ def is_anchored(rule: ExtractedRule, source: EvalSource | None) -> bool:
 def _preparation_right(expected: ExpectedRule, rule: ExtractedRule) -> bool:
     if len(expected.preparation) != len(rule.preparation):
         return False
-    steps = [normalize(step) for step in rule.preparation]
+    steps = [normalize(step).casefold() for step in rule.preparation]
     return all(
-        any(normalize(quote) in step for step in steps)
+        any(normalize(quote).casefold().rstrip(".") in step for step in steps)
         for quote in expected.preparation
     )
 
@@ -398,6 +404,11 @@ def score_extraction(
             expected, rule, score_preparation=score_preparation
         )
     )
+    with_steps = [
+        (expected, rule)
+        for expected, rule in pairs
+        if score_preparation and expected.preparation
+    ]
     fields_per_pair = (
         _FIELDS_SCORED if score_preparation else _FIELDS_SCORED - 1
     )
@@ -426,6 +437,10 @@ def score_extraction(
             a.id for a in extraction_set.aliases if a.id not in found_aliases
         ),
         preparation_scored=score_preparation,
+        steps_right=Share(
+            sum(_preparation_right(e, r) for e, r in with_steps),
+            len(with_steps),
+        ),
     )
 
 
@@ -473,7 +488,17 @@ def format_report(report: ExtractionReport) -> str:
             f"Unanchored: {_rules(report.unanchored)}",
             _share("Fields right", report.fields_right, MIN_FIELDS_RIGHT_SHARE),
             f"Wrong fields: {_listed(report.wrong_fields)}",
-            *unscored,
+            *(
+                [
+                    _share(
+                        "Steps right",
+                        report.steps_right,
+                        MIN_FIELDS_RIGHT_SHARE,
+                    )
+                ]
+                if report.steps_right.total
+                else unscored
+            ),
             f"Aliases (beside the bar): {aliases_found} found,"
             + f" {aliases_missed} missed: {_listed(report.aliases_missed_ids)}",
             f"Bar: {'PASS' if report.clears_bar else 'FAIL'}",
