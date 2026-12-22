@@ -25,6 +25,7 @@ from src.domain.knowledge_base.normalization_result import (
     Resolved,
     Uncertain,
 )
+from src.domain.knowledge_base.taxonomy import kind_of, same_substance
 from src.domain.knowledge_base.words import uncovered_words, words_of
 
 logger = logging.getLogger(__name__)
@@ -98,7 +99,11 @@ class MaterialNormalizerService:
         if result is None:
             result = self._similar(query_text, words, place)
         if isinstance(result, Resolved):
-            result = _children_of(result, materials)
+            result = (
+                Uncertain(closest=(result.material,))
+                if _made_of_another(result, words)
+                else _children_of(result, materials)
+            )
         logger.debug("MaterialNormalizer result=%s", type(result).__name__)
         return result
 
@@ -272,6 +277,30 @@ def _span(words: tuple[str, ...], name: tuple[str, ...]) -> int | None:
         if words[start : start + len(name)] == name:
             return start
     return None
+
+
+# Words that end what is said of an item: "a metal lid on a jar" says
+# nothing of what the jar is made of.
+_JOINING = frozenset({"and", "for", "from", "in", "of", "on", "or", "with"})
+
+
+def _made_of_another(resolved: Resolved, words: tuple[str, ...]) -> bool:
+    """Whether the words right before the matched name say the item is made
+    of something else: a rule on plastic straws says nothing of a "paper
+    straw" that the alias "straw" matched (D58)."""
+    name = words_of(
+        resolved.alias.alias
+        if resolved.alias is not None
+        else resolved.material.canonical_name
+    )
+    made_of = resolved.material.made_of
+    start = _span(words, name)
+    if made_of is None or start is None or kind_of(" ".join(name)).made_of:
+        return False
+    before = words[:start]
+    ends = [i for i, w in enumerate(before) if w in _JOINING]
+    said = kind_of(" ".join(before[ends[-1] + 1 if ends else 0 :])).made_of
+    return said is not None and not same_substance(said, made_of)
 
 
 def _children_of(

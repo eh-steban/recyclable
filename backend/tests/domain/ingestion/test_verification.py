@@ -14,6 +14,7 @@ from src.domain.ingestion.extraction_llm import (
     ExtractedParent,
     ExtractedRule,
     Extraction,
+    StepKind,
 )
 from src.domain.ingestion.jev import JEV_THRESHOLD, JevAnswer, JevUnavailable
 from src.domain.ingestion.proposals import (
@@ -874,7 +875,7 @@ def _napkin_rule(material: str) -> ExtractedRule:
     )
 
 
-def test_jev_is_told_when_other_rules_share_the_quoted_line() -> None:
+def test_jev_is_told_which_of_a_lines_items_the_rule_is_about() -> None:
     judge = FakeJevJudge()
 
     _ = _Run().verify(
@@ -886,9 +887,147 @@ def test_jev_is_told_when_other_rules_share_the_quoted_line() -> None:
     )
 
     towel, napkin, can = judge.calls
-    assert towel.state["items"] == napkin.state["items"]
-    assert "paper towel, napkin" in towel.state["items"]
-    assert "items" not in can.state
+    assert '"Paper towels"' in towel.state["item"]
+    assert '"napkins"' in napkin.state["item"]
+    assert "item" not in can.state
+
+
+_CUPS_PAGE = "\n".join(
+    [
+        "Plastics",
+        "Accepted",
+        "We accept plastic containers, like bottles and cups.",
+        "Plastic cups",
+        "Not Accepted",
+        "Foam cups",
+    ]
+)
+
+
+def _container(material: str, wording: str) -> ExtractedRule:
+    return ExtractedRule(
+        material=material,
+        source_wording=wording,
+        stated_support=f"The source accepts {wording.lower()}.",
+        accepted_status=AcceptedStatus.ACCEPTED,
+        disposition=Disposition.CURBSIDE_RECYCLE,
+    )
+
+
+_GENERAL = "We accept plastic containers, like bottles and cups."
+
+
+@pytest.mark.parametrize("general_first", [True, False])
+def test_of_two_rules_saying_the_same_the_items_own_line_is_kept(
+    *, general_first: bool
+) -> None:
+    general = [
+        _container("plastic bottle", _GENERAL),
+        _container("plastic cup", _GENERAL),
+    ]
+    listed = [_container("plastic cup", "Plastic cups")]
+    rules = general + listed if general_first else listed + general
+
+    batch = _Run().verify(FakeJevJudge(), _extraction(*rules), _CUPS_PAGE)
+
+    quotes = {r.material: r.quote for r in batch.rules}
+    assert len(batch.rules) == len(quotes)
+    assert quotes["plastic cup"] == "Plastic cups"
+    assert quotes["plastic bottle"] == _GENERAL
+
+
+def test_the_item_left_on_a_shared_line_is_still_named_to_jev() -> None:
+    judge = FakeJevJudge()
+    rules = (
+        _container("plastic bottle", _GENERAL),
+        _container("plastic cup", _GENERAL),
+        _container("plastic cup", "Plastic cups"),
+    )
+
+    _ = _Run().verify(judge, _extraction(*rules), _CUPS_PAGE)
+
+    bottle, cup = judge.calls
+    assert '"plastic bottles"' in bottle.state["item"]
+    assert "item" not in cup.state
+
+
+def test_a_repeat_leaves_its_steps_to_the_rule_kept() -> None:
+    general = _container("plastic cup", _GENERAL)
+    listed = _container("plastic cup", "Plastic cups (rinse them out)")
+    page = _CUPS_PAGE.replace("Plastic cups", "Plastic cups (rinse them out)")
+    plain = _container("plastic cup", "Plastic cups (rinse them out)")
+    rinse = dataclasses.replace(listed, steps=("rinse them out",))
+
+    batch = _Run().verify(
+        FakeJevJudge(), _extraction(general, plain, rinse), page
+    )
+
+    assert [s.quote for s in _only(batch.rules).steps] == ["rinse them out"]
+
+
+def test_a_rule_extracted_again_as_a_kept_one_is_not_proposed_twice() -> None:
+    bottle = _container("plastic bottle", _GENERAL)
+    accepted = _container("plastic cup", _GENERAL)
+    rejected = dataclasses.replace(
+        _container("plastic cup", "Plastic cups"),
+        accepted_status=AcceptedStatus.REJECTED,
+    )
+    judge = FakeJevJudge(
+        lambda state, _: (
+            no if "Accepted status: rejected" in state["rule"] else yes
+        )(state, "")
+    )
+
+    batch = _Run(
+        reextractions=[_extraction(_container("plastic cup", "Plastic cups"))]
+    ).verify(judge, _extraction(bottle, accepted, rejected), _CUPS_PAGE)
+
+    assert [(r.material, r.quote) for r in batch.rules] == [
+        ("plastic bottle", _GENERAL),
+        ("plastic cup", "Plastic cups"),
+    ]
+
+
+def test_two_rules_that_disagree_on_an_item_are_both_kept() -> None:
+    accepted = _container("plastic cup", _GENERAL)
+    rejected = dataclasses.replace(
+        _container("plastic cup", "Plastic cups"),
+        accepted_status=AcceptedStatus.REJECTED,
+        disposition=Disposition.LANDFILL,
+    )
+
+    batch = _Run().verify(
+        FakeJevJudge(), _extraction(accepted, rejected), _CUPS_PAGE
+    )
+
+    assert [r.accepted_status for r in batch.rules] == [
+        AcceptedStatus.ACCEPTED,
+        AcceptedStatus.REJECTED,
+    ]
+
+
+def test_jev_reads_what_may_stay_on_an_item_apart_from_its_steps() -> None:
+    page = "Paper bags\nStaples and tape are accepted."
+    judge = FakeJevJudge()
+    note = ExtractedNote(
+        "Staples and tape are accepted.", "page", kind=StepKind.ALLOWED
+    )
+
+    batch = _Run().verify(
+        judge,
+        dataclasses.replace(
+            _extraction(_container("paper bag", "Paper bags")), notes=(note,)
+        ),
+        page,
+    )
+
+    [call] = judge.calls
+    assert "Preparation steps: none" in call.state["rule"]
+    assert (
+        "May stay on the item: Staples and tape are accepted."
+        in call.state["rule"]
+    )
+    assert [s.kind for s in _only(batch.rules).steps] == [StepKind.ALLOWED]
 
 
 def test_steps_split_out_of_one_instruction_are_one_step() -> None:

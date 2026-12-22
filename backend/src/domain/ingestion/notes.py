@@ -3,7 +3,8 @@
 The model lists each note once; code anchors it and copies it into the
 steps of every rule it covers, before Jev reads the rule (D30). A note
 covers the page, or the rules whose passage lies in the section its
-heading leads (`SourcePassages.section`).
+heading leads (`SourcePassages.section`); either way only the items of
+the classes it names, by the taxonomy (D58).
 """
 
 import dataclasses
@@ -17,9 +18,19 @@ from src.domain.ingestion.anchoring import (
     Passage,
     SourcePassages,
 )
-from src.domain.ingestion.extraction_llm import NOTE_COVERS_PAGE, ExtractedNote
+from src.domain.ingestion.extraction_llm import (
+    NOTE_COVERS_PAGE,
+    ExtractedNote,
+    StepKind,
+)
 from src.domain.ingestion.proposals import ProposedStep, RuleProposal
 from src.domain.knowledge_base.rule import AcceptedStatus
+from src.domain.knowledge_base.taxonomy import (
+    Kind,
+    belongs,
+    classes_named,
+    kind_of,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -33,11 +44,18 @@ class AnchoredNote:
     passage: Passage
     # The lines of the section it covers; None when it covers the page.
     section: tuple[Passage, ...] | None
-    # Case-folded; empty when the note covers every rule in its scope.
-    materials: frozenset[str] = frozenset()
+    # Empty when the note covers every rule in its scope.
+    materials: tuple[Kind, ...] = ()
+    kind: StepKind = StepKind.PREPARE
 
     def covers(self, passage: Passage, material: str) -> bool:
-        if self.materials and material.strip().casefold() not in self.materials:
+        """A section says what its items are made of, so there an item
+        whose name does not ("clam-shell") still belongs to the class."""
+        item = kind_of(material)
+        if self.materials and not any(
+            belongs(item, wider, unsaid=self.section is not None)
+            for wider in self.materials
+        ):
             return False
         if self.section is None:
             return True
@@ -62,8 +80,16 @@ def anchor_notes(
         section = None if page else passages.section(note.covers, passage)
         if section == ():
             logger.warning("notes: no section headed %r", note.covers)
-        materials = frozenset(m.strip().casefold() for m in note.materials)
-        anchored.append(AnchoredNote(note.wording, passage, section, materials))
+        materials = tuple(kind_of(m) for m in note.materials)
+        anchored.append(
+            AnchoredNote(
+                note.wording,
+                passage,
+                section,
+                materials or classes_named(note.wording),
+                note.kind,
+            )
+        )
     return tuple(anchored)
 
 
@@ -84,6 +110,8 @@ def with_notes(
             note.covers(passage, rule.material)
             and note.passage.text not in quoted
         ):
-            steps.append(ProposedStep(note.wording, note.passage.text))
+            steps.append(
+                ProposedStep(note.wording, note.passage.text, note.kind)
+            )
             quoted.add(note.passage.text)
     return dataclasses.replace(rule, steps=tuple(steps))

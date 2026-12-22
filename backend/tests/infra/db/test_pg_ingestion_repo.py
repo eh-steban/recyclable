@@ -14,6 +14,7 @@ from src.domain.ingestion.extraction_llm import (
     ExtractedParent,
     ExtractedRule,
     Extraction,
+    StepKind,
 )
 from src.domain.ingestion.jev import JevAnswer, JevRead
 from src.domain.ingestion.proposals import (
@@ -291,7 +292,9 @@ def _verified() -> BatchProposals:
                 "All items should be empty and free of food residue.",
                 quote="All items should be empty and free of food residue.",
             ),
-            ProposedStep("2 inches or larger.", quote=None),
+            ProposedStep(
+                "2 inches or larger.", quote=None, kind=StepKind.LIMIT
+            ),
         ),
         jev_read=_read("yes", 0.93),
     )

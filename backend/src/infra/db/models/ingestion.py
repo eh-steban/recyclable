@@ -163,7 +163,7 @@ class RuleProposalORM(Base):
     quote: Mapped[str | None] = mapped_column(Text, nullable=True)
     accepted_status: Mapped[str] = mapped_column(String, nullable=False)
     disposition: Mapped[str] = mapped_column(String, nullable=False)
-    # [{"stated_support": str, "quote": str | null}, ...]
+    # [{"stated_support": str, "quote": str | null, "kind": str}, ...]
     steps: Mapped[list[dict[str, str | None]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
     )

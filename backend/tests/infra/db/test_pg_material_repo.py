@@ -1,5 +1,6 @@
 """PgMaterialRepo: the materials a current rule is about (AC-96)."""
 
+import dataclasses
 import uuid
 from datetime import UTC, datetime
 
@@ -151,3 +152,19 @@ def test_find_on_place_holds_ruled_materials_and_their_parents(
 
     assert {m.id for m in on_place} == {box.id, pizza.id}
     assert aliases == [MaterialAlias(pizza.id, "greasy box", analogy=True)]
+
+
+@pytest.mark.integration
+def test_a_materials_place_in_the_taxonomy_round_trips(
+    db_session: Session,
+) -> None:
+    materials = PgMaterialRepo(db_session)
+    before = make_material(slug=f"straw-{uuid.uuid4().hex[:8]}")
+    materials.save(before)
+    placed = dataclasses.replace(before, form="straw", made_of="plastic")
+
+    materials.save(placed)
+    db_session.flush()
+    db_session.expire_all()
+
+    assert materials.find_by_id(before.id) == placed

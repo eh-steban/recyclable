@@ -69,6 +69,33 @@ binds = [
 ]
 
 [[section.term]]
+name = "Form"
+status = "proposed"
+definition = '''
+what a material is, apart from what it is made of: "cup" for a plastic cup. Forms are a tree: a cup is a kind of container, so a note on containers reaches it.
+'''
+distinct_from = [
+  { term = "Material", note = "a material is a form made of something; the form alone says nothing of what it is made of" },
+]
+binds = [
+  { kind = "column", ref = "materials.form" },
+  { kind = "symbol", ref = "backend/src/domain/knowledge_base/taxonomy.py:Kind" },
+]
+
+[[section.term]]
+name = "Substance"
+status = "proposed"
+definition = '''
+what a material is made of: "aluminum" for an aluminum can. Substances are a tree: aluminum is a kind of metal. Blank when the source does not say, never guessed.
+'''
+distinct_from = [
+  { term = "Material", note = "a material is a thing people throw away; the substance is what the thing is made of" },
+]
+binds = [
+  { kind = "column", ref = "materials.made_of" },
+]
+
+[[section.term]]
 name = "Material alias"
 status = "proposed"
 definition = '''

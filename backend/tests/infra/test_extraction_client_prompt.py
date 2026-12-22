@@ -129,7 +129,15 @@ def test_the_prompt_carries_the_layer_and_the_source_text() -> None:
         "line about a whole class of items",
         # D30: a page-wide note, size limits included, is never a rule.
         'there is no material called "small item"',
-        "is a rule too, beside the rules on the items",
+        "is a rule too: it answers for the items the source does not name",
+        # D58: a pair makes two rules, a class's examples one each.
+        '("Corks and stoppers" makes two)',
+        "Each different item it gives as an example has a rule beside it",
+        # D58: what an item is made of is read, never guessed.
+        "when neither does, leave it out, and never guess it",
+        # D58: a note reaches a class, and says what it is.
+        '"plastic container" reaches every bottle, tub and cup',
+        '"allowed" for what may stay on it',
         'the excluded class, "non-container metal"',
         # One line telling people to throw things out covers every
         # rejected item on the page.
@@ -171,7 +179,7 @@ def test_the_prompt_stays_general(denver_words: str) -> None:
 
 
 def test_the_prompt_version_is_pinned() -> None:
-    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v9"
+    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v10"
 
 
 def _state_request() -> ExtractionRequest:

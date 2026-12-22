@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from src.domain.ingestion.extraction_llm import StepKind
 from src.domain.ingestion.jev import JevAnswer, JevRead
 from src.domain.ingestion.proposals import (
     AliasProposal,
@@ -56,7 +57,11 @@ def _steps_to_json(
     steps: Sequence[ProposedStep],
 ) -> list[dict[str, str | None]]:
     return [
-        {"stated_support": step.stated_support, "quote": step.quote}
+        {
+            "stated_support": step.stated_support,
+            "quote": step.quote,
+            "kind": step.kind.value,
+        }
         for step in steps
     ]
 
@@ -68,6 +73,8 @@ def _steps_from_json(
         ProposedStep(
             stated_support=step["stated_support"] or "",
             quote=step["quote"],
+            # A step stored before D58 has no kind.
+            kind=StepKind(step.get("kind") or StepKind.PREPARE),
         )
         for step in steps
     )

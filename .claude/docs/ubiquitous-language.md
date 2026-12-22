@@ -18,6 +18,10 @@ term marked *(proposed)* is not yet the vocabulary.
 
 **Material** *(proposed)* -- a kind of thing a person wants to get rid of, such as a glass bottle or an aluminum can. It is named by what it is made of and its form, not by what it held or how it was used: those are qualifiers. Has one canonical name, a slug, a category, and optionally a parent material. What a person types is matched to a material through its aliases.
 
+**Form** *(proposed)* -- what a material is, apart from what it is made of: "cup" for a plastic cup. Forms are a tree: a cup is a kind of container, so a note on containers reaches it.
+
+**Substance** *(proposed)* -- what a material is made of: "aluminum" for an aluminum can. Substances are a tree: aluminum is a kind of metal. Blank when the source does not say, never guessed.
+
 **Material alias** *(proposed)* -- one word or phrase people use for a material ("milk jug", "bubble mailer"), with a weight: a higher weight is a stronger match. Normalization matches a query against aliases to find the material meant. An alias may name what the item held or was used for when that never changes the answer ("milk carton" and "juice carton" for carton).
 
 **Qualifier** *(proposed)* -- a word in a query that describes the material rather than naming it: its state ("greasy", "wet", "loose", "empty") or what it held, when that may change how it is handled ("food"), and that may change the answer. A query is matched against aliases first; the words a matched alias covers are not qualifiers. A qualifier is recognized only when some rule's exception or condition mentions it; a word that matches no material, alias, or known qualifier is shown in the answer as unrecognized.

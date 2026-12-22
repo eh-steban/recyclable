@@ -231,8 +231,38 @@ def test_a_linked_material_is_renamed_and_keeps_its_slug() -> None:
     renamed = review.materials.find_by_id(review.aluminum.id)
     assert renamed is not None
     assert renamed.canonical_name == "aluminum can"
+    assert (renamed.form, renamed.made_of) == ("can", "aluminum")
     assert renamed.slug == "aluminum-cans"
     assert len(review.materials.all_materials()) == 1
+
+
+def test_a_new_material_is_placed_in_the_taxonomy() -> None:
+    review = _review()
+    batch = review.store(BatchProposals(rules=(_rule("steel can"),)))
+
+    _ = review.use_case().approve(batch.id)
+
+    steel = review.material_named("steel can")
+    assert (steel.form, steel.made_of) == ("can", "steel")
+    assert steel.category is MaterialCategory.METAL
+
+
+def test_a_stored_material_approved_again_is_placed_in_the_taxonomy() -> None:
+    review = _review()
+    stored = make_material(
+        slug="steel-can",
+        canonical_name="steel can",
+        category=MaterialCategory.OTHER,
+    )
+    review.materials.save(stored)
+    batch = review.store(BatchProposals(rules=(_rule("steel can"),)))
+
+    _ = review.use_case().approve(batch.id)
+
+    steel = review.materials.find_by_id(stored.id)
+    assert steel is not None
+    assert (steel.form, steel.made_of) == ("can", "steel")
+    assert steel.category is MaterialCategory.METAL
 
 
 def test_a_rejected_rule_never_becomes_current() -> None:

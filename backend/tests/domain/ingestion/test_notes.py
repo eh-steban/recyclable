@@ -187,6 +187,67 @@ def test_a_question_covers_its_answer_and_no_more() -> None:
     assert _lined_step_quotes(_JAR, note) == []
 
 
+_PLASTICS = "\n".join(
+    [
+        "Plastics",
+        "Accepted",
+        "Yogurt tubs",
+        "Clear clam-shells",
+        "Plastic straws",
+        "All containers should be empty.",
+        "Not Accepted",
+        "Foam cups",
+        "Glass",
+        "Accepted",
+        "Glass jars",
+        "Not Accepted",
+        "Mirrors",
+    ]
+)
+
+
+def _reached(rule: RuleProposal, note: ExtractedNote) -> bool:
+    passages = SourcePassages(_PLASTICS)
+    anchored = anchor_rule(passages, rule, notes=anchor_notes(passages, [note]))
+    assert anchored is not None
+    return bool(anchored[0].steps)
+
+
+_TUB = _rule("plastic tub", "Yogurt tubs")
+_CLAM = _rule("clam-shell", "Clear clam-shells")
+_STRAW = _rule("plastic straw", "Plastic straws")
+
+
+def test_a_note_on_a_class_reaches_every_item_of_it_and_no_other() -> None:
+    note = ExtractedNote(
+        "All containers should be empty.", "page", ("plastic container",)
+    )
+
+    assert _reached(_TUB, note)
+    assert not _reached(_STRAW, note)
+    # A jar is a container too, but not a plastic one.
+    assert not _reached(_JAR, note)
+
+
+def test_a_section_says_what_its_items_are_made_of() -> None:
+    """The name "clam-shell" does not say plastic; its section does."""
+    wording = "All containers should be empty."
+    in_section = ExtractedNote(wording, "Plastics", ("plastic container",))
+    on_page = ExtractedNote(wording, "page", ("plastic container",))
+
+    assert _reached(_CLAM, in_section)
+    assert not _reached(_CLAM, on_page)
+
+
+def test_a_note_naming_a_class_in_its_own_words_covers_only_that_class() -> (
+    None
+):
+    note = ExtractedNote("All containers should be empty.", "page")
+
+    assert _reached(_JAR, note)
+    assert not _reached(_STRAW, note)
+
+
 def test_an_attached_item_takes_no_notes() -> None:
     staple = dataclasses.replace(_CAN, qualifier="attached to paper")
 

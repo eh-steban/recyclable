@@ -82,6 +82,8 @@ class PgMaterialRepo:
                 slug=material.slug,
                 category=material.category.value,
                 parent_id=parent_uuid,
+                form=material.form,
+                made_of=material.made_of,
             )
             .on_conflict_do_update(
                 index_elements=["slug"],
@@ -89,13 +91,17 @@ class PgMaterialRepo:
                     "canonical_name": material.canonical_name,
                     "category": material.category.value,
                     "parent_id": parent_uuid,
+                    "form": material.form,
+                    "made_of": material.made_of,
                 },
                 # Only update when content actually changed.
                 where=(
                     (MaterialORM.canonical_name != material.canonical_name)
                     | (MaterialORM.category != material.category.value)
-                    # parent_id is nullable: `!=` is never true from NULL.
+                    # Nullable columns: `!=` is never true from NULL.
                     | MaterialORM.parent_id.is_distinct_from(parent_uuid)
+                    | MaterialORM.form.is_distinct_from(material.form)
+                    | MaterialORM.made_of.is_distinct_from(material.made_of)
                 ),
             )
         )
@@ -235,6 +241,8 @@ class PgMaterialRepo:
             parent_id=(
                 MaterialId(row.parent_id) if row.parent_id is not None else None
             ),
+            form=row.form,
+            made_of=row.made_of,
         )
 
     @staticmethod

@@ -7,6 +7,7 @@ identifier. INV-LLM-003: an extraction is only ever turned into proposals.
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
+from enum import StrEnum
 from typing import Final, Protocol
 
 from src.domain.exceptions import DomainError
@@ -27,6 +28,16 @@ DISPOSITION_WORDS: Final[Mapping[str, Disposition]] = {
 
 
 NOTE_COVERS_PAGE: Final = "page"
+
+
+class StepKind(StrEnum):
+    """What a step or note tells people (D58)."""
+
+    PREPARE = "prepare"
+    # What may stay on the item: "Staples are accepted" on paper.
+    ALLOWED = "allowed"
+    # The size or condition past which the item is not taken.
+    LIMIT = "limit"
 
 
 def disposition_from_word(word: str) -> Disposition:
@@ -122,12 +133,14 @@ class ExtractedNote:
     """A line covering a section or the whole page, listed once (D52).
 
     `covers` is NOTE_COVERS_PAGE or the heading of the section it covers;
-    `materials`, when given, narrows it to the rules on those materials.
+    `materials`, when given, narrows it to the rules on those materials,
+    each a material or a class of them ("plastic container").
     """
 
     wording: str
     covers: str
     materials: tuple[str, ...] = ()
+    kind: StepKind = StepKind.PREPARE
 
     def __post_init__(self) -> None:
         _require(self.wording, "wording")

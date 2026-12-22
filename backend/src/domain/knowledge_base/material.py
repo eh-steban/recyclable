@@ -52,6 +52,10 @@ class Material:
     slug: str
     category: MaterialCategory
     parent_id: MaterialId | None = None
+    # Its place in the taxonomy (D58): what it is, and what it is made of
+    # when its name says so. None on a material stored before the taxonomy.
+    form: str | None = None
+    made_of: str | None = None
 
     def __post_init__(self) -> None:
         if not self.slug:

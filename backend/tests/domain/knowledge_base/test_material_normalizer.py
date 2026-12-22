@@ -465,6 +465,43 @@ def test_leftover_words_are_returned() -> None:
     assert by_alias == Resolved(material=pizza, alias=gift, leftover=("my",))
 
 
+def test_a_query_naming_another_substance_is_not_the_material() -> None:
+    straw = dataclasses.replace(
+        _mat(_MAT_A_ID, "plastic straw"), form="straw", made_of="plastic"
+    )
+    alias = MaterialAlias(straw.id, "straw")
+    svc = _words_service(rows=[], materials=[straw], aliases=(alias,))
+
+    paper = svc.normalize("paper straw", _PLACE)
+    bendy = svc.normalize("bendy straw", _PLACE)
+
+    assert paper == Uncertain(closest=(straw,))
+    assert bendy == Resolved(material=straw, alias=alias, leftover=("bendy",))
+
+
+@pytest.mark.parametrize(
+    ("name", "made_of", "alias", "query"),
+    [
+        ("glass jar", "glass", None, "glass jar with metal lid"),
+        ("glass jar", "glass", "jar", "metal lid on a jar"),
+        ("aluminum can", "aluminum", None, "aluminum can in a plastic bag"),
+        ("aluminum foil", "aluminum", "foil", "tin foil"),
+        ("steel can", "steel", "food can", "pet food can"),
+    ],
+)
+def test_a_substance_said_of_something_else_does_not_refuse_the_item(
+    name: str, made_of: str, alias: str | None, query: str
+) -> None:
+    item = dataclasses.replace(_mat(_MAT_A_ID, name), made_of=made_of)
+    aliases = (MaterialAlias(item.id, alias),) if alias else ()
+    svc = _words_service(rows=[], materials=[item], aliases=aliases)
+
+    result = svc.normalize(query, _PLACE)
+
+    assert isinstance(result, Resolved)
+    assert result.material == item
+
+
 def test_on_a_place_only_materials_with_its_rules_are_matched() -> None:
     rules = MemRuleRepo()
     repo = MemMaterialRepo(rules)

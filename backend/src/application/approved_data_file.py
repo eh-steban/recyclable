@@ -13,6 +13,7 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from src.domain.ingestion.extraction_llm import StepKind
 from src.domain.ingestion.jev import JevAnswer, JevRead
 from src.domain.ingestion.proposals import (
     AliasProposal,
@@ -110,6 +111,7 @@ class JevReadRow(_Row):
 class StepRow(_Row):
     stated_support: str
     quote: str | None
+    kind: StepKind = StepKind.PREPARE
 
 
 class RuleProposalRow(_Row):
@@ -176,6 +178,8 @@ class MaterialRow(_Row):
     slug: str
     category: MaterialCategory
     parent_id: uuid.UUID | None
+    form: str | None = None
+    made_of: str | None = None
 
 
 class RuleRow(_Row):
@@ -300,7 +304,7 @@ def _rule_proposal_row(
         accepted_status=rule.accepted_status,
         disposition=rule.disposition,
         steps=[
-            StepRow(stated_support=s.stated_support, quote=s.quote)
+            StepRow(stated_support=s.stated_support, quote=s.quote, kind=s.kind)
             for s in rule.steps
         ],
         effective_from=rule.effective_from,
@@ -374,6 +378,8 @@ def material_row(material: Material) -> MaterialRow:
         parent_id=(
             material.parent_id.value if material.parent_id is not None else None
         ),
+        form=material.form,
+        made_of=material.made_of,
     )
 
 
@@ -488,7 +494,9 @@ def _rule_proposal_of(row: RuleProposalRow) -> RuleProposal:
         quote=row.quote,
         accepted_status=row.accepted_status,
         disposition=row.disposition,
-        steps=tuple(ProposedStep(s.stated_support, s.quote) for s in row.steps),
+        steps=tuple(
+            ProposedStep(s.stated_support, s.quote, s.kind) for s in row.steps
+        ),
         effective_from=row.effective_from,
         state=row.state,
         jev_read=_read_of(row.jev_read),
@@ -552,4 +560,6 @@ def material_of(row: MaterialRow, parent: MaterialId | None) -> Material:
         slug=row.slug,
         category=row.category,
         parent_id=parent,
+        form=row.form,
+        made_of=row.made_of,
     )

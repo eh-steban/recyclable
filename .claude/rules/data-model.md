@@ -37,6 +37,8 @@ update both `frontend/lib/domain/` types and
 | `canonical_name` | text | "Glass beverage bottle" |
 | `slug` | text unique | "glass-bottles" |
 | `category` | text | "glass" \| "plastic" \| "metal" \| "paper" \| "organic" \| "hazardous" \| "electronic" \| "textile" \| "other" |
+| `form` | text, nullable | what it is ("bottle"), read from its name (`taxonomy.py`) |
+| `made_of` | text, nullable | what it is made of ("plastic"); null when its name does not say |
 | `parent_id` | uuid null | For hierarchy ("plastic" → "PET bottle") |
 
 ### `material_aliases`

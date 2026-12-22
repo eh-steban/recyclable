@@ -10,6 +10,7 @@ same proposal; the outage window and its 24-hour cap follow D41.
 import dataclasses
 import logging
 import re
+import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Final
@@ -22,7 +23,11 @@ from src.domain.ingestion.anchoring import (
     Passage,
     SourcePassages,
 )
-from src.domain.ingestion.extraction_llm import DISPOSITION_WORDS, Extraction
+from src.domain.ingestion.extraction_llm import (
+    DISPOSITION_WORDS,
+    Extraction,
+    StepKind,
+)
 from src.domain.ingestion.jev import (
     JEV_THRESHOLD,
     NO,
@@ -32,6 +37,7 @@ from src.domain.ingestion.jev import (
     JevRead,
     JevUnavailable,
 )
+from src.domain.ingestion.line_items import item_words
 from src.domain.ingestion.notes import AnchoredNote, anchor_notes, with_notes
 from src.domain.ingestion.proposals import (
     AliasProposal,
@@ -58,6 +64,13 @@ MAX_JEV_OUTAGE: Final = timedelta(hours=24)
 _WORDS: Final = {d: word for word, d in DISPOSITION_WORDS.items()}
 
 
+# How Jev is shown what a rule says beside its steps.
+_LABELS: Final = {
+    StepKind.ALLOWED: "May stay on the item",
+    StepKind.LIMIT: "Not taken when",
+}
+
+
 def _yes_no(task: str, yes: str, no: str, guidance: str) -> JevQuestion:
     return JevQuestion(task=task, options={YES: yes, NO: no}, guidance=guidance)
 
@@ -77,9 +90,9 @@ RULE_QUESTIONS: Final[Mapping[str, JevQuestion]] = {
         _PASSAGE_ONLY
         + " Judge only which item it is; other questions cover the rest."
         + " Leaving out the quote's examples is not broader; leaving out"
-        + " words that limit the item is. When the quote names several items,"
-        + " each has a rule of its own: this one is the same item when the"
-        + " quote names it, and leaving out the others is not narrower. The"
+        + " words that limit the item is. When the quote names several items"
+        + " and the one this rule is about is given, compare the rule with"
+        + " that item alone: the others have rules of their own. The"
         + " section the item is in can say what it is made of.",
     ),
     "accepted_status": _yes_no(
@@ -112,13 +125,15 @@ RULE_QUESTIONS: Final[Mapping[str, JevQuestion]] = {
     ),
     "preparation": _yes_no(
         "Do the passage and the notes support exactly the rule's"
-        + " preparation steps?",
-        "they state those steps, or none when the rule lists none",
+        + " preparation steps, with what it says may stay on the item and"
+        + " what is not taken?",
+        "they state what the rule lists, or nothing when it lists none",
         "a step is unsupported, or a stated step is missing",
         _PASSAGE_ONLY
         + " A step is something people do to the item before setting it"
-        + " out, or a limit on its size or condition that a note states; a"
-        + " note's limit listed as a step is supported. How it is"
+        + " out. The rule lists apart from its steps what may stay on the"
+        + " item, and the size or condition past which it is not taken: each"
+        + " is supported when the quote or a note states it. How it is"
         + " collected, what it is made of, and examples of it"
         + " are not steps, so a rule for a line stating only those rightly"
         + " lists none.",
@@ -177,13 +192,17 @@ class JevOutageError(DomainError):
 
 def _rule_text(rule: RuleProposal) -> str:
     qualified = f" ({rule.qualifier})" if rule.qualifier else ""
-    steps = "; ".join(step.stated_support for step in rule.steps) or "none"
+    said = {
+        kind: "; ".join(s.stated_support for s in rule.steps if s.kind is kind)
+        for kind in StepKind
+    }
     return "\n".join(
         [
             f"Material: {rule.material}{qualified}",
             f"Accepted status: {rule.accepted_status}",
             f"Goes to: {_WORDS[rule.disposition]}",
-            f"Preparation steps: {steps}",
+            f"Preparation steps: {said[StepKind.PREPARE] or 'none'}",
+            *(f"{label}: {said[k]}" for k, label in _LABELS.items() if said[k]),
             f"Support: {rule.stated_support}",
         ]
     )
@@ -247,6 +266,15 @@ def _same_rule(a: RuleProposal, b: RuleProposal) -> bool:
         return rule.material.casefold(), (rule.qualifier or "").casefold()
 
     return key(a) == key(b)
+
+
+def _says_the_same(a: RuleProposal, b: RuleProposal) -> bool:
+    return (
+        _same_rule(a, b)
+        and a.accepted_status is b.accepted_status
+        and a.disposition is b.disposition
+        and a.effective_from == b.effective_from
+    )
 
 
 def _rule_passage(
@@ -317,17 +345,71 @@ def anchor_rule(
     return with_notes(anchored, passage, notes), passage
 
 
-def _line_items(
+def _quotes(
     passages: SourcePassages, rules: Iterable[RuleProposal]
+) -> dict[uuid.UUID, str]:
+    """The line each rule quotes, by the rule's id; none if invented."""
+    return {
+        rule.id: passages.without_class(found).text
+        for rule in rules
+        if (found := _rule_passage(passages, rule, ANCHOR_MIN_RATIO))
+        is not None
+    }
+
+
+def line_items(
+    rules: Iterable[RuleProposal], quotes: Mapping[uuid.UUID, str]
 ) -> dict[str, tuple[str, ...]]:
     """The materials with a rule on each quoted line, by its quote."""
     items: dict[str, dict[str, None]] = {}
     for rule in rules:
-        found = _rule_passage(passages, rule, ANCHOR_MIN_RATIO)
-        if found is not None:
-            quote = passages.without_class(found).text
+        if (quote := quotes.get(rule.id)) is not None:
             items.setdefault(quote, {})[rule.material] = None
     return {quote: tuple(materials) for quote, materials in items.items()}
+
+
+def _with_steps_of(rule: RuleProposal, other: RuleProposal) -> RuleProposal:
+    if other.state is RuleProposalState.FAILED:
+        return rule
+    said = {s.stated_support for s in rule.steps}
+    quoted = {s.quote for s in rule.steps if s.quote is not None}
+    more = tuple(
+        s
+        for s in other.steps
+        if s.stated_support not in said and s.quote not in quoted
+    )
+    return dataclasses.replace(rule, steps=(*rule.steps, *more))
+
+
+def without_repeats(
+    passages: SourcePassages, rules: Sequence[RuleProposal]
+) -> tuple[RuleProposal, ...]:
+    """The rules, less each that says again what another does (D58).
+
+    A general line's examples ("containers, like bottles and cups") are
+    often listed by themselves too ("Plastic cups"); two current rules on
+    one item cannot be approved (INV-DATA-002). The line naming the fewest
+    items is kept, with the steps of both, and one Jev failed gives way
+    whole. Rules that differ on status, destination or date are both kept:
+    the owner settles those.
+    """
+    quotes = _quotes(passages, rules)
+    items = line_items(rules, quotes)
+
+    def rank(rule: RuleProposal) -> tuple[bool, int]:
+        named = items.get(quotes.get(rule.id, ""), ())
+        return rule.state is RuleProposalState.FAILED, len(named)
+
+    kept: list[RuleProposal] = []
+    for rule in rules:
+        again = next((k for k in kept if _says_the_same(k, rule)), None)
+        if again is None or rule.id not in quotes or again.id not in quotes:
+            kept.append(rule)
+            continue
+        better, other = sorted((again, rule), key=rank)
+        kept[kept.index(again)] = _with_steps_of(better, other)
+        logger.info("verification: repeated rule material=%r", rule.material)
+    return tuple(kept)
 
 
 def rule_state(
@@ -336,14 +418,14 @@ def rule_state(
     rule: RuleProposal,
     *,
     source_title: str | None = None,
-    line_items: Sequence[str] = (),
+    materials: Sequence[str] = (),
 ) -> dict[str, str]:
     """Jev's state: the passage window, where it stands on the page, the
     quote, notes, the model's rule.
 
     D13: never the whole page. Notes are the steps' own passages, so Jev
     can judge a note copied from elsewhere on the page (AC-48).
-    `line_items` are the materials of every rule on the quoted line (D55).
+    `materials` are those of every rule on the quoted line (D55).
     """
     notes = [step.quote for step in rule.steps if step.quote is not None]
     state = {"passage": passages.window(passage), "quote": passage.text}
@@ -360,10 +442,12 @@ def rule_state(
         and (line := passages.throw_out_line()) is not None
     ):
         state["not_taken"] = line
-    if len(line_items) > 1:
-        state["items"] = (
-            "Rules were proposed for each of these from the quoted line:"
-            + f" {', '.join(line_items)}."
+    if len(materials) > 1:
+        words = item_words(passage.text, rule.material, materials)
+        called = f'the one it calls "{words}"' if words else "one of them"
+        state["item"] = (
+            "The quote names several items, each with a rule of its own."
+            + f" This rule is only about {called}."
         )
     if notes:
         state["notes"] = "\n".join(dict.fromkeys(notes))
@@ -451,8 +535,13 @@ class VerificationLoop:
         proposed = BatchProposals.from_extraction(extraction)
         passages = SourcePassages(source_text)
         notes = anchor_notes(passages, extraction.notes, self._anchor_min_ratio)
+        # Read before repeats go: what is left on a line of several items is
+        # still one of several.
+        items = line_items(proposed.rules, _quotes(passages, proposed.rules))
+        proposed = dataclasses.replace(
+            proposed, rules=without_repeats(passages, proposed.rules)
+        )
         order = {rule.id: n for n, rule in enumerate(proposed.rules)}
-        line_items = _line_items(passages, proposed.rules)
         kept: list[RuleProposal] = []
         dropped: list[RuleProposal] = []
         queue = list(proposed.rules)
@@ -475,7 +564,7 @@ class VerificationLoop:
                     passage,
                     rule,
                     source_title=source_title,
-                    line_items=line_items.get(passage.text, ()),
+                    materials=items.get(passage.text, ()),
                 )
                 read = self._ask(
                     state, rule_questions(rule), on_wait, on_resume
@@ -499,7 +588,7 @@ class VerificationLoop:
                     )
                 else:
                     rejected.append(judged)
-            queue = self._extracted_again(rejected, reextract)
+            queue = self._extracted_again(passages, rejected, reextract)
 
         aliases = tuple(
             self._read_alias(alias, proposed.parents, on_wait, on_resume)
@@ -507,7 +596,9 @@ class VerificationLoop:
         )
         return dataclasses.replace(
             proposed,
-            rules=tuple(sorted(kept, key=lambda r: order[r.id])),
+            rules=without_repeats(
+                passages, sorted(kept, key=lambda r: order[r.id])
+            ),
             dropped=tuple(sorted(dropped, key=lambda r: order[r.id])),
             aliases=aliases,
             catch_alls=tuple(
@@ -526,13 +617,18 @@ class VerificationLoop:
 
     def _extracted_again(
         self,
+        passages: SourcePassages,
         rejected: list[RuleProposal],
         reextract: Callable[[], Extraction],
     ) -> list[RuleProposal]:
         """Each rejected rule's new version, or the rule itself if absent."""
         if not rejected:
             return []
-        fresh = list(BatchProposals.from_extraction(reextract()).rules)
+        fresh = list(
+            without_repeats(
+                passages, BatchProposals.from_extraction(reextract()).rules
+            )
+        )
         again: list[RuleProposal] = []
         for rule in rejected:
             match = next((f for f in fresh if _same_rule(f, rule)), None)

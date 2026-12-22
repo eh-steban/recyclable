@@ -17,7 +17,11 @@ from enum import StrEnum
 from typing import Final, Protocol, Self, override
 
 from src.domain.exceptions import DomainError, EntityNotFoundError
-from src.domain.ingestion.extraction_llm import ExtractedRule, Extraction
+from src.domain.ingestion.extraction_llm import (
+    ExtractedRule,
+    Extraction,
+    StepKind,
+)
 from src.domain.ingestion.jev import JevRead
 from src.domain.ingestion.registered_source import RegisteredSourceId
 from src.domain.knowledge_base.rule import AcceptedStatus, Disposition, RuleId
@@ -96,6 +100,7 @@ class ProposedStep:
     stated_support: str
     # The source passage anchoring finds for the step; None until then.
     quote: str | None = None
+    kind: StepKind = StepKind.PREPARE
 
 
 @dataclass(frozen=True, slots=True)

@@ -27,6 +27,7 @@ from src.domain.ingestion.extraction_llm import (
     ExtractionError,
     ExtractionRequest,
     MissMaterial,
+    StepKind,
     disposition_from_word,
 )
 from src.domain.ingestion.model_choice import EXTRACTION_MODELS
@@ -35,7 +36,7 @@ from src.domain.knowledge_base.rule import AcceptedStatus
 
 logger = logging.getLogger(__name__)
 
-EXTRACTION_PROMPT_VERSION: Final = "extract_rules_v9"
+EXTRACTION_PROMPT_VERSION: Final = "extract_rules_v10"
 DEMAND_PROMPT_VERSION: Final = "name_materials_v1"
 _DEMAND_MAX_TOKENS: Final = 8_000
 # The Denver page holds about 90 rules.
@@ -62,37 +63,38 @@ and never one rule from two lines. Items a line lists with semicolons are \
 separate lines.
 - A line that names several different items, joined by commas, "and" or \
 "or", makes one rule per item ("Clothes hangers, toys, and hoses" makes \
-three), each with that whole line as its source_wording. A line still makes \
-one rule per line when its words are only kinds of one item: what it held \
-("Jars for jam and pickles"), its examples ("Trays, like meat and fruit \
-trays"), its state ("Broken or chipped plates"), one form in two metals \
-("Tin and steel cans"), a wider word beside a narrower one ("Wrapping and \
-boxes"), or a pair that is one sort of thing ("Cups and saucers", \
-"Corks and stoppers").
+three), each with that whole line as its source_wording, and so does a pair \
+("Corks and stoppers" makes two). A line still makes one rule when its words \
+are only kinds of one item: what it held ("Jars for jam and pickles"; \
+"Trays, like meat and fruit trays"), its state ("Broken or chipped \
+plates"), or one form in two metals ("Tin and steel cans").
 - Sentences that go on about the same item, as in an answer to a question, \
 are one rule: the first says its status, the rest are its steps. A \
 sentence on one size of the item ("If it is over a foot long, saw it in \
 half") is a rule of its own, with the size as its qualifier.
 - A line about a whole class of items ("We accept metal containers, such \
 as cans and trays"; "Metal items other than containers are not \
-accepted") is a rule too, beside the rules on the items the source lists \
-in that class: it answers for the items the list does not name. Its \
+accepted") is a rule too: it answers for the items the source does not \
+name. Each different item it gives as an example has a rule beside it, with \
+the same line ("metal can", "metal tray"). The class's \
 material is the class: "metal container" for the first, and the excluded \
 class, "non-container metal", for the second.
 - A line accepting small items that ride on the material its section \
 covers ("Paper clips and labels are accepted" in a cardboard section) is a \
-note. It is also one rule per attached item, the one exception to one \
-rule per line: material the attached item, qualifier \
-"attached to <the material it rides on>" ("attached to cardboard"), \
+note. It is also one rule per attached item: material the attached item, \
+qualifier "attached to <the material it rides on>" ("attached to cardboard"), \
 accepted, recycling. When another line on the \
 source says how to handle the loose item, the attachment line is a note \
 only.
 - material: name the material by what it is made of and its form, lower \
 case and singular ("aluminum can", "steel can", "carton", "plastic \
-bottle"), with acronyms in capitals ("PVC pipe"). What it held never goes \
-in the material's name; it goes in an alias. When a line names its items by \
-examples ("Jars for jam, sauce, and pickles"), the material is the form \
-("glass jar").
+bottle"), with acronyms in capitals ("PVC pipe"). Say what it is made of \
+when the line or its section's heading does, for every item on the line \
+("Rubber mats and gloves" gives "rubber mat" and "rubber glove"); when \
+neither does, leave it out, and never guess it ("spatula"). What it held \
+never goes in the material's name; it goes in an alias. When a line names \
+its items by examples ("Jars for jam, sauce, and pickles"), the material \
+is the form ("glass jar").
 - material_slug: the materials already stored are listed in the user \
 message, one per line as "slug: name". When the rule is about one of them, \
 give that slug, even when your material name differs from the stored name \
@@ -138,9 +140,15 @@ list within it ("Accepted"). A note that covers several sections but not \
 the whole page is listed once per section. A note in the answer to a \
 question covers the page, not the question. \
 materials: when a note is about some items only ("Lids may stay on \
-jars"), the materials of the rules it covers, named as you name those \
-rules' materials, or the class it falls in when only the class has a rule; \
-otherwise an empty list.
+jars"; "Rinse out all tins"), or an answer it is part of is about them, \
+what it covers: the class when it covers all of one ("plastic container" \
+reaches every bottle, tub and cup made of plastic), otherwise the \
+materials, named as you name those rules' materials. An empty list when it \
+covers every item.
+- kind: "prepare" for something people do to the item; "allowed" for \
+what may stay on it ("Paper clips and labels are accepted"); "limit" for \
+the size or condition past which it is not taken ("Items smaller than a \
+credit card are too small").
 - A line can hold a note and a rule: in "Lids may stay on jars. Loose lids \
 go in the trash.", the first sentence is a note, and the second is a rule \
 on the loose lid.
@@ -176,7 +184,8 @@ Reply with one JSON object and nothing else:
 "disposition": "recycling", "steps": ["..."], "effective_from": null}}], \
 "aliases": [{{"alias": "...", "material": "...", "reason": "..."}}], \
 "parent_materials": [{{"name": "...", "children": ["...", "..."]}}], \
-"notes": [{{"wording": "...", "covers": "page", "materials": []}}], \
+"notes": [{{"wording": "...", "covers": "page", "materials": [], \
+"kind": "prepare"}}], \
 "catch_all": {{"stated_support": "..."}} or null}}
 """
 
@@ -384,6 +393,7 @@ class _NotePayload(_Payload):
     wording: str
     covers: str
     materials: list[str] = []
+    kind: Literal["prepare", "allowed", "limit"] = "prepare"
 
 
 class _ExtractionPayload(_Payload):
@@ -514,6 +524,7 @@ def _to_extraction(payload: _ExtractionPayload) -> Extraction:
                 wording=note.wording,
                 covers=note.covers,
                 materials=tuple(note.materials),
+                kind=StepKind(note.kind),
             )
             for note in payload.notes
         ),

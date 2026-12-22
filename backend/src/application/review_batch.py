@@ -46,11 +46,9 @@ from src.domain.knowledge_base.rule import Confidence, Rule, qualifier_key
 from src.domain.knowledge_base.rule_repo import RuleRepo
 from src.domain.knowledge_base.source import SourceDocument
 from src.domain.knowledge_base.source_repo import SourceRepo
+from src.domain.knowledge_base.taxonomy import kind_of
 
 logger = logging.getLogger(__name__)
-
-# Extraction proposes no category; the owner can correct it later.
-NEW_MATERIAL_CATEGORY: Final = MaterialCategory.OTHER
 
 _APPROVABLE: Final = (RuleProposalState.PENDING, RuleProposalState.FAILED)
 
@@ -58,6 +56,19 @@ _APPROVABLE: Final = (RuleProposalState.PENDING, RuleProposalState.FAILED)
 type _MaterialKey = tuple[str, str]
 # A current rule's key within one place (INV-DATA-002, D43).
 type _RuleKey = tuple[_MaterialKey, str | None, date | None]
+
+
+def _placed(material: Material) -> Material:
+    """The material with its place in the taxonomy, as its name gives it
+    (D58). A category the owner set stays."""
+    kind = kind_of(material.canonical_name)
+    unset = material.category is MaterialCategory.OTHER
+    return dataclasses.replace(
+        material,
+        form=kind.form,
+        made_of=kind.made_of,
+        category=kind.category if unset else material.category,
+    )
 
 
 class _Materials:
@@ -102,14 +113,19 @@ class _Materials:
     def get(self, name: str) -> Material:
         found = self._find(name)
         if found is not None:
-            return found
+            placed = _placed(found)
+            if placed != found:
+                self._keep(placed)
+            return placed
         slug = slug_for(name)
         if slug not in self._made:
-            made = Material(
-                id=self._repo.next_identity(),
-                canonical_name=name,
-                slug=slug,
-                category=NEW_MATERIAL_CATEGORY,
+            made = _placed(
+                Material(
+                    id=self._repo.next_identity(),
+                    canonical_name=name,
+                    slug=slug,
+                    category=MaterialCategory.OTHER,
+                )
             )
             self._repo.save(made)
             self._made[slug] = made
