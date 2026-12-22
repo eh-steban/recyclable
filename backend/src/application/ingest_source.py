@@ -205,6 +205,7 @@ class IngestSource:
                 proposals = loop.run(
                     self._llm.extract(request),
                     reading.text,
+                    source_title=reading.title,
                     reextract=lambda: self._llm.extract(request),
                     on_wait=lambda: save(current.wait()),
                     on_resume=lambda: save(current.resume()),

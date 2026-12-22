@@ -125,6 +125,11 @@ def test_the_prompt_carries_the_layer_and_the_source_text() -> None:
         'there is no material called "small item"',
         "is a rule too, beside the rules on the items",
         'the excluded class, "non-container metal"',
+        # One line telling people to throw things out covers every
+        # rejected item on the page.
+        "covers every rejected item on it",
+        # A warning prepares nothing, so it is never copied into steps.
+        "A line that only explains or warns",
         # D43: the qualifier is the source's words, as short as it allows.
         "the source's own words",
         "as short as the source allows",
@@ -160,7 +165,7 @@ def test_the_prompt_stays_general(denver_words: str) -> None:
 
 
 def test_the_prompt_version_is_pinned() -> None:
-    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v7"
+    assert EXTRACTION_PROMPT_VERSION == "extract_rules_v8"
 
 
 def _state_request() -> ExtractionRequest:
@@ -179,6 +184,8 @@ def _state_request() -> ExtractionRequest:
         "never split a category into rules for its examples",
         # AC-94: the rule's material is the category.
         "The rule's material is the category",
+        # An item collected by means left open is not simply accepted.
+        '"or other means" is conditional',
         # AC-95, D7: the category's examples are its material's aliases.
         "each example is an alias of that material",
     ],

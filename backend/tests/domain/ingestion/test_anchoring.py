@@ -1,5 +1,7 @@
 """Anchoring finds the source passage a model's stated support rewords."""
 
+import pytest
+
 from src.domain.ingestion.anchoring import (
     ANCHOR_MIN_RATIO,
     MAX_WINDOW_CHARS,
@@ -365,6 +367,64 @@ def test_a_first_cell_that_is_no_class_stays_in_the_quote() -> None:
     assert row is not None
 
     assert passages.without_class(row) == row
+
+
+_LISTS = "\n".join(
+    [
+        "Recycling Tips",
+        "When in doubt, throw it out!",
+        "Metals",
+        "Accepted",
+        "Aluminum beverage cans",
+        "Not Accepted",
+        "Automotive parts",
+        "Scrap metal",
+        "Glass",
+        "Accepted",
+        "Glass jars",
+        "Not Accepted",
+        "Window or automotive glass",
+        "Mirrors",
+    ]
+)
+
+
+@pytest.mark.parametrize(
+    ("item", "name"),
+    [
+        ("Aluminum beverage cans", "Accepted"),
+        ("Scrap metal", "Not Accepted"),
+        ("Glass jars", "Accepted"),
+        ("Mirrors", "Not Accepted"),
+    ],
+)
+def test_a_list_item_is_given_the_list_it_is_under(
+    item: str, name: str
+) -> None:
+    passages = SourcePassages(_LISTS)
+    found = passages.anchor(item)
+    assert found is not None
+
+    assert passages.list_name(found) == name
+
+
+def test_a_line_above_every_list_has_no_list_name() -> None:
+    passages = SourcePassages(_LISTS)
+    tip = passages.anchor("When in doubt, throw it out!")
+    assert tip is not None
+
+    assert passages.list_name(tip) is None
+
+
+def test_a_line_far_below_a_list_has_no_list_name() -> None:
+    page = "\n".join(
+        [_LISTS, *(f"Footer link {n}" for n in range(40)), "Call 311"]
+    )
+    passages = SourcePassages(page)
+    footer = passages.anchor("Call 311")
+    assert footer is not None
+
+    assert passages.list_name(footer) is None
 
 
 def test_a_sentence_ending_inside_quotation_marks_ends_there() -> None:

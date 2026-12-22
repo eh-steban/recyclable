@@ -44,8 +44,8 @@ from src.domain.ingestion.notes import anchor_notes
 from src.domain.ingestion.proposals import RuleProposal
 from src.domain.ingestion.registered_source import SourceLayer
 from src.domain.ingestion.verification import (
-    RULE_QUESTIONS,
     anchor_rule,
+    rule_questions,
     rule_state,
 )
 from src.infra.external.extraction_client import (
@@ -156,7 +156,8 @@ def _judge_source(
             )
             continue
         rule, passage = anchored
-        answers = judge.ask(rule_state(passages, passage, rule), RULE_QUESTIONS)
+        state = rule_state(passages, passage, rule, source_title=source.title)
+        answers = judge.ask(state, rule_questions(rule))
         read = JevRead(model=judge.model, answers=dict(answers))
         judged.append(
             JudgedRule(scored_proposal(source.url, rule), ratio, read)

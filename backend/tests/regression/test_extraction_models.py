@@ -318,7 +318,7 @@ def test_the_cheapest_model_clearing_the_full_set_is_chosen() -> None:
             ModelResult(OPUS_MODEL_ID, passing),
         ],
         sources=[s.url for s in extraction_set.sources],
-        prompt_version="extract_rules_v7",
+        prompt_version="extract_rules_v8",
         scored_on=date(2026, 12, 14),
     )
 

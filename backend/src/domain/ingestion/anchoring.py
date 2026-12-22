@@ -120,14 +120,25 @@ def _lines(text: str) -> list[Passage]:
     return lines
 
 
+def _list_name(line: Passage) -> str:
+    return _key(line.text).strip(_TRIM)
+
+
 _TABLE_TITLE: Final = re.compile(r"^Table \d+:.*$", re.MULTILINE)
 # A table's title may wrap once; more lines before cells is not a header.
 MAX_TITLE_LINES: Final = 2
 # A page break's header and footer lines between two rows of one table.
 MAX_BREAK_LINES: Final = 3
 
-
 CLASS_HEADING: Final = "material class"
+
+# A line that is only the name of a list of items.
+_LIST_NAMES: Final = frozenset({"accepted", "not accepted"})
+# A line further below a list's name than this is not taken as its item.
+MAX_LIST_LINES: Final = 20
+_THROW_OUT: Final = re.compile(
+    r"\bwhen in doubt,? throw (?:it|them) (?:out|away)\b", re.IGNORECASE
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -235,6 +246,35 @@ class SourcePassages:
             for match in _TABLE_TITLE.finditer(self._text, 0, passage.start)
         ]
         return titles[-1] if titles else None
+
+    def list_name(self, passage: Passage) -> str | None:
+        """The named list an item is under ("Not Accepted"), if one starts
+        within MAX_LIST_LINES above it.
+
+        The section above the list is left out: a plain-text page does not
+        mark which line is a heading, and a wrong one would mislead.
+        """
+        above = [line for line in self._lines if line.end <= passage.start]
+        return next(
+            (
+                line.text.strip(_TRIM)
+                for line in reversed(above[-MAX_LIST_LINES:])
+                if _list_name(line) in _LIST_NAMES
+            ),
+            None,
+        )
+
+    def throw_out_line(self) -> str | None:
+        """The page's line telling people to throw out what it does not
+        take ("When in doubt, throw it out!"), if it has one."""
+        return next(
+            (
+                line.text[:MAX_WINDOW_CHARS]
+                for line in self._lines
+                if _THROW_OUT.search(line.text)
+            ),
+            None,
+        )
 
     def table_row(self, passage: Passage) -> str | None:
         """The row the passage sits in as a sentence: its table's title,

@@ -142,6 +142,7 @@ class ChangeRule:
                 qualifier=correction.qualifier,
                 replaces_rule_id=rule.id,
             ),
+            source_title=document.title,
         )
         batch = IngestionBatch.correction(
             id=self._ingestion_repo.next_batch_id(),

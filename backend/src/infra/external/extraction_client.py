@@ -35,7 +35,7 @@ from src.domain.knowledge_base.rule import AcceptedStatus
 
 logger = logging.getLogger(__name__)
 
-EXTRACTION_PROMPT_VERSION: Final = "extract_rules_v7"
+EXTRACTION_PROMPT_VERSION: Final = "extract_rules_v8"
 DEMAND_PROMPT_VERSION: Final = "name_materials_v1"
 _DEMAND_MAX_TOKENS: Final = 8_000
 # The Denver page holds about 90 rules.
@@ -101,8 +101,9 @@ the rule.
 - disposition: where the item goes, one of recycling, compost, trash, \
 drop-off, hazardous waste, donation or unknown. For a rejected item, use \
 the place the source names; trash when the source tells people to throw \
-out what it does not take; unknown when it names no place, or when the \
-item is dangerous to put in the trash (tanks, light bulbs).
+out what it does not take, and one such line on the page ("When in doubt, \
+throw it out") covers every rejected item on it; unknown when it names no \
+place, or when the item is dangerous to put in the trash (tanks, light bulbs).
 - steps: each preparation step the source states for this item, in your \
 own words; never a note.
 - effective_from: the date the source says the rule applies from, as \
@@ -118,6 +119,9 @@ several sections but not the whole page is listed once per section. \
 materials: when a note is about some items only ("Lids may stay on \
 jars"), the materials of the rules it covers, named as you name those \
 rules' materials; otherwise an empty list.
+- A note tells people what to do with their items or which items are too \
+small, too large or in too poor a state. A line that only explains or warns \
+("A recycling symbol alone does not mean we take it") is not a note.
 - A note, including a size or condition limit ("Items smaller than a \
 credit card are too small"), is never a rule of its own: there is no \
 material called "small item".
@@ -161,7 +165,12 @@ category into rules for its examples. Where the rules above say otherwise, \
 this section wins.
 - The rule's material is the category, named short and lower case as the \
 row names it ("rigid plastic tub"); each example is an alias of that \
-material ("yogurt cup"), with its reason.
+material ("yogurt cup"), with its reason. Keep the words that limit the \
+category ("uncoated", "clear"), in its name or its qualifier.
+- accepted_status: a category collected curbside is accepted; one \
+whose collection ends "or other means" is conditional, with or without \
+curbside, since how it is collected differs by place; one not \
+collected is rejected.
 - source_wording: the whole row, its collection method included, even \
 when it wraps onto several lines.
 """

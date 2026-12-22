@@ -1,5 +1,6 @@
 """The verification loop: anchoring, Jev's reads, retries and outages."""
 
+import dataclasses
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -28,6 +29,7 @@ from src.domain.ingestion.verification import (
     JevOutageError,
     VerificationLoop,
     anchor_rule,
+    rule_questions,
     rule_state,
 )
 from src.domain.knowledge_base.rule import AcceptedStatus, Disposition
@@ -124,12 +126,15 @@ class _Run:
         return self.reextractions.pop(0)
 
     def verify(
-        self, judge: FakeJevJudge, extraction: Extraction
+        self,
+        judge: FakeJevJudge,
+        extraction: Extraction,
+        page: str = _PAGE,
     ) -> BatchProposals:
         loop = VerificationLoop(judge=judge, sleep=self.sleep, clock=self.clock)
         return loop.run(
             extraction,
-            _PAGE,
+            page,
             reextract=self.reextract,
             on_wait=self.on_wait,
             on_resume=self.on_resume,
@@ -798,3 +803,95 @@ def test_jev_reads_the_title_when_a_rows_cells_do_not_fit_its_header() -> None:
     rule, passage = anchored
 
     assert rule_state(passages, passage, rule)["table"] == title
+
+
+def _mirror(disposition: Disposition) -> RuleProposal:
+    return RuleProposal.from_extracted(
+        ExtractedRule(
+            material="mirror",
+            source_wording="Mirrors",
+            stated_support="Mirrors are not accepted.",
+            accepted_status=AcceptedStatus.REJECTED,
+            disposition=disposition,
+        )
+    )
+
+
+def test_jev_is_not_asked_where_an_item_goes_when_the_rule_names_no_place() -> (
+    None
+):
+    """No passage can support "unknown", so asking would fail every such
+    rule."""
+    asked = rule_questions(_mirror(Disposition.UNKNOWN))
+
+    assert set(asked) == {"same_meaning", "accepted_status", "preparation"}
+    assert rule_questions(_mirror(Disposition.LANDFILL)) == RULE_QUESTIONS
+
+
+def test_a_rule_naming_no_place_passes_on_the_other_three_questions() -> None:
+    judge = FakeJevJudge()
+    mirror = ExtractedRule(
+        material="mirror",
+        source_wording="Mirrors",
+        stated_support="Mirrors are not accepted.",
+        accepted_status=AcceptedStatus.REJECTED,
+        disposition=Disposition.UNKNOWN,
+    )
+
+    proposals = _Run().verify(
+        judge, _extraction(mirror), "Glass\nNot Accepted\nMirrors"
+    )
+
+    [call] = judge.calls
+    assert "disposition" not in call.questions
+    assert _only(proposals.rules).state is RuleProposalState.PENDING
+
+
+def test_jev_is_told_the_page_and_the_list_an_item_is_on() -> None:
+    passages = SourcePassages("Glass\nNot Accepted\nCeramics\nMirrors")
+    anchored = anchor_rule(passages, _mirror(Disposition.UNKNOWN))
+    assert anchored is not None
+    rule, passage = anchored
+
+    state = rule_state(
+        passages, passage, rule, source_title="Accepted for Recycling"
+    )
+
+    assert state["source"] == "Accepted for Recycling"
+    assert state["list"] == ("The quoted item is on this list: Not Accepted.")
+    assert "source" not in rule_state(passages, passage, rule)
+
+
+def test_a_rejected_item_sent_to_trash_carries_the_throw_out_line() -> None:
+    line = "When in doubt, throw it out!"
+    passages = SourcePassages(f"{line}\nGlass\nNot Accepted\nMirrors")
+
+    def state(rule: RuleProposal) -> dict[str, str]:
+        anchored = anchor_rule(passages, rule)
+        assert anchored is not None
+        return rule_state(passages, anchored[1], anchored[0])
+
+    assert state(_mirror(Disposition.LANDFILL))["not_taken"] == line
+    assert "not_taken" not in state(_mirror(Disposition.UNKNOWN))
+
+
+def test_only_the_when_in_doubt_line_is_the_throw_out_line() -> None:
+    """A line about one item, or a warning, says nothing of the rest."""
+    about_one = "\n".join(
+        [
+            "Batteries start fires, so never throw them away.",
+            "If a pizza box is greasy, throw it out.",
+        ]
+    )
+    line = "When in doubt, throw it out!"
+
+    assert SourcePassages(about_one).throw_out_line() is None
+    assert SourcePassages(f"{about_one}\n{line}").throw_out_line() == line
+
+
+def test_jev_is_still_asked_where_an_accepted_item_of_no_place_goes() -> None:
+    rule = dataclasses.replace(
+        _mirror(Disposition.UNKNOWN), accepted_status=AcceptedStatus.ACCEPTED
+    )
+
+    assert rule_questions(rule) == RULE_QUESTIONS

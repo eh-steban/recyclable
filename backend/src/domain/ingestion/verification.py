@@ -17,6 +17,7 @@ from typing import Final
 from src.domain.exceptions import DomainError
 from src.domain.ingestion.anchoring import (
     ANCHOR_MIN_RATIO,
+    MAX_WINDOW_CHARS,
     WORDING_MIN_RATIO,
     Passage,
     SourcePassages,
@@ -41,6 +42,7 @@ from src.domain.ingestion.proposals import (
     RuleProposal,
     RuleProposalState,
 )
+from src.domain.knowledge_base.rule import AcceptedStatus, Disposition
 
 logger = logging.getLogger(__name__)
 
@@ -60,41 +62,82 @@ def _yes_no(task: str, yes: str, no: str, guidance: str) -> JevQuestion:
 
 
 _PASSAGE_ONLY: Final = (
-    "Judge only by the passage, the table row it sits in when there is"
-    + " one (its table's title and each cell named by its column heading),"
-    + " and the notes, not by what you know of"
-    + " recycling elsewhere."
+    "Judge only by the passage and what is given about where it stands"
+    + " (the source's title, the list it is on, the table row it sits in,"
+    + " the notes), not by what you know of recycling elsewhere."
 )
 
 # D5: what Jev judges about a rule; never the container it goes in.
 RULE_QUESTIONS: Final[Mapping[str, JevQuestion]] = {
     "same_meaning": _yes_no(
-        "Does the passage say the same as the model's version of the rule?",
-        "the passage states what the model's version says",
-        "the passage says something different, or does not say it",
-        _PASSAGE_ONLY,
+        "Is the rule's material, with its qualifier, the item the quote names?",
+        "the same item, though it may be worded shorter",
+        "another item, or a broader or narrower one than the quote names",
+        _PASSAGE_ONLY
+        + " Judge only which item it is; other questions cover the rest."
+        + " Leaving out the quote's examples is not broader; leaving out"
+        + " words that limit the item is. When a line that is not a table"
+        + " row lists several items, the rule is about one of them, and"
+        + " that is the same item. The section the item is in can say what"
+        + " it is made of.",
     ),
     "accepted_status": _yes_no(
         "Does the passage support the rule's accepted status for the item?",
-        "the passage supports that status",
-        "the passage gives another status, or none",
-        _PASSAGE_ONLY,
+        "the passage supports exactly that status",
+        "the passage gives another of the three statuses, or none",
+        _PASSAGE_ONLY
+        + " When the item is on a named list, that list gives its status"
+        + " unless the quote itself says otherwise; lines near the quote may"
+        + " belong to another list."
+        + " Accepted: the program takes the item. Rejected: it does not"
+        + " take or collect it. Conditional: it takes the item only when"
+        + " something is true of it, or how it is collected is left open. A"
+        + " table row whose collection ends 'or Other Means' is"
+        + " conditional, so accepted is wrong for it; one collected"
+        + " 'Curbside' or 'Curbside or Drop-off' is accepted. A step to"
+        + " prepare the item does not make it conditional.",
     ),
     "disposition": _yes_no(
         "Does the passage support where the rule says the item goes?",
         "the passage supports that destination",
         "the passage names another destination, or none",
         _PASSAGE_ONLY
-        + " Judge where the item goes, never the cart, bin or dumpster.",
+        + " Judge where the item goes, never the cart, bin or dumpster. An"
+        + " item a recycling program's list accepts or collects, curbside"
+        + " or otherwise, goes to recycling. A line telling people to throw"
+        + " out what the program does not take sends its rejected items to"
+        + " the trash, except an item dangerous to put there (a tank, a light"
+        + " bulb): trash is wrong for it.",
     ),
     "preparation": _yes_no(
         "Do the passage and the notes support exactly the rule's"
         + " preparation steps?",
         "they state those steps, or none when the rule lists none",
         "a step is unsupported, or a stated step is missing",
-        _PASSAGE_ONLY,
+        _PASSAGE_ONLY
+        + " A step is something people do to the item before setting it"
+        + " out. How it is collected, what it is made of, and examples of it"
+        + " are not steps, so a rule for a line stating only those rightly"
+        + " lists none.",
     ),
 }
+
+
+def rule_questions(rule: RuleProposal) -> Mapping[str, JevQuestion]:
+    """The questions that fit the rule: no passage can support the unknown
+    destination of a rejected item. An accepted item goes somewhere, so an
+    unknown one is still asked about, and fails."""
+    if (
+        rule.disposition is not Disposition.UNKNOWN
+        or rule.accepted_status is not AcceptedStatus.REJECTED
+    ):
+        return RULE_QUESTIONS
+    return {
+        name: question
+        for name, question in RULE_QUESTIONS.items()
+        if name != "disposition"
+    }
+
 
 # D26: what Jev judges about an alias.
 ALIAS_QUESTIONS: Final[Mapping[str, JevQuestion]] = {
@@ -254,9 +297,14 @@ def anchor_rule(
 
 
 def rule_state(
-    passages: SourcePassages, passage: Passage, rule: RuleProposal
+    passages: SourcePassages,
+    passage: Passage,
+    rule: RuleProposal,
+    *,
+    source_title: str | None = None,
 ) -> dict[str, str]:
-    """Jev's state: the passage window, the quote, notes, the model's rule.
+    """Jev's state: the passage window, where it stands on the page, the
+    quote, notes, the model's rule.
 
     D13: never the whole page. Notes are the steps' own passages, so Jev
     can judge a note copied from elsewhere on the page (AC-48).
@@ -264,8 +312,18 @@ def rule_state(
     notes = [step.quote for step in rule.steps if step.quote is not None]
     state = {"passage": passages.window(passage), "quote": passage.text}
     table = passages.table_row(passage) or passages.table_title(passage)
+    if source_title:
+        state["source"] = source_title[:MAX_WINDOW_CHARS]
     if table is not None:
         state["table"] = table
+    elif (name := passages.list_name(passage)) is not None:
+        state["list"] = f"The quoted item is on this list: {name}."
+    if (
+        rule.accepted_status is AcceptedStatus.REJECTED
+        and rule.disposition is Disposition.LANDFILL
+        and (line := passages.throw_out_line()) is not None
+    ):
+        state["not_taken"] = line
     if notes:
         state["notes"] = "\n".join(dict.fromkeys(notes))
     state["rule"] = _rule_text(rule)
@@ -277,6 +335,7 @@ def verify_correction(
     source_text: str,
     rule: RuleProposal,
     *,
+    source_title: str | None = None,
     threshold: float = JEV_THRESHOLD,
     anchor_min_ratio: float = ANCHOR_MIN_RATIO,
 ) -> RuleProposal:
@@ -295,7 +354,8 @@ def verify_correction(
             f"no passage of the source is close to {rule.stated_support!r}"
         )
     rule, passage = anchored
-    answers = judge.ask(rule_state(passages, passage, rule), RULE_QUESTIONS)
+    state = rule_state(passages, passage, rule, source_title=source_title)
+    answers = judge.ask(state, rule_questions(rule))
     read = JevRead(model=judge.model, answers=dict(answers))
     if not read.rejects(threshold):
         return dataclasses.replace(rule, jev_read=read)
@@ -336,6 +396,7 @@ class VerificationLoop:
         extraction: Extraction,
         source_text: str,
         *,
+        source_title: str | None = None,
         reextract: Callable[[], Extraction],
         on_wait: Callable[[], None],
         on_resume: Callable[[], None],
@@ -367,8 +428,12 @@ class VerificationLoop:
                     )
                     continue
                 rule, passage = anchored
-                state = rule_state(passages, passage, rule)
-                read = self._ask(state, RULE_QUESTIONS, on_wait, on_resume)
+                state = rule_state(
+                    passages, passage, rule, source_title=source_title
+                )
+                read = self._ask(
+                    state, rule_questions(rule), on_wait, on_resume
+                )
                 judged = dataclasses.replace(rule, jev_read=read)
                 if not read.rejects(self._threshold):
                     kept.append(judged)

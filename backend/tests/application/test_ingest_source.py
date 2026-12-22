@@ -48,6 +48,7 @@ from src.domain.ingestion.source_fetcher import (
     SourceReader,
     UnreadableSourceError,
 )
+from src.domain.ingestion.verification import rule_questions
 from src.domain.knowledge_base.material import MaterialCategory
 from src.domain.knowledge_base.rule import (
     AcceptedStatus,
@@ -653,7 +654,8 @@ def test_every_rule_is_quoted_from_its_source_with_jevs_read() -> None:
         assert rule.quote is not None, rule.material
         assert rule.quote in _PAGE_TEXT, rule.material
         assert rule.jev_read is not None, rule.material
-        assert len(rule.jev_read.answers) == 4, rule.material
+        asked = set(rule_questions(rule))
+        assert set(rule.jev_read.answers) == asked, rule.material
     assert all(alias.jev_read is not None for alias in batch.aliases)
     [catch_all] = batch.catch_alls
     assert catch_all.quote is not None
