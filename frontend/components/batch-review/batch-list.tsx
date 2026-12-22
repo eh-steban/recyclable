@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { BatchSummary } from "@/lib/api";
+import { formatInstant } from "@/lib/format/dates";
 
 export function BatchList({ batches }: { batches: BatchSummary[] }) {
   if (batches.length === 0) {
@@ -12,7 +13,7 @@ export function BatchList({ batches }: { batches: BatchSummary[] }) {
           <th className="py-1 pr-3">Batch</th>
           <th className="pr-3">State</th>
           <th className="pr-3">Run</th>
-          <th className="pr-3">Started</th>
+          <th className="pr-3">Started (Denver time)</th>
           <th className="pr-3">Rules</th>
           <th className="pr-3">Failed</th>
           <th className="pr-3">Dropped</th>
@@ -34,7 +35,7 @@ export function BatchList({ batches }: { batches: BatchSummary[] }) {
             </td>
             <td className="pr-3">{batch.state}</td>
             <td className="pr-3">{batch.runState}</td>
-            <td className="pr-3">{batch.startedAt}</td>
+            <td className="pr-3">{formatInstant(batch.startedAt)}</td>
             <td className="pr-3">{batch.counts.rules}</td>
             <td className="pr-3">{batch.counts.failed}</td>
             <td className="pr-3">{batch.counts.dropped}</td>

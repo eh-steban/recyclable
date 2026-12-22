@@ -81,7 +81,7 @@ describe("LiveRules", () => {
       within(item).getByText("All items should be empty."),
     ).toBeInTheDocument();
     expect(
-      within(item).getByText(/Effective from 2027-01-01/),
+      within(item).getByText(/Effective from Jan 1, 2027/),
     ).toBeInTheDocument();
   });
 

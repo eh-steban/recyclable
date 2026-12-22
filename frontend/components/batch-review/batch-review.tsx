@@ -3,6 +3,7 @@ import type {
   CatchAllProposal,
   ParentProposal,
 } from "@/lib/api";
+import { formatInstant } from "@/lib/format/dates";
 import { AliasSection } from "./alias-section";
 import { ApproveBatchForm } from "./approve-batch-form";
 import { RuleSections } from "./rule-sections";
@@ -19,8 +20,10 @@ export function BatchReview({ batch }: { batch: BatchReviewValue }) {
       {batch.source && <SourceLink url={batch.source.url} />}
       <p className="mt-2 text-sm text-gray-700">
         Batch {batch.state}; run {batch.runState}. {batch.modelId},{" "}
-        {batch.promptVersion}. Started {batch.startedAt}
-        {batch.finishedAt && `, finished ${batch.finishedAt}`}.
+        {batch.promptVersion}. Started {formatInstant(batch.startedAt)}
+        {batch.finishedAt &&
+          `, finished ${formatInstant(batch.finishedAt)}`}{" "}
+        (Denver time).
       </p>
       {batch.replacedRuleIds.length > 0 && (
         <p className="text-sm text-amber-800">

@@ -1,4 +1,5 @@
 import type { RuleProposal } from "@/lib/api";
+import { formatDay } from "@/lib/format/dates";
 import { approveRule, rejectRule } from "@/app/admin/ingestion/actions";
 import { JevRead } from "./jev-read";
 import { ReviewButton } from "./review-button";
@@ -103,7 +104,9 @@ export function RuleItem({
       )}
       <SourceLink url={rule.sourceUrl} />
       {rule.effectiveFrom && (
-        <p className="text-sm">Effective from {rule.effectiveFrom}</p>
+        <p className="text-sm">
+          Effective from {formatDay(rule.effectiveFrom)}
+        </p>
       )}
       {rule.replacesRuleId && (
         <p className="text-sm text-amber-800">

@@ -1,5 +1,6 @@
 import { useId } from "react";
 import type { LiveRule, LiveRules as LiveRulesValue } from "@/lib/api";
+import { formatDay } from "@/lib/format/dates";
 import { retireRule } from "@/app/admin/ingestion/actions";
 import { ReviewButton } from "@/components/batch-review/review-button";
 import { SourceLink } from "@/components/batch-review/section";
@@ -62,7 +63,9 @@ function LiveRuleItem({ slug, rule }: { slug: string; rule: LiveRule }) {
       </blockquote>
       <SourceLink url={rule.sourceUrl} />
       {rule.effectiveFrom && (
-        <p className="text-sm">Effective from {rule.effectiveFrom}</p>
+        <p className="text-sm">
+          Effective from {formatDay(rule.effectiveFrom)}
+        </p>
       )}
       {rule.steps.length > 0 && (
         <ol className="ml-5 list-decimal text-sm">
