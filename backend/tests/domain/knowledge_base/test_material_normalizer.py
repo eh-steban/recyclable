@@ -38,6 +38,7 @@ from src.domain.knowledge_base.normalization_result import (
     Resolved,
     Uncertain,
 )
+from src.domain.knowledge_base.taxonomy import kind_of
 from tests.utils.builders.knowledge_base import make_jurisdiction, make_rule
 from tests.utils.fakes.material_alias_search import MemMaterialAliasSearch
 from tests.utils.fakes.material_repo import MemMaterialRepo
@@ -500,6 +501,126 @@ def test_a_substance_said_of_something_else_does_not_refuse_the_item(
 
     assert isinstance(result, Resolved)
     assert result.material == item
+
+
+def _placed(*names: str) -> list[Material]:
+    """Materials in the taxonomy, as approval stores them."""
+    return [
+        dataclasses.replace(
+            _mat(MaterialId(uuid.uuid4()), name),
+            form=kind_of(name).form,
+            made_of=kind_of(name).made_of,
+        )
+        for name in names
+    ]
+
+
+_HOUSEHOLD = (
+    "paper phone book",
+    "book",
+    "plastic straw",
+    "metal straw",
+    "plastic bottle",
+)
+
+
+@pytest.mark.parametrize(
+    ("query", "closest"),
+    [
+        ("straw", {"plastic straw", "metal straw"}),
+        ("straws", {"plastic straw", "metal straw"}),
+        ("paper straw", {"plastic straw", "metal straw"}),
+        # "Book" is in it too, but a phone book is the nearer item.
+        ("phone book", {"paper phone book", "book"}),
+    ],
+)
+def test_a_form_alone_offers_its_materials_and_never_picks_one(
+    query: str, closest: set[str]
+) -> None:
+    svc = _words_service(rows=[], materials=_placed(*_HOUSEHOLD))
+
+    result = svc.normalize(query, _PLACE)
+
+    assert isinstance(result, Uncertain)
+    assert {m.canonical_name for m in result.closest} == closest
+
+
+def test_an_alias_by_the_items_bare_name_beats_a_shorter_name() -> None:
+    book, phone_book = _placed("book", "paper phone book")
+    alias = MaterialAlias(phone_book.id, "phone book")
+    svc = _words_service(
+        rows=[], materials=[book, phone_book], aliases=(alias,)
+    )
+
+    result = svc.normalize("my phone book", _PLACE)
+
+    assert result == Resolved(phone_book, alias, ("my",))
+    assert svc.normalize("book", _PLACE) == Resolved(book)
+
+
+def test_an_item_of_a_known_form_is_not_answered_by_its_substance() -> None:
+    paper, straw = _placed("paper", "plastic straw")
+    svc = _words_service(rows=[], materials=[paper, straw])
+
+    assert svc.normalize("paper straw", _PLACE) == Uncertain(
+        closest=(paper, straw)
+    )
+    assert svc.normalize("shredded paper", _PLACE) == Resolved(
+        paper, None, ("shredded",)
+    )
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "can I recycle paper",
+        "is paper something I can recycle",
+        "paper in a bag",
+    ],
+)
+def test_a_form_the_substance_does_not_describe_leaves_its_answer(
+    query: str,
+) -> None:
+    paper, *others = _placed("paper", "aluminum can", "plastic bag")
+    svc = _words_service(rows=[], materials=[paper, *others])
+
+    result = svc.normalize(query, _PLACE)
+
+    assert isinstance(result, Resolved)
+    assert result.material == paper
+
+
+def test_an_alias_naming_a_substance_and_a_form_is_an_exact_match() -> None:
+    cardboard, box = _placed("cardboard", "plastic box")
+    alias = MaterialAlias(cardboard.id, "cardboard box")
+    svc = _words_service(rows=[], materials=[cardboard, box], aliases=(alias,))
+
+    assert svc.normalize("cardboard box", _PLACE) == Resolved(cardboard, alias)
+
+
+def test_a_plural_is_the_same_item_as_its_name() -> None:
+    glass, bottle, straw = _placed("glass", "glass bottle", "plastic straw")
+    alias = MaterialAlias(straw.id, "straw")
+    svc = _words_service(
+        rows=[], materials=[glass, bottle, straw], aliases=(alias,)
+    )
+
+    assert svc.normalize("glass bottles", _PLACE) == Resolved(bottle)
+    assert svc.normalize("paper straws", _PLACE) == Uncertain(closest=(straw,))
+
+
+def test_a_substance_is_no_form() -> None:
+    """ "Glasses" are worn; the material "glass" is not offered for them."""
+    svc = _words_service(rows=[], materials=_placed("glass"))
+
+    assert svc.normalize("glasses", _PLACE) == Uncertain(closest=())
+
+
+def test_a_misspelled_substance_still_matches_by_similarity() -> None:
+    [can] = _placed("aluminum can")
+    svc = _words_service(rows=[(can.id, 0.8)], materials=[can])
+
+    assert svc.normalize("alumnium can", _PLACE) == Resolved(material=can)
 
 
 def test_on_a_place_only_materials_with_its_rules_are_matched() -> None:

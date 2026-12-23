@@ -117,7 +117,10 @@ def test_ingest_commits_a_pending_batch_and_prints_it(
 
     assert _count(registered_db, "ingestion_batches") == 1
     assert _count(registered_db, "rule_proposals") == len(extraction.rules)
-    assert _count(registered_db, "alias_proposals") == len(extraction.aliases)
+    # The model's aliases, and the names the page itself gives two items.
+    assert _count(registered_db, "alias_proposals") == (
+        len(extraction.aliases) + 2
+    )
     assert _count(registered_db, "parent_material_proposals") == 1
     assert _count(registered_db, "catch_all_proposals") == 1
     assert "steel can" in printed

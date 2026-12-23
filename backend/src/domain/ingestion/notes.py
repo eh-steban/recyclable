@@ -64,6 +64,23 @@ class AnchoredNote:
         )
 
 
+def _reach(materials: tuple[Kind, ...], wording: str) -> tuple[Kind, ...]:
+    """The classes a note covers. When its words speak of all of a class
+    ("all containers") and the model lists only some of its items, the
+    words win, unless the list or the words are narrower than the class: a
+    note on plastic bottles, or on "all pizza boxes", stays there."""
+    if not materials:
+        return classes_named(wording)
+    if any(kind.made_of for kind in (*materials, kind_of(wording))):
+        return materials
+    wider = tuple(
+        whole
+        for whole in classes_named(wording, whole=True)
+        if all(belongs(m, whole) for m in materials)
+    )
+    return tuple(dict.fromkeys((*materials, *wider)))
+
+
 def anchor_notes(
     passages: SourcePassages,
     notes: Iterable[ExtractedNote],
@@ -86,7 +103,7 @@ def anchor_notes(
                 note.wording,
                 passage,
                 section,
-                materials or classes_named(note.wording),
+                _reach(materials, note.wording),
                 note.kind,
             )
         )

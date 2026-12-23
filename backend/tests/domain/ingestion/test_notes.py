@@ -248,6 +248,41 @@ def test_a_note_naming_a_class_in_its_own_words_covers_only_that_class() -> (
     assert not _reached(_STRAW, note)
 
 
+def test_a_note_on_all_of_a_class_reaches_past_the_items_the_model_lists() -> (
+    None
+):
+    """The FAQ asks why to empty "bottles, cans, and jars", then says to
+    empty all containers."""
+    note = ExtractedNote(
+        "All containers should be empty.", "page", ("bottle", "can", "jar")
+    )
+
+    assert _reached(_TUB, note)
+    assert not _reached(_STRAW, note)
+
+
+@pytest.mark.parametrize(
+    ("wording", "materials"),
+    [
+        ("All containers should be empty.", ("plastic bottle", "jug")),
+        ("All containers should be empty.", ("HDPE bottle", "PET jug")),
+        ("All plastic containers should be empty.", ("bottle", "tub")),
+        ("Empty all containers made of plastic.", ("bottle", "tub")),
+        ("All aerosol containers should be empty.", ("aerosol container",)),
+        (_SIZE, ("bottle", "can")),
+    ],
+)
+def test_a_note_narrower_than_the_class_stays_on_its_items(
+    wording: str, materials: tuple[str, ...]
+) -> None:
+    [note] = anchor_notes(
+        SourcePassages(f"{wording}\n"),
+        [ExtractedNote(wording, "page", materials)],
+    )
+
+    assert not note.covers(note.passage, "drinking glass cup")
+
+
 def test_an_attached_item_takes_no_notes() -> None:
     staple = dataclasses.replace(_CAN, qualifier="attached to paper")
 

@@ -18,6 +18,7 @@ from src.domain.ingestion.extraction_llm import (
 )
 from src.domain.ingestion.jev import JEV_THRESHOLD, JevAnswer, JevUnavailable
 from src.domain.ingestion.proposals import (
+    AliasProposal,
     AliasProposalState,
     BatchProposals,
     ProposedStep,
@@ -31,6 +32,7 @@ from src.domain.ingestion.verification import (
     JevOutageError,
     VerificationLoop,
     anchor_rule,
+    line_aliases,
     rule_questions,
     rule_state,
 )
@@ -1154,3 +1156,29 @@ def test_jev_is_still_asked_where_an_accepted_item_of_no_place_goes() -> None:
     )
 
     assert "disposition" in rule_questions(rule)
+
+
+def _listed(material: str, line: str = "Magazines") -> RuleProposal:
+    return RuleProposal(
+        material=material,
+        source_wording=line,
+        stated_support=line,
+        accepted_status=AcceptedStatus.ACCEPTED,
+        disposition=Disposition.CURBSIDE_RECYCLE,
+        quote=line,
+    )
+
+
+def test_a_name_the_line_gives_an_item_is_proposed_as_its_alias() -> None:
+    [alias] = line_aliases([_listed("paper magazine")], ())
+
+    assert (alias.material, alias.alias) == ("paper magazine", "magazine")
+    assert alias.state is AliasProposalState.PENDING
+
+
+def test_a_line_name_already_proposed_or_shared_is_not_proposed() -> None:
+    paper, plastic = _listed("paper magazine"), _listed("plastic magazine")
+    proposed = AliasProposal("paper magazine", "Magazines", "short name")
+
+    assert line_aliases([paper], [proposed]) == ()
+    assert line_aliases([paper, plastic], ()) == ()

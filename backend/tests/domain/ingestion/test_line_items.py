@@ -2,7 +2,7 @@
 
 import pytest
 
-from src.domain.ingestion.line_items import item_words
+from src.domain.ingestion.line_items import bare_name, item_words
 
 _CUTLERY = ("plastic cutlery", "plastic straw")
 _SCHOOL = ("loose-leaf paper", "copy paper", "typing paper", "note pad")
@@ -70,3 +70,40 @@ def test_an_item_is_named_by_its_own_part_of_the_line(
     line: str, material: str, materials: tuple[str, ...], words: str | None
 ) -> None:
     assert item_words(line, material, materials) == words
+
+
+@pytest.mark.parametrize(
+    ("line", "material", "name"),
+    [
+        ("Magazines", "paper magazine", "magazine"),
+        ("Newspapers, magazines and mail", "paper magazine", "magazine"),
+        ("Clean, dry phone books", "paper phone book", "phone book"),
+        (
+            "Glossy ads, phone books (remove paper sleeves), magazines",
+            "paper magazine",
+            "magazine",
+        ),
+        ("Loose-leaf paper, note pads", "paper note pad", "note pad"),
+        ("Scrap metal", "scrap metal", None),
+        # The line itself says paper, so the bare word may mean another.
+        ("Paper towels", "paper towel", None),
+        ("Paper bags and envelopes", "paper envelope", None),
+        ("Clean plastic cutlery and gloves", "plastic glove", None),
+        ("Gloves (plastic)", "plastic glove", None),
+        # Here paper is the heading, or an item of its own.
+        ("Paper: newspapers, magazines", "paper magazine", "magazine"),
+        ("Cardboard, magazines, phone books", "paper magazine", "magazine"),
+        ("Office paper and magazines", "paper magazine", "magazine"),
+        ("Paper bags, magazines", "paper magazine", "magazine"),
+        # A cup or a straw comes in many substances.
+        ("Cups", "plastic cup", None),
+        ("Straws", "plastic straw", None),
+        ("Coffee pods", "plastic coffee machine", None),
+        ("Books", "book", None),
+        ("Glass", "glass", None),
+    ],
+)
+def test_the_bare_name_is_one_the_line_writes(
+    line: str, material: str, name: str | None
+) -> None:
+    assert bare_name(line, material) == name

@@ -10,7 +10,12 @@ import re
 from collections.abc import Sequence
 from typing import Final
 
-from src.domain.knowledge_base.taxonomy import singular
+from src.domain.knowledge_base.taxonomy import (
+    kind_of,
+    same_substance,
+    singular,
+    varies,
+)
 
 _PART: Final = re.compile(
     r"[,;:()]|\b(?:and|or|like|including|such as)\b", re.IGNORECASE
@@ -75,3 +80,45 @@ def item_words(
         if w not in own and (written := _found(w, parts[:at][::-1])) is not None
     ]
     return " ".join([*before, part])
+
+
+_CLAUSE: Final = re.compile(r"[,;:()]")
+# Words on an item's state: "Clean newspapers" still names it "newspaper".
+_STATE: Final = frozenset(
+    {"clean", "dry", "empty", "flattened", "loose", "old", "used", "all"}
+)
+
+
+def bare_name(line: str, material: str) -> str | None:
+    """The material's name less what it is made of, when the line itself
+    writes the item so: "Magazines" for "paper magazine", whose "paper" is
+    the section heading's (D62).
+
+    None when the line says what the item is made of, by itself ("Gloves
+    (plastic)") or for items it joins ("Plastic cutlery and straws"), and
+    when the bare word would leave it open.
+    """
+    kind = kind_of(material)
+    made_of = kind.made_of
+    # "Scrap metal" is its own whole name.
+    if made_of is None or kind_of(kind.form).made_of or varies(kind.form):
+        return None
+    form = kind.form.split()
+    clauses = [
+        [_words(part) for part in _PART.split(clause)]
+        for clause in _CLAUSE.split(line)
+    ]
+    for nth, parts in enumerate(clauses):
+        # "Gloves (plastic)": the clause right after may say it alone.
+        after = clauses[nth + 1][0] if nth + 1 < len(clauses) else []
+        for at, part in enumerate(parts):
+            if [w for w in part if w not in _STATE] == form:
+                shared = any(_says(p[:-1], made_of) for p in parts[:at])
+                said = len(after) == 1 and _says(after, made_of)
+                return None if shared or said else kind.form
+    return None
+
+
+def _says(words: Sequence[str], made_of: str) -> bool:
+    said = kind_of(" ".join(words)).made_of
+    return said is not None and same_substance(said, made_of)

@@ -37,7 +37,7 @@ from src.domain.ingestion.jev import (
     JevRead,
     JevUnavailable,
 )
-from src.domain.ingestion.line_items import item_words
+from src.domain.ingestion.line_items import bare_name, item_words
 from src.domain.ingestion.notes import (
     AnchoredNote,
     anchor_notes,
@@ -55,6 +55,8 @@ from src.domain.ingestion.proposals import (
     RuleProposalState,
 )
 from src.domain.knowledge_base.rule import AcceptedStatus, Disposition
+from src.domain.knowledge_base.taxonomy import kind_of, singular
+from src.domain.knowledge_base.words import words_of
 
 logger = logging.getLogger(__name__)
 
@@ -466,6 +468,32 @@ def without_repeats(
     return tuple(kept)
 
 
+def line_aliases(
+    rules: Sequence[RuleProposal], proposed: Sequence[AliasProposal]
+) -> tuple[AliasProposal, ...]:
+    """An alias for each material its line names without what it is made
+    of (D62), read by Jev and the owner as any other. None for a name the
+    model proposed, or that fits two of the batch's materials."""
+    taken = {tuple(_names(a.alias)) for a in proposed}
+    names = {r.material for r in rules}
+    found: dict[str, AliasProposal] = {}
+    for rule in rules:
+        name = bare_name(rule.quote or "", rule.material)
+        if name is None or tuple(_names(name)) in taken:
+            continue
+        if any(m != rule.material and kind_of(m).form == name for m in names):
+            continue
+        reason = f'The source lists it as "{name}", with no word on substance.'
+        _ = found.setdefault(
+            rule.material, AliasProposal(rule.material, name, reason)
+        )
+    return tuple(found.values())
+
+
+def _names(text: str) -> list[str]:
+    return [singular(w) for w in words_of(text)]
+
+
 def rule_state(
     passages: SourcePassages,
     passage: Passage,
@@ -646,7 +674,10 @@ class VerificationLoop:
 
         aliases = tuple(
             self._read_alias(alias, proposed.parents, on_wait, on_resume)
-            for alias in proposed.aliases
+            for alias in (
+                *proposed.aliases,
+                *line_aliases(kept, proposed.aliases),
+            )
         )
         return dataclasses.replace(
             proposed,

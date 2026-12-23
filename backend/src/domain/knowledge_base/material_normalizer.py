@@ -5,7 +5,9 @@ same module to keep the dependency direction acyclic (retrieval/ imports
 from knowledge_base/ but not the reverse).
 
 No model reads the text (D14): a name or alias the text contains
-matches first, then trigram similarity.
+matches first, then trigram similarity. A material whose form alone the
+text holds ("straw" for a paper straw) is only ever offered as closest:
+the form does not say what the item is made of (D62).
 """
 
 import logging
@@ -25,7 +27,11 @@ from src.domain.knowledge_base.normalization_result import (
     Resolved,
     Uncertain,
 )
-from src.domain.knowledge_base.taxonomy import kind_of, same_substance
+from src.domain.knowledge_base.taxonomy import (
+    kind_of,
+    same_substance,
+    singular,
+)
 from src.domain.knowledge_base.words import uncovered_words, words_of
 
 logger = logging.getLogger(__name__)
@@ -95,9 +101,28 @@ class MaterialNormalizerService:
         logger.debug("MaterialNormalizer.normalize: query=%r", query_text)
         materials = self._material_lookup.find_on_place(place)
         words = words_of(query_text)
-        result = self._contained(words, materials)
+        length, result = self._contained(words, materials)
+        substance = isinstance(result, Resolved) and _is_substance(
+            _matched_name(result)
+        )
+        formed = (
+            # "Paper" says less of a "paper straw" than any known straw.
+            _of_form(_made_of_it(words, result), materials, longer_than=0)
+            if substance and isinstance(result, Resolved)
+            else _of_form(words, materials, longer_than=length)
+        )
         if result is None:
             result = self._similar(query_text, words, place)
+            if formed and isinstance(result, Uncertain):
+                result = Uncertain(closest=_closest(formed, result.closest))
+        elif formed:
+            # A "phone book" is no "book" when a paper phone book is known.
+            others = (result.material,) if isinstance(result, Resolved) else ()
+            result = Uncertain(
+                closest=_closest(others, formed)
+                if substance
+                else _closest(formed, others)
+            )
         if isinstance(result, Resolved):
             result = (
                 Uncertain(closest=(result.material,))
@@ -109,9 +134,9 @@ class MaterialNormalizerService:
 
     def _contained(
         self, words: tuple[str, ...], materials: Sequence[Material]
-    ) -> NormalizationResult | None:
+    ) -> tuple[int, NormalizationResult | None]:
         """The materials whose name or alias the words hold, the longest
-        name winning; None when the words hold none."""
+        name winning, and its length; None when the words hold none."""
         by_id = {m.id: m for m in materials}
         names: list[tuple[Material, MaterialAlias | None, tuple[str, ...]]] = [
             (m, None, words_of(m.canonical_name)) for m in materials
@@ -134,18 +159,8 @@ class MaterialNormalizerService:
                 material.id, Resolved(material, alias, leftover)
             )
         if not found:
-            return None
-        if len(found) == 1:
-            return next(iter(found.values()))
-        matched = tuple(found.values())[:_AMBIGUOUS_CAP]
-        return Ambiguous(
-            candidates=tuple(r.material for r in matched),
-            leftover=tuple(
-                w
-                for w in matched[0].leftover
-                if all(w in r.leftover for r in matched)
-            ),
-        )
+            return 0, None
+        return longest, _one_or_several(tuple(found.values()))
 
     def _similar(
         self,
@@ -270,14 +285,80 @@ class MaterialNormalizerService:
 
 
 def _span(words: tuple[str, ...], name: tuple[str, ...]) -> int | None:
-    """Where `name` starts as a run of `words`, or None."""
+    """Where `name` starts as a run of `words`, plurals alike, or None. A
+    substance is met only as written: "glasses" are not glass."""
     if not name:
         return None
+    if not _is_substance(" ".join(name)):
+        words = tuple(singular(w) for w in words)
+        name = tuple(singular(w) for w in name)
     for start in range(len(words) - len(name) + 1):
         if words[start : start + len(name)] == name:
             return start
     return None
 
+
+def _one_or_several(matched: tuple[Resolved, ...]) -> NormalizationResult:
+    if len(matched) == 1:
+        return matched[0]
+    matched = matched[:_AMBIGUOUS_CAP]
+    return Ambiguous(
+        candidates=tuple(r.material for r in matched),
+        leftover=tuple(
+            w
+            for w in matched[0].leftover
+            if all(w in r.leftover for r in matched)
+        ),
+    )
+
+
+def _is_substance(name: str) -> bool:
+    kind = kind_of(name)
+    return kind.form == kind.made_of
+
+
+def _matched_name(resolved: Resolved) -> str:
+    alias = resolved.alias
+    return resolved.material.canonical_name if alias is None else alias.alias
+
+
+def _made_of_it(words: tuple[str, ...], resolved: Resolved) -> tuple[str, ...]:
+    """The words the matched substance may describe: "straw" in "paper
+    straw", none in "can I recycle paper" or "paper in a bag"."""
+    name = words_of(_matched_name(resolved))
+    after = words[(_span(words, name) or 0) + len(name) :]
+    stop = (i for i, w in enumerate(after) if w in _JOINING | _ASKING)
+    return after[: next(stop, len(after))]
+
+
+def _of_form(
+    words: tuple[str, ...], materials: Sequence[Material], *, longer_than: int
+) -> tuple[Material, ...]:
+    """The materials whose form the words hold, less what they are made
+    of; the longest form, when it is longer than the name already found."""
+    longest = longer_than + 1
+    found: list[Material] = []
+    for material in materials:
+        if material.form is None or material.made_of in (None, material.form):
+            continue
+        form = words_of(material.form)
+        if len(form) < longest or _span(words, form) is None:
+            continue
+        if len(form) > longest:
+            longest, found = len(form), []
+        found.append(material)
+    return tuple(found)
+
+
+def _closest(
+    first: tuple[Material, ...], others: tuple[Material, ...]
+) -> tuple[Material, ...]:
+    rest = tuple(m for m in others if m not in first)
+    return (*first, *rest)[:_AMBIGUOUS_CAP]
+
+
+# In "is paper something I can recycle", "can" is no container.
+_ASKING = frozenset({"i", "we", "you", "they", "it", "that", "be", "is"})
 
 # Words that end what is said of an item: "a metal lid on a jar" says
 # nothing of what the jar is made of.
@@ -288,11 +369,7 @@ def _made_of_another(resolved: Resolved, words: tuple[str, ...]) -> bool:
     """Whether the words right before the matched name say the item is made
     of something else: a rule on plastic straws says nothing of a "paper
     straw" that the alias "straw" matched (D58)."""
-    name = words_of(
-        resolved.alias.alias
-        if resolved.alias is not None
-        else resolved.material.canonical_name
-    )
+    name = words_of(_matched_name(resolved))
     made_of = resolved.material.made_of
     start = _span(words, name)
     if made_of is None or start is None or kind_of(" ".join(name)).made_of:

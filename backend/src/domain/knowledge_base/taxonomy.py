@@ -207,22 +207,37 @@ def belongs(kind: Kind, wider: Kind, *, unsaid: bool = False) -> bool:
     return wider.made_of in _path(kind.made_of, _SUBSTANCES)
 
 
+# Items that come in several substances: the bare word does not say which.
+_VARIED: Final = frozenset(
+    {"bag", "film", "hanger", "lid", "plate", "straw", "toy", "towel", "tray"}
+    | {"utensil", "wrap", "wrapper"}
+)
+
+
+def varies(form: str) -> bool:
+    """Whether the form alone leaves open what the item is made of: a cup
+    may be paper or plastic, a magazine is paper."""
+    return form.split()[-1] in _VARIED or bool(_sorts(form) & _FORMS.keys())
+
+
 _EVERY: Final = frozenset({"all", "any", "each", "every"})
 # "All cardboard and paperboard boxes": the words before the class.
 _MAX_BETWEEN: Final = 3
 
 
-def classes_named(text: str) -> tuple[Kind, ...]:
+def classes_named(text: str, *, whole: bool = False) -> tuple[Kind, ...]:
     """The classes a sentence speaks of all of ("All containers should be
     empty"): forms with others under them, and boxes. A container only
-    mentioned ("Place all items in the recycling container") is not one."""
+    mentioned ("Place all items in the recycling container") is not one.
+    `whole` leaves out a class other words narrow ("all pizza boxes")."""
     wide = {w for w in _FORMS.values() if w is not None} | {"box"}
     words = _tokens(text)
     named: dict[str, None] = {}
     for at, word in enumerate(words):
         if word not in _EVERY:
             continue
-        for near in words[at + 1 : at + 2 + _MAX_BETWEEN]:
+        between = 0 if whole else _MAX_BETWEEN
+        for near in words[at + 1 : at + 2 + between]:
             if near == "item":
                 break
             if near in wide:
