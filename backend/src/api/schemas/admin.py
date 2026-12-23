@@ -56,6 +56,27 @@ class StepWire(BaseModel):
     quote: str | None
 
 
+class PreviousRuleWire(BaseModel):
+    """The rule as the source's previous batch proposed it."""
+
+    material: str
+    qualifier: str | None
+    quote: str | None
+    accepted_status: str
+    disposition: str
+    steps: list[StepWire]
+    effective_from: date | None
+
+
+class RuleChangeWire(BaseModel):
+    # Null for a rule the previous batch did not have.
+    previous: PreviousRuleWire | None
+    # "name" | "answer" | "effective_from" | "steps" | "quote" |
+    # "flagged" | "link" | "replaces" | "rejected_before" |
+    # "approved_before"
+    differences: list[str]
+
+
 class RuleProposalWire(BaseModel):
     id: str
     material: str
@@ -73,6 +94,8 @@ class RuleProposalWire(BaseModel):
     jev_read: JevReadWire | None
     jev_failures: int
     replaces_rule_id: str | None
+    # Null when unchanged, or when the batch has no `compared_with`.
+    change: RuleChangeWire | None
 
 
 class AliasProposalWire(BaseModel):
@@ -82,6 +105,7 @@ class AliasProposalWire(BaseModel):
     reason: str
     state: str  # "pending" | "jev_rejected" | "rejected" | "approved"
     jev_read: JevReadWire | None
+    changed: bool
 
 
 class ParentProposalWire(BaseModel):
@@ -96,6 +120,16 @@ class CatchAllProposalWire(BaseModel):
     quote: str | None
     source_url: str | None
     state: str  # "pending" | "rejected" | "approved"
+
+
+class ComparedWithWire(BaseModel):
+    """The source's previous batch, which the changes are measured from."""
+
+    id: str
+    started_at: datetime
+    state: str  # "pending" | "approved" | "retired"
+    # Its unapproved rules this batch has no counterpart for.
+    gone: list[PreviousRuleWire]
 
 
 class BatchDetailWire(BaseModel):
@@ -114,6 +148,7 @@ class BatchDetailWire(BaseModel):
     parents: list[ParentProposalWire]
     catch_alls: list[CatchAllProposalWire]
     replaced_rule_ids: list[str]
+    compared_with: ComparedWithWire | None
 
 
 class LiveRuleWire(BaseModel):

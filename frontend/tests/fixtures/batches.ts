@@ -35,6 +35,7 @@ export function makeWireRuleProposal(
     jev_read: null,
     jev_failures: 0,
     replaces_rule_id: null,
+    change: null,
     ...overrides,
   };
 }
@@ -49,6 +50,7 @@ export function makeWireAliasProposal(
     reason: "people call it that",
     state: "pending",
     jev_read: null,
+    changed: false,
     ...overrides,
   };
 }
@@ -72,6 +74,7 @@ export function makeWireBatchDetail(
     parents: [],
     catch_alls: [],
     replaced_rule_ids: [],
+    compared_with: null,
     ...overrides,
   };
 }
@@ -119,6 +122,7 @@ export function makeRuleProposal(
     jevRead: null,
     jevFailures: 0,
     replacesRuleId: null,
+    change: null,
     ...overrides,
   };
 }
@@ -133,6 +137,7 @@ export function makeAliasProposal(
     reason: "people call it that",
     state: "pending",
     jevRead: null,
+    changed: false,
     ...overrides,
   };
 }
@@ -180,6 +185,7 @@ export function makeBatchReview(
     parents: [],
     catchAlls: [],
     replacedRuleIds: [],
+    comparedWith: null,
     ...overrides,
   };
 }

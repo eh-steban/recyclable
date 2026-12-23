@@ -42,6 +42,13 @@ class IngestionRepo(Protocol):
         """Every batch, the latest run first."""
         ...
 
+    def find_previous_batch(
+        self, batch: IngestionBatch, /
+    ) -> IngestionBatch | None:
+        """The latest finished run on the same source started before
+        `batch`; never a correction, which holds one rule."""
+        ...
+
     def find_pending_batches(
         self, source_id: RegisteredSourceId
     ) -> list[IngestionBatch]: ...

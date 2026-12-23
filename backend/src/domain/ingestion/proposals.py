@@ -138,6 +138,18 @@ class RuleProposal:
         )
 
 
+def material_links(rules: Iterable[RuleProposal]) -> dict[str, str]:
+    """The stored material's slug each proposed name is written on (D36).
+
+    One rule's link holds for every rule and alias with that name.
+    """
+    return {
+        r.material: r.material_slug
+        for r in rules
+        if r.material_slug is not None
+    }
+
+
 @dataclass(frozen=True, slots=True)
 class AliasProposal:
     material: str

@@ -11,6 +11,8 @@ type WireBatchSummary = components["schemas"]["BatchSummaryWire"];
 type WireBatchDetail = components["schemas"]["BatchDetailWire"];
 type WireBatchSource = components["schemas"]["BatchSourceWire"];
 type WireRuleProposal = components["schemas"]["RuleProposalWire"];
+type WirePreviousRule = components["schemas"]["PreviousRuleWire"];
+type WireRuleChange = components["schemas"]["RuleChangeWire"];
 type WireAliasProposal = components["schemas"]["AliasProposalWire"];
 type WireParentProposal = components["schemas"]["ParentProposalWire"];
 type WireCatchAllProposal = components["schemas"]["CatchAllProposalWire"];
@@ -70,6 +72,27 @@ interface RuleStep {
   quote: string | null;
 }
 
+/** The rule as the source's previous batch proposed it. */
+export interface PreviousRule {
+  material: string;
+  qualifier: string | null;
+  quote: string | null;
+  acceptedStatus: string;
+  disposition: string;
+  steps: RuleStep[];
+  effectiveFrom: string | null;
+}
+
+export interface RuleChange {
+  /** Null for a rule the previous batch did not have. */
+  previous: PreviousRule | null;
+  /**
+   * 'name' | 'answer' | 'effective_from' | 'steps' | 'quote' | 'flagged' |
+   * 'link' | 'replaces' | 'rejected_before' | 'approved_before'
+   */
+  differences: string[];
+}
+
 export interface RuleProposal {
   id: string;
   material: string;
@@ -89,6 +112,8 @@ export interface RuleProposal {
   jevRead: JevRead | null;
   jevFailures: number;
   replacesRuleId: string | null;
+  /** Null when unchanged, or when the batch has no `comparedWith`. */
+  change: RuleChange | null;
 }
 
 export interface AliasProposal {
@@ -99,6 +124,7 @@ export interface AliasProposal {
   /** 'pending' | 'jev_rejected' | 'rejected' | 'approved' */
   state: string;
   jevRead: JevRead | null;
+  changed: boolean;
 }
 
 export interface ParentProposal {
@@ -114,6 +140,15 @@ export interface CatchAllProposal {
   quote: string | null;
   sourceUrl: string | null;
   state: string;
+}
+
+/** The source's previous batch, which the changes are measured from. */
+export interface ComparedWith {
+  startedAt: string;
+  /** 'pending' | 'approved' | 'retired' */
+  state: string;
+  /** Its unapproved rules this batch has no counterpart for. */
+  gone: PreviousRule[];
 }
 
 export interface BatchReview {
@@ -132,6 +167,8 @@ export interface BatchReview {
   parents: ParentProposal[];
   catchAlls: CatchAllProposal[];
   replacedRuleIds: string[];
+  /** Null when there is no earlier run to compare with. */
+  comparedWith: ComparedWith | null;
 }
 
 export interface LiveRule {
@@ -226,6 +263,10 @@ function translateJevRead(w: WireJevRead | null): JevRead | null {
   };
 }
 
+function translateStep(w: components["schemas"]["StepWire"]): RuleStep {
+  return { statedSupport: w.stated_support, quote: w.quote };
+}
+
 function translateBatchSummary(w: WireBatchSummary): BatchSummary {
   return {
     id: w.id,
@@ -247,6 +288,26 @@ function translateBatchSummary(w: WireBatchSummary): BatchSummary {
   };
 }
 
+function translatePreviousRule(w: WirePreviousRule): PreviousRule {
+  return {
+    material: w.material,
+    qualifier: w.qualifier,
+    quote: w.quote,
+    acceptedStatus: w.accepted_status,
+    disposition: w.disposition,
+    steps: w.steps.map(translateStep),
+    effectiveFrom: w.effective_from,
+  };
+}
+
+function translateRuleChange(w: WireRuleChange | null): RuleChange | null {
+  if (!w) return null;
+  return {
+    previous: w.previous ? translatePreviousRule(w.previous) : null,
+    differences: [...w.differences],
+  };
+}
+
 function translateRuleProposal(w: WireRuleProposal): RuleProposal {
   return {
     id: w.id,
@@ -258,15 +319,13 @@ function translateRuleProposal(w: WireRuleProposal): RuleProposal {
     sourceUrl: w.source_url,
     acceptedStatus: w.accepted_status,
     disposition: w.disposition,
-    steps: w.steps.map((s) => ({
-      statedSupport: s.stated_support,
-      quote: s.quote,
-    })),
+    steps: w.steps.map(translateStep),
     effectiveFrom: w.effective_from,
     state: w.state,
     jevRead: translateJevRead(w.jev_read),
     jevFailures: w.jev_failures,
     replacesRuleId: w.replaces_rule_id,
+    change: translateRuleChange(w.change),
   };
 }
 
@@ -278,6 +337,7 @@ function translateAliasProposal(w: WireAliasProposal): AliasProposal {
     reason: w.reason,
     state: w.state,
     jevRead: translateJevRead(w.jev_read),
+    changed: w.changed,
   };
 }
 
@@ -311,6 +371,13 @@ function translateBatchReview(w: WireBatchDetail): BatchReview {
     parents: w.parents.map(translateParentProposal),
     catchAlls: w.catch_alls.map(translateCatchAllProposal),
     replacedRuleIds: [...w.replaced_rule_ids],
+    comparedWith: w.compared_with
+      ? {
+          startedAt: w.compared_with.started_at,
+          state: w.compared_with.state,
+          gone: w.compared_with.gone.map(translatePreviousRule),
+        }
+      : null,
   };
 }
 

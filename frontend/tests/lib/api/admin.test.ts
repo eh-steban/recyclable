@@ -158,6 +158,58 @@ describe("fetchBatch", () => {
     ]);
   });
 
+  it("translates what changed since the previous batch", async () => {
+    const previous = {
+      material: "tray",
+      qualifier: null,
+      quote: "Trays",
+      accepted_status: "rejected",
+      disposition: "landfill",
+      steps: [{ stated_support: "Rinse it", quote: null }],
+      effective_from: "2027-01-01",
+    };
+    mockGET.mockResolvedValue(
+      ok(
+        makeWireBatchDetail({
+          rules: [
+            makeWireRuleProposal({
+              change: { previous, differences: ["answer"] },
+            }),
+          ],
+          aliases: [makeWireAliasProposal({ changed: true })],
+          compared_with: {
+            id: BATCH_ID,
+            started_at: "2026-12-12T09:00:00Z",
+            state: "retired",
+            gone: [previous],
+          },
+        }),
+      ),
+    );
+
+    const batch = await fetchBatch(BATCH_ID);
+
+    const translated = {
+      material: "tray",
+      qualifier: null,
+      quote: "Trays",
+      acceptedStatus: "rejected",
+      disposition: "landfill",
+      steps: [{ statedSupport: "Rinse it", quote: null }],
+      effectiveFrom: "2027-01-01",
+    };
+    expect(batch?.rules[0].change).toEqual({
+      previous: translated,
+      differences: ["answer"],
+    });
+    expect(batch?.aliases[0].changed).toBe(true);
+    expect(batch?.comparedWith).toEqual({
+      startedAt: "2026-12-12T09:00:00Z",
+      state: "retired",
+      gone: [translated],
+    });
+  });
+
   it("translates dropped rules, aliases, parents and catch-alls", async () => {
     mockGET.mockResolvedValue(
       ok(

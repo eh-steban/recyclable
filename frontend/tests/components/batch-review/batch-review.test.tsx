@@ -649,3 +649,100 @@ describe("BatchReview -- parents and catch-all", () => {
     expect(within(section("Parents")).getByText("None.")).toBeInTheDocument();
   });
 });
+
+describe("BatchReview -- what changed since the previous batch", () => {
+  const previous = {
+    material: "tray",
+    qualifier: "pie",
+    quote: "Pie trays",
+    acceptedStatus: "rejected",
+    disposition: "landfill",
+    steps: [{ statedSupport: "rinse it", quote: "Rinse trays." }],
+    effectiveFrom: null,
+  };
+  const batch = makeBatchReview({
+    rules: [
+      makeRuleProposal({ id: "r1", material: "old jar", state: "failed" }),
+      makeRuleProposal({
+        id: "r2",
+        material: "foil tray",
+        change: { previous, differences: ["name", "answer", "steps"] },
+      }),
+      makeRuleProposal({
+        id: "r3",
+        material: "new cup",
+        change: { previous: null, differences: [] },
+      }),
+    ],
+    aliases: [
+      makeAliasProposal({ id: "a1", alias: "soda can" }),
+      makeAliasProposal({ id: "a2", alias: "pop can", changed: true }),
+    ],
+    comparedWith: {
+      startedAt: "2026-12-12T09:00:00Z",
+      state: "retired",
+      gone: [previous],
+    },
+  });
+
+  it("shows only the changed proposals, each with what it was", () => {
+    render(<BatchReview batch={batch} />);
+
+    expect(screen.queryByText("old jar")).not.toBeInTheDocument();
+    expect(screen.queryByText("soda can")).not.toBeInTheDocument();
+    expect(screen.getByText("pop can")).toBeInTheDocument();
+    const rules = within(section("Rules, changed only"));
+    expect(rules.getByText("Name was: tray (pie)")).toBeInTheDocument();
+    expect(
+      rules.getByText("Answer was: rejected, landfill"),
+    ).toBeInTheDocument();
+    expect(rules.getByText("Steps were: Rinse trays.")).toBeInTheDocument();
+    expect(rules.getByText("New rule")).toBeInTheDocument();
+    expect(
+      within(section("Rules no longer proposed")).getByText("tray (pie)"),
+    ).toBeInTheDocument();
+  });
+
+  it("says what is hidden and that approval covers it", () => {
+    render(<BatchReview batch={batch} />);
+
+    expect(
+      screen.getByText(/2 of 3 rules and 1 of 2 aliases are new or changed/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/1 of them flagged by Jev.*approves them too/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Show everything" }),
+    ).toHaveAttribute("href", `/admin/ingestion/${BATCH_ID}?show=all`);
+  });
+
+  it.each([
+    ["retired", 1],
+    ["approved", 0],
+  ])("warns when the compared run is %s, not approved", (state, warnings) => {
+    const comparedWith = { startedAt: "2026-12-12T09:00:00Z", state, gone: [] };
+    render(<BatchReview batch={{ ...batch, comparedWith }} />);
+
+    expect(screen.queryAllByText(/That run was never approved/)).toHaveLength(
+      warnings,
+    );
+  });
+
+  it("shows every proposal on request", () => {
+    render(<BatchReview batch={batch} showAll />);
+
+    expect(screen.getByText("old jar")).toBeInTheDocument();
+    expect(screen.getByText("soda can")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Show only what changed" }),
+    ).toHaveAttribute("href", `/admin/ingestion/${BATCH_ID}`);
+  });
+
+  it("shows every rule of a batch with no previous one", () => {
+    render(<BatchReview batch={{ ...batch, comparedWith: null }} />);
+
+    expect(screen.getByText("old jar")).toBeInTheDocument();
+    expect(screen.queryByText(/changed since/)).not.toBeInTheDocument();
+  });
+});

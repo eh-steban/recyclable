@@ -351,6 +351,8 @@ export interface components {
       /** State */
       state: string;
       jev_read: components["schemas"]["JevReadWire"] | null;
+      /** Changed */
+      changed: boolean;
     };
     /**
      * AnswerBodyWire
@@ -490,6 +492,7 @@ export interface components {
       catch_alls: components["schemas"]["CatchAllProposalWire"][];
       /** Replaced Rule Ids */
       replaced_rule_ids: string[];
+      compared_with: components["schemas"]["ComparedWithWire"] | null;
     };
     /** BatchListWire */
     BatchListWire: {
@@ -603,6 +606,23 @@ export interface components {
       code: "city_help";
       /** Url */
       url: string;
+    };
+    /**
+     * ComparedWithWire
+     * @description The source's previous batch, which the changes are measured from.
+     */
+    ComparedWithWire: {
+      /** Id */
+      id: string;
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string;
+      /** State */
+      state: string;
+      /** Gone */
+      gone: components["schemas"]["PreviousRuleWire"][];
     };
     /**
      * DateLabel
@@ -916,6 +936,26 @@ export interface components {
       /** Slug */
       slug: string;
     };
+    /**
+     * PreviousRuleWire
+     * @description The rule as the source's previous batch proposed it.
+     */
+    PreviousRuleWire: {
+      /** Material */
+      material: string;
+      /** Qualifier */
+      qualifier: string | null;
+      /** Quote */
+      quote: string | null;
+      /** Accepted Status */
+      accepted_status: string;
+      /** Disposition */
+      disposition: string;
+      /** Steps */
+      steps: components["schemas"]["StepWire"][];
+      /** Effective From */
+      effective_from: string | null;
+    };
     /** ProgramMayDifferNote */
     ProgramMayDifferNote: {
       /**
@@ -956,6 +996,12 @@ export interface components {
       kind: "refusal";
       reason: components["schemas"]["NoEvaluationReason"];
       reading: components["schemas"]["ReadingWire"];
+    };
+    /** RuleChangeWire */
+    RuleChangeWire: {
+      previous: components["schemas"]["PreviousRuleWire"] | null;
+      /** Differences */
+      differences: string[];
     };
     /**
      * RuleCorrectionWire
@@ -1020,6 +1066,7 @@ export interface components {
       jev_failures: number;
       /** Replaces Rule Id */
       replaces_rule_id: string | null;
+      change: components["schemas"]["RuleChangeWire"] | null;
     };
     /**
      * RuleWire

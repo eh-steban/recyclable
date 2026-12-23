@@ -190,11 +190,13 @@ def get_material_page_service(
 def get_read_batches(
     session: Session = Depends(get_db),
     jurisdiction_repo: JurisdictionRepo = Depends(get_jurisdiction_repo),
+    material_repo: MaterialRepo = Depends(get_material_repo),
 ) -> ReadBatches:
     """Provide the ReadBatches application service (admin routes)."""
     return ReadBatches(
         ingestion_repo=PgIngestionRepo(session),
         jurisdiction_repo=jurisdiction_repo,
+        material_repo=material_repo,
     )
 
 

@@ -11,7 +11,7 @@ import dataclasses
 import uuid
 from collections.abc import Generator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import FastAPI
@@ -37,10 +37,12 @@ from src.domain.ingestion.registered_source import (
     RegisteredSourceId,
     SourceLayer,
 )
+from src.domain.knowledge_base.material import MaterialAlias
 from src.domain.knowledge_base.rule import AcceptedStatus, Disposition
 from src.main import create_app
 from tests.utils.builders.knowledge_base import (
     make_jurisdiction,
+    make_material,
     make_source_document,
 )
 from tests.utils.fakes.catch_all_repo import MemCatchAllRepo
@@ -88,14 +90,16 @@ class _Admin:
             for a in self.materials.find_aliases_for(m.id)
         }
 
-    def store(self, proposals: BatchProposals) -> IngestionBatch:
+    def store(
+        self, proposals: BatchProposals, started_at: datetime = _AT
+    ) -> IngestionBatch:
         batch = IngestionBatch.start_from_source(
             id=IngestionBatchId(uuid.uuid4()),
             registered_source_id=self.registered.id,
             model_id="claude-opus-5-5",
             prompt_version="extract_rules_v2",
-            started_at=_AT,
-        ).finish(proposals, _AT)
+            started_at=started_at,
+        ).finish(proposals, started_at)
         self.ingestion.save_batch(batch)
         return batch
 
@@ -125,7 +129,9 @@ def _app_with_fakes(app: FastAPI) -> _Admin:
         catch_all_repo=MemCatchAllRepo(),
     )
     reader = ReadBatches(
-        ingestion_repo=ingestion, jurisdiction_repo=jurisdictions
+        ingestion_repo=ingestion,
+        jurisdiction_repo=jurisdictions,
+        material_repo=materials,
     )
     app.dependency_overrides[get_review_batch] = lambda: review
     app.dependency_overrides[get_read_batches] = lambda: reader
@@ -242,6 +248,74 @@ def test_a_batch_shows_each_rule_qualifier(admin: _Admin) -> None:
         ("bucket", "up to 5 gallons"),
         ("carton", None),
     ]
+
+
+def test_a_batch_marks_what_changed_since_the_previous_run(
+    admin: _Admin,
+) -> None:
+    first = admin.store(BatchProposals(rules=(_rule("carton"), _rule("jar"))))
+    refused = dataclasses.replace(
+        _rule("carton"), accepted_status=AcceptedStatus.REJECTED
+    )
+    second = admin.store(
+        BatchProposals(rules=(refused, _rule("bucket"))),
+        started_at=_AT + timedelta(days=1),
+    )
+
+    body = admin.client.get(f"/admin/batches/{second.id}").json()
+
+    carton, bucket = body["rules"]
+    assert carton["change"]["differences"] == ["answer"]
+    assert carton["change"]["previous"]["accepted_status"] == "accepted"
+    assert bucket["change"] == {"previous": None, "differences": []}
+    assert body["compared_with"]["id"] == str(first.id)
+    assert [r["material"] for r in body["compared_with"]["gone"]] == ["jar"]
+
+
+def test_an_alias_stored_as_an_analogy_is_marked_to_read(
+    admin: _Admin,
+) -> None:
+    alias = AliasProposal("carton", "milk box", "said so")
+    _ = admin.store(BatchProposals(rules=(_rule("carton"),), aliases=(alias,)))
+    material = make_material(canonical_name="carton", slug="carton")
+    admin.materials.save(material)
+    admin.materials.save_alias(
+        MaterialAlias(material_id=material.id, alias="milk box", analogy=True)
+    )
+    again = dataclasses.replace(alias, id=uuid.uuid4())
+    second = admin.store(
+        BatchProposals(rules=(_rule("carton"),), aliases=(again,)),
+        started_at=_AT + timedelta(days=1),
+    )
+
+    body = admin.client.get(f"/admin/batches/{second.id}").json()
+
+    assert [a["changed"] for a in body["aliases"]] == [True]
+
+
+def test_an_unfinished_run_is_not_compared(admin: _Admin) -> None:
+    _ = admin.store(BatchProposals(rules=(_rule("carton"),)))
+    running = IngestionBatch.start_from_source(
+        id=IngestionBatchId(uuid.uuid4()),
+        registered_source_id=admin.registered.id,
+        model_id="claude-opus-5-5",
+        prompt_version="extract_rules_v2",
+        started_at=_AT + timedelta(days=1),
+    )
+    admin.ingestion.save_batch(running)
+
+    body = admin.client.get(f"/admin/batches/{running.id}").json()
+
+    assert body["compared_with"] is None
+
+
+def test_a_first_run_has_nothing_to_compare_with(admin: _Admin) -> None:
+    batch = admin.store(BatchProposals(rules=(_rule("carton"),)))
+
+    body = admin.client.get(f"/admin/batches/{batch.id}").json()
+
+    assert body["compared_with"] is None
+    assert body["rules"][0]["change"] is None
 
 
 def test_a_batch_shows_aliases_parents_and_the_catch_all(

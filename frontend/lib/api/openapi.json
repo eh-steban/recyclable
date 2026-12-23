@@ -1253,6 +1253,10 @@
                 "type": "null"
               }
             ]
+          },
+          "changed": {
+            "type": "boolean",
+            "title": "Changed"
           }
         },
         "type": "object",
@@ -1262,7 +1266,8 @@
           "material",
           "reason",
           "state",
-          "jev_read"
+          "jev_read",
+          "changed"
         ],
         "title": "AliasProposalWire"
       },
@@ -1672,6 +1677,16 @@
             },
             "type": "array",
             "title": "Replaced Rule Ids"
+          },
+          "compared_with": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparedWithWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -1690,7 +1705,8 @@
           "aliases",
           "parents",
           "catch_alls",
-          "replaced_rule_ids"
+          "replaced_rule_ids",
+          "compared_with"
         ],
         "title": "BatchDetailWire"
       },
@@ -2049,6 +2065,39 @@
           "url"
         ],
         "title": "CityHelpNote"
+      },
+      "ComparedWithWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "gone": {
+            "items": {
+              "$ref": "#/components/schemas/PreviousRuleWire"
+            },
+            "type": "array",
+            "title": "Gone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "started_at",
+          "state",
+          "gone"
+        ],
+        "title": "ComparedWithWire",
+        "description": "The source's previous batch, which the changes are measured from."
       },
       "DateLabel": {
         "type": "string",
@@ -2862,6 +2911,75 @@
         ],
         "title": "PlaceWire"
       },
+      "PreviousRuleWire": {
+        "properties": {
+          "material": {
+            "type": "string",
+            "title": "Material"
+          },
+          "qualifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualifier"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "accepted_status": {
+            "type": "string",
+            "title": "Accepted Status"
+          },
+          "disposition": {
+            "type": "string",
+            "title": "Disposition"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepWire"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "effective_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective From"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material",
+          "qualifier",
+          "quote",
+          "accepted_status",
+          "disposition",
+          "steps",
+          "effective_from"
+        ],
+        "title": "PreviousRuleWire",
+        "description": "The rule as the source's previous batch proposed it."
+      },
       "ProgramMayDifferNote": {
         "properties": {
           "code": {
@@ -2955,6 +3073,33 @@
           "reading"
         ],
         "title": "RefusalWire"
+      },
+      "RuleChangeWire": {
+        "properties": {
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviousRuleWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "differences": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Differences"
+          }
+        },
+        "type": "object",
+        "required": [
+          "previous",
+          "differences"
+        ],
+        "title": "RuleChangeWire"
       },
       "RuleCorrectionWire": {
         "properties": {
@@ -3138,6 +3283,16 @@
               }
             ],
             "title": "Replaces Rule Id"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleChangeWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -3156,7 +3311,8 @@
           "state",
           "jev_read",
           "jev_failures",
-          "replaces_rule_id"
+          "replaces_rule_id",
+          "change"
         ],
         "title": "RuleProposalWire"
       },

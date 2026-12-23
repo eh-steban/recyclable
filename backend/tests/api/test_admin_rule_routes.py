@@ -139,7 +139,9 @@ def _app_with_fakes(app: FastAPI, judge: FakeJevJudge) -> _Admin:
         catch_all_repo=MemCatchAllRepo(),
     )
     reader = ReadBatches(
-        ingestion_repo=ingestion, jurisdiction_repo=jurisdictions
+        ingestion_repo=ingestion,
+        jurisdiction_repo=jurisdictions,
+        material_repo=materials,
     )
     change = ChangeRule(
         ingestion_repo=ingestion,

@@ -322,6 +322,25 @@ class PgIngestionRepo:
         ).scalars()
         return [self._to_domain(row) for row in rows]
 
+    def find_previous_batch(
+        self, batch: IngestionBatch, /
+    ) -> IngestionBatch | None:
+        if batch.registered_source_id is None:
+            return None
+        row = self._session.execute(
+            select(IngestionBatchORM)
+            .where(
+                IngestionBatchORM.registered_source_id
+                == batch.registered_source_id.value,
+                IngestionBatchORM.origin == BatchOrigin.SOURCE.value,
+                IngestionBatchORM.run_state == RunState.FINISHED.value,
+                IngestionBatchORM.started_at < batch.started_at,
+            )
+            .order_by(IngestionBatchORM.started_at.desc())
+            .limit(1)
+        ).scalar_one_or_none()
+        return None if row is None else self._to_domain(row)
+
     def find_pending_batches(
         self, source_id: RegisteredSourceId
     ) -> list[IngestionBatch]:

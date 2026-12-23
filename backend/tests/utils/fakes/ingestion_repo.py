@@ -3,6 +3,7 @@
 import uuid
 
 from src.domain.ingestion.proposals import (
+    BatchOrigin,
     BatchState,
     IngestionBatch,
     IngestionBatchId,
@@ -50,6 +51,20 @@ class MemIngestionRepo:
         return sorted(
             self.batches.values(), key=lambda b: b.started_at, reverse=True
         )
+
+    def find_previous_batch(
+        self, batch: IngestionBatch, /
+    ) -> IngestionBatch | None:
+        earlier = [
+            b
+            for b in self.find_batches()
+            if batch.registered_source_id is not None
+            and b.registered_source_id == batch.registered_source_id
+            and b.origin is BatchOrigin.SOURCE
+            and b.run_state is RunState.FINISHED
+            and b.started_at < batch.started_at
+        ]
+        return earlier[0] if earlier else None
 
     def find_pending_batches(
         self, source_id: RegisteredSourceId

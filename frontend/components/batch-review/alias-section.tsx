@@ -11,6 +11,8 @@ interface AliasSectionProps {
   batchState: string;
   /** The batch's approval form, which the analogy checkboxes belong to. */
   approvalForm: string;
+  /** The unchanged aliases are left out, so an empty list says so. */
+  changedOnly: boolean;
   aliases: AliasProposal[];
 }
 
@@ -22,17 +24,24 @@ export function AliasSection({
   batchId,
   batchState,
   approvalForm,
+  changedOnly,
   aliases,
 }: AliasSectionProps) {
   const canApproveAlone = batchState === "approved";
   return (
-    <Section title="Aliases" isEmpty={aliases.length === 0}>
+    <Section
+      title={changedOnly ? "Aliases, changed only" : "Aliases"}
+      isEmpty={aliases.length === 0}
+    >
       <ul>
         {aliases.map((alias) => (
           <li key={alias.id} className="border-b border-gray-200 py-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{alias.alias}</span>
               <span className="text-sm">for {alias.material}</span>
+              {alias.changed && (
+                <span className="text-sm text-amber-800">new or changed</span>
+              )}
               {alias.state === "jev_rejected" ? (
                 <span className="rounded-sm bg-red-100 px-1 text-sm text-red-800">
                   rejected by Jev

@@ -1,6 +1,7 @@
 import type { RuleProposal } from "@/lib/api";
 import { formatDay } from "@/lib/format/dates";
 import { approveRule, rejectRule } from "@/app/admin/ingestion/actions";
+import { ChangeNote } from "./changes";
 import { JevRead } from "./jev-read";
 import { ReviewButton } from "./review-button";
 import { Section, SourceLink } from "./section";
@@ -10,6 +11,8 @@ const UNDECIDED = new Set(["pending", "failed"]);
 interface RuleSectionsProps {
   batchId: string;
   batchPending: boolean;
+  /** The unchanged rules are left out, so an empty list says so. */
+  changedOnly: boolean;
   rules: RuleProposal[];
   dropped: RuleProposal[];
 }
@@ -18,6 +21,7 @@ interface RuleSectionsProps {
 export function RuleSections({
   batchId,
   batchPending,
+  changedOnly,
   rules,
   dropped,
 }: RuleSectionsProps) {
@@ -39,14 +43,20 @@ export function RuleSections({
 
   return (
     <>
-      <Section title="Failed rules" isEmpty={failed.length === 0}>
+      <Section
+        title={changedOnly ? "Failed rules, changed only" : "Failed rules"}
+        isEmpty={failed.length === 0}
+      >
         <ul>
           {failed.map((rule) => (
             <RuleItem key={rule.id} rule={rule} control={controls(rule)} />
           ))}
         </ul>
       </Section>
-      <Section title="Rules" isEmpty={rest.length === 0}>
+      <Section
+        title={changedOnly ? "Rules, changed only" : "Rules"}
+        isEmpty={rest.length === 0}
+      >
         <ul>
           {rest.map((rule) => (
             <RuleItem key={rule.id} rule={rule} control={controls(rule)} />
@@ -94,6 +104,7 @@ export function RuleItem({
         <span className="text-sm text-gray-500">state: {rule.state}</span>
         {control}
       </div>
+      {rule.change && <ChangeNote change={rule.change} />}
       <p className="text-sm text-gray-600">
         Source wording: {rule.sourceWording}
       </p>

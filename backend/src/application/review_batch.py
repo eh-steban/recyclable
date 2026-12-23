@@ -32,6 +32,7 @@ from src.domain.ingestion.proposals import (
     ProposalState,
     RuleProposal,
     RuleProposalState,
+    material_links,
 )
 from src.domain.knowledge_base.catch_all import CatchAllLine
 from src.domain.knowledge_base.catch_all_repo import CatchAllRepo
@@ -87,11 +88,7 @@ class _Materials:
     def __init__(self, repo: MaterialRepo, rules: Iterable[RuleProposal]):
         self._repo = repo
         self._stored = repo.all_materials()
-        self._linked = {
-            r.material: r.material_slug
-            for r in rules
-            if r.material_slug is not None
-        }
+        self._linked = material_links(rules)
         self._made = {}
 
     def _find(self, name: str) -> Material | None:

@@ -5,13 +5,27 @@ import type {
 } from "@/lib/api";
 import { formatInstant } from "@/lib/format/dates";
 import { AliasSection } from "./alias-section";
+import { ChangesBanner, GoneSection } from "./changes";
 import { ApproveBatchForm } from "./approve-batch-form";
 import { RuleSections } from "./rule-sections";
 import { Section, SourceLink } from "./section";
 
-export function BatchReview({ batch }: { batch: BatchReviewValue }) {
+interface BatchReviewProps {
+  batch: BatchReviewValue;
+  showAll?: boolean;
+}
+
+/** Opens on what changed since the source's previous batch, if it has one. */
+export function BatchReview({ batch, showAll = false }: BatchReviewProps) {
   const pending = batch.state === "pending";
   const approvalForm = `approve-batch-${batch.id}`;
+  const changedOnly = batch.comparedWith !== null && !showAll;
+  const rules = changedOnly
+    ? batch.rules.filter((r) => r.change !== null)
+    : batch.rules;
+  const aliases = changedOnly
+    ? batch.aliases.filter((a) => a.changed)
+    : batch.aliases;
   return (
     <article>
       <h1 className="text-xl font-semibold">
@@ -30,6 +44,13 @@ export function BatchReview({ batch }: { batch: BatchReviewValue }) {
           Approval replaces {batch.replacedRuleIds.length} current rule(s).
         </p>
       )}
+      {batch.comparedWith && (
+        <ChangesBanner
+          batch={batch}
+          comparedWith={batch.comparedWith}
+          changedOnly={changedOnly}
+        />
+      )}
       {pending && (
         <div className="mt-3">
           <ApproveBatchForm id={approvalForm} batchId={batch.id} />
@@ -38,15 +59,18 @@ export function BatchReview({ batch }: { batch: BatchReviewValue }) {
       <RuleSections
         batchId={batch.id}
         batchPending={pending}
-        rules={batch.rules}
+        changedOnly={changedOnly}
+        rules={rules}
         dropped={batch.dropped}
       />
       <AliasSection
         batchId={batch.id}
         batchState={batch.state}
         approvalForm={approvalForm}
-        aliases={batch.aliases}
+        changedOnly={changedOnly}
+        aliases={aliases}
       />
+      {batch.comparedWith && <GoneSection rules={batch.comparedWith.gone} />}
       <ParentSection parents={batch.parents} />
       <CatchAllSection catchAlls={batch.catchAlls} />
     </article>

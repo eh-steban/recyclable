@@ -2,7 +2,7 @@
 
 import dataclasses
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy import text
@@ -19,6 +19,7 @@ from src.domain.ingestion.extraction_llm import (
 from src.domain.ingestion.jev import JevAnswer, JevRead
 from src.domain.ingestion.proposals import (
     AliasProposalState,
+    BatchOrigin,
     BatchProposals,
     BatchState,
     IngestionBatch,
@@ -418,3 +419,38 @@ def test_unfinished_runs_are_found_by_their_source(db_session: Session) -> None:
     assert repo.find_unfinished_batches(waiting_source.id) == [waiting]
     assert repo.find_unfinished_batches(resumed_source.id) == [resumed]
     assert repo.find_unfinished_batches(ended_source.id) == []
+
+
+@pytest.mark.integration
+def test_the_previous_batch_is_the_sources_latest_finished_run(
+    db_session: Session,
+) -> None:
+    repo = PgIngestionRepo(db_session)
+    jurisdiction_id = _denver(db_session)
+    source = _register(repo, jurisdiction_id)
+    other = _register(repo, jurisdiction_id)
+
+    def run(registered: RegisteredSource, day: int) -> IngestionBatch:
+        return IngestionBatch.start_from_source(
+            id=repo.next_batch_id(),
+            registered_source_id=registered.id,
+            model_id="claude-opus-5-5",
+            prompt_version="extract_rules_v1",
+            started_at=_STARTED + timedelta(days=day),
+        )
+
+    oldest = run(source, 0).finish(BatchProposals(), _FINISHED)
+    previous = run(source, 1).finish(BatchProposals(), _FINISHED)
+    failed = run(source, 2).fail(_FINISHED)
+    correction = dataclasses.replace(
+        run(source, 3).finish(BatchProposals(), _FINISHED),
+        origin=BatchOrigin.CORRECTION,
+    )
+    elsewhere = run(other, 4).finish(BatchProposals(), _FINISHED)
+    latest = run(source, 5).finish(BatchProposals(), _FINISHED)
+    for batch in (oldest, previous, failed, correction, elsewhere, latest):
+        repo.save_batch(batch)
+    db_session.flush()
+
+    assert repo.find_previous_batch(latest) == previous
+    assert repo.find_previous_batch(oldest) is None

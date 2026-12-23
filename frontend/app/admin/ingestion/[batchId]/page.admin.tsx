@@ -13,10 +13,13 @@ export const metadata: Metadata = {
 
 export default async function AdminBatchPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ batchId: string }>;
+  searchParams: Promise<{ show?: string | string[] }>;
 }) {
   const { batchId } = await params;
+  const { show } = await searchParams;
   const batch = await fetchBatch(batchId);
   if (!batch) {
     notFound();
@@ -29,7 +32,7 @@ export default async function AdminBatchPage({
       >
         All batches
       </Link>
-      <BatchReview batch={batch} />
+      <BatchReview batch={batch} showAll={show === "all"} />
     </main>
   );
 }
