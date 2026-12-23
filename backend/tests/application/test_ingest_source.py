@@ -699,15 +699,18 @@ def test_an_alias_jev_rejects_is_in_the_batch_marked_rejected() -> None:
     def no_to_aliases(state: Mapping[str, str], key: str) -> JevAnswer:
         return no(state, key) if "alias" in state else yes(state, key)
 
+    extraction = denver_page_extraction()
     batch = _Run().ingest(
-        FakeExtractionLLM(denver_page_extraction()),
-        judge=FakeJevJudge(no_to_aliases),
+        FakeExtractionLLM(extraction), judge=FakeJevJudge(no_to_aliases)
     )
 
-    assert batch.aliases
-    assert all(
-        a.state is AliasProposalState.JEV_REJECTED for a in batch.aliases
-    )
+    # The rest are the page's own names, which wait for the owner (D64).
+    guessed = {a.alias for a in extraction.aliases}
+    states = {a.alias: a.state for a in batch.aliases}
+    assert guessed
+    assert {states[alias] for alias in guessed} == {
+        AliasProposalState.JEV_REJECTED
+    }
     assert all(r.state is RuleProposalState.PENDING for r in batch.rules)
 
 

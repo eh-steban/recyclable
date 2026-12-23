@@ -472,7 +472,7 @@ def line_aliases(
     rules: Sequence[RuleProposal], proposed: Sequence[AliasProposal]
 ) -> tuple[AliasProposal, ...]:
     """An alias for each material its line names without what it is made
-    of (D62), read by Jev and the owner as any other. None for a name the
+    of (D62), for the owner to approve. None for a name the
     model proposed, or that fits two of the batch's materials."""
     taken = {tuple(_names(a.alias)) for a in proposed}
     names = {r.material for r in rules}
@@ -674,10 +674,16 @@ class VerificationLoop:
 
         aliases = tuple(
             self._read_alias(alias, proposed.parents, on_wait, on_resume)
-            for alias in (
-                *proposed.aliases,
-                *line_aliases(kept, proposed.aliases),
+            for alias in proposed.aliases
+        )
+        # The page's own word: Jev's read is for the owner to see, and his
+        # doubt does not hold it back (D64).
+        named = tuple(
+            dataclasses.replace(
+                self._read_alias(alias, proposed.parents, on_wait, on_resume),
+                state=AliasProposalState.PENDING,
             )
+            for alias in line_aliases(kept, proposed.aliases)
         )
         return dataclasses.replace(
             proposed,
@@ -685,7 +691,7 @@ class VerificationLoop:
                 passages, sorted(kept, key=lambda r: order[r.id])
             ),
             dropped=tuple(sorted(dropped, key=lambda r: order[r.id])),
-            aliases=aliases,
+            aliases=(*aliases, *named),
             catch_alls=tuple(
                 self._anchor_catch_all(passages, c) for c in proposed.catch_alls
             ),

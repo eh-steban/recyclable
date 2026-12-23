@@ -217,8 +217,8 @@ def belongs(kind: Kind, wider: Kind, *, unsaid: bool = False) -> bool:
 
 # Items that come in several substances: the bare word does not say which.
 _VARIED: Final = frozenset(
-    {"bag", "film", "hanger", "lid", "plate", "straw", "toy", "towel", "tray"}
-    | {"utensil", "wrap", "wrapper"}
+    {"bag", "film", "hanger", "lid", "part", "plate", "straw", "toy", "towel"}
+    | {"tray", "utensil", "wrap", "wrapper"}
 )
 
 

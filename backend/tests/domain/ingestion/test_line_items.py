@@ -100,6 +100,7 @@ def test_an_item_is_named_by_its_own_part_of_the_line(
         # A cup or a straw comes in many substances.
         ("Cups", "plastic cup", None),
         ("Straws", "plastic straw", None),
+        ("Automotive parts", "metal automotive part", None),
         ("Coffee pods", "plastic coffee machine", None),
         ("Books", "book", None),
         ("Glass", "glass", None),

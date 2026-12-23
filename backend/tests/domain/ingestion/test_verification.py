@@ -1182,3 +1182,29 @@ def test_a_line_name_already_proposed_or_shared_is_not_proposed() -> None:
 
     assert line_aliases([paper], [proposed]) == ()
     assert line_aliases([paper, plastic], ()) == ()
+
+
+def test_jevs_doubt_does_not_hold_back_a_name_the_page_itself_uses() -> None:
+    mirror = ExtractedRule(
+        material="glass mirror",
+        source_wording="Mirrors",
+        stated_support="Mirrors",
+        accepted_status=AcceptedStatus.REJECTED,
+        disposition=Disposition.LANDFILL,
+    )
+    guess = ExtractedAlias("glass mirror", "looking glass", "a guess")
+    judge = FakeJevJudge(
+        lambda state, question: (no if "alias" in state else yes)(
+            state, question
+        )
+    )
+
+    proposals = _Run().verify(
+        judge, _extraction(mirror, aliases=(guess,)), page="Mirrors\n"
+    )
+
+    assert {a.alias: a.state for a in proposals.aliases} == {
+        "looking glass": AliasProposalState.JEV_REJECTED,
+        "mirror": AliasProposalState.PENDING,
+    }
+    assert all(a.jev_read is not None for a in proposals.aliases)
