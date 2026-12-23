@@ -273,7 +273,7 @@ def _read(choice: str, probability: float) -> JevRead:
                 probability,
                 {choice: probability, "other": 1 - probability},
             ),
-            "preparation": JevAnswer("yes", 0.97, {"yes": 0.97, "no": 0.03}),
+            "steps_complete": JevAnswer("yes", 0.97, {"yes": 0.97, "no": 0.03}),
         },
     )
 

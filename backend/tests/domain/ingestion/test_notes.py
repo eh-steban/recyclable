@@ -261,3 +261,69 @@ def test_a_note_naming_materials_is_copied_only_into_their_rules() -> None:
 
     assert _step_quotes(_JAR, bottles_only) == [f"{_SIZE}."]
     assert _step_quotes(_CAN, bottles_only) == []
+
+
+# -- where a rule's own steps may come from (D61) -----------------------------
+
+
+def _own_step(page: str, rule: RuleProposal, *notes: ExtractedNote) -> bool:
+    """Whether the rule's one step has a source."""
+    passages = SourcePassages(page)
+    anchored = anchor_rule(passages, rule, notes=anchor_notes(passages, notes))
+    assert anchored is not None
+    return anchored[0].steps[0].quote is not None
+
+
+@pytest.mark.parametrize(
+    ("page", "wording", "step"),
+    [
+        ("Cartons: rinse and flatten", "Cartons", "rinse and flatten"),
+        (
+            "Pizza boxes. Remove any food first.",
+            "Pizza boxes",
+            "remove any food first",
+        ),
+        (
+            "Aluminum foil, clean and balled up",
+            "Aluminum foil",
+            "clean and balled up",
+        ),
+        (
+            "Can I recycle pizza boxes? Yes, non-greasy pizza boxes are"
+            + " recyclable. A small amount of grease is acceptable, but all"
+            + " food should be removed.",
+            "Yes, non-greasy pizza boxes are recyclable.",
+            "all food should be removed",
+        ),
+    ],
+)
+def test_a_step_further_on_in_the_items_line_has_a_source(
+    page: str, wording: str, step: str
+) -> None:
+    assert _own_step(page, _rule(wording.split(",")[0], wording, (step,)))
+
+
+def test_a_step_of_another_items_line_has_no_source() -> None:
+    page = "Cans (no need to rinse)\nCartons (rinse)"
+
+    assert _own_step(page, _rule("carton", "Cartons (rinse)", ("rinse",)))
+    assert not _own_step(
+        page, _rule("can", "Cans (no need to rinse)", ("rinse",))
+    )
+
+
+def test_a_note_that_does_not_reach_the_rule_is_no_source_for_its_step() -> (
+    None
+):
+    note = ExtractedNote(wording=_EMPTY, covers="page")
+    rejected = _rule(
+        "scrap metal", "Scrap metal", (_EMPTY,), AcceptedStatus.REJECTED
+    )
+    lid = dataclasses.replace(
+        _rule("metal lid", "Scrap metal", (_EMPTY,)),
+        qualifier="attached to glass jars",
+    )
+
+    assert _own_step(_PAGE, _rule("glass jar", "Glass jars", (_EMPTY,)), note)
+    assert not _own_step(_PAGE, rejected, note)
+    assert not _own_step(_PAGE, lid, note)

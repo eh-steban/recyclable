@@ -12,7 +12,7 @@ table, or a PDF table drawn without rules).
 """
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Final
@@ -176,6 +176,10 @@ def _longest_gap(lines: list[str]) -> int:
     return longest
 
 
+def _inside(passage: Passage, other: Passage) -> bool:
+    return other.start <= passage.start and passage.end <= other.end
+
+
 class SourcePassages:
     """Every passage of one source, ready to score supports against."""
 
@@ -253,16 +257,45 @@ class SourcePassages:
         part" to a menu's "Recycle & Compost"), so away from the rule's own
         passage it must be on the page nearly word for word.
         """
-        within = [
+        return self._step_quote(step, own, self._candidates, min_ratio)
+
+    def line_quote(
+        self, step: str, own: Passage, min_ratio: float = ANCHOR_MIN_RATIO
+    ) -> str | None:
+        """As `step_quote`, but only from the lines the rule's passage is
+        on: a sentence that goes on about the item, not another item's
+        line."""
+        lines = [
+            line
+            for line in self._lines
+            if line.start < own.end and own.start < line.end
+        ]
+        near = [
             (passage, key)
             for passage, key in self._candidates
-            if own.start <= passage.start and passage.end <= own.end
+            if any(_inside(passage, line) for line in lines)
         ]
+        return self._step_quote(step, own, near, min_ratio)
+
+    def quote_within(
+        self, step: str, own: Passage, min_ratio: float = ANCHOR_MIN_RATIO
+    ) -> str | None:
+        """The part of the passage the step comes from."""
+        return self._step_quote(step, own, (), min_ratio)
+
+    def _step_quote(
+        self,
+        step: str,
+        own: Passage,
+        around: Sequence[tuple[Passage, str]],
+        min_ratio: float,
+    ) -> str | None:
+        within = [c for c in self._candidates if _inside(c[0], own)]
         held = self._holding(step, within)
         if held is not None:
             return held.text
         for candidates, floor in (
-            (self._candidates, WORDING_MIN_RATIO),
+            (around, WORDING_MIN_RATIO),
             (within, min_ratio),
         ):
             found = self._closest(step, candidates)

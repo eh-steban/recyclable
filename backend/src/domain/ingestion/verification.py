@@ -38,7 +38,12 @@ from src.domain.ingestion.jev import (
     JevUnavailable,
 )
 from src.domain.ingestion.line_items import item_words
-from src.domain.ingestion.notes import AnchoredNote, anchor_notes, with_notes
+from src.domain.ingestion.notes import (
+    AnchoredNote,
+    anchor_notes,
+    covering_notes,
+    with_notes,
+)
 from src.domain.ingestion.proposals import (
     AliasProposal,
     AliasProposalState,
@@ -123,20 +128,28 @@ RULE_QUESTIONS: Final[Mapping[str, JevQuestion]] = {
         + " the trash, except an item dangerous to put there (a tank, a light"
         + " bulb): trash is wrong for it.",
     ),
-    "preparation": _yes_no(
-        "Do the passage and the notes support exactly the rule's"
-        + " preparation steps, with what it says may stay on the item and"
-        + " what is not taken?",
-        "they state what the rule lists, or nothing when it lists none",
-        "a step is unsupported, or a stated step is missing",
+    "steps_complete": _yes_no(
+        "Does the rule list every step the quote tells people to take with"
+        + " this item?",
+        "the quote tells them to take no step with it, or the rule lists each"
+        + " one",
+        "the quote tells people to do something to this item, and the rule"
+        + " leaves it out",
+        "Judge only by the quote. A step is something people do to the item"
+        + " before setting it out, such as removing a part or flattening it."
+        + " An instruction written beside one item on a line is for that item"
+        + " alone. How the item is collected, what it is made of, and"
+        + " examples of it are not steps.",
+    ),
+    "steps_supported": _yes_no(
+        "Is each step the rule lists given for this item by the quote or a"
+        + " note?",
+        "each listed step is given for it, or the rule lists no step",
+        "a listed step is given nowhere, or is given for another item",
         _PASSAGE_ONLY
-        + " A step is something people do to the item before setting it"
-        + " out. The rule lists apart from its steps what may stay on the"
-        + " item, and the size or condition past which it is not taken: each"
-        + " is supported when the quote or a note states it. How it is"
-        + " collected, what it is made of, and examples of it"
-        + " are not steps, so a rule for a line stating only those rightly"
-        + " lists none.",
+        + " An instruction written beside one item on a line is for that item"
+        + " alone. A note covers every item the list or page holds unless it"
+        + " names the ones it is for.",
     ),
 }
 
@@ -144,16 +157,20 @@ RULE_QUESTIONS: Final[Mapping[str, JevQuestion]] = {
 def rule_questions(rule: RuleProposal) -> Mapping[str, JevQuestion]:
     """The questions that fit the rule: no passage can support the unknown
     destination of a rejected item. An accepted item goes somewhere, so an
-    unknown one is still asked about, and fails."""
+    unknown one is still asked about, and fails. A rule with no steps has
+    none to support."""
+    unfit: set[str] = set()
     if (
-        rule.disposition is not Disposition.UNKNOWN
-        or rule.accepted_status is not AcceptedStatus.REJECTED
+        rule.disposition is Disposition.UNKNOWN
+        and rule.accepted_status is AcceptedStatus.REJECTED
     ):
-        return RULE_QUESTIONS
+        unfit.add("disposition")
+    if not any(step.kind is StepKind.PREPARE for step in rule.steps):
+        unfit.add("steps_supported")
     return {
         name: question
         for name, question in RULE_QUESTIONS.items()
-        if name != "disposition"
+        if name not in unfit
     }
 
 
@@ -308,19 +325,34 @@ def _anchored_steps(
     steps: Iterable[ProposedStep],
     own: Passage,
     min_ratio: float,
+    covering: Sequence[AnchoredNote] | None = None,
 ) -> tuple[ProposedStep, ...]:
     """Each step with the passage it comes from; steps the model split out
-    of one passage ("flatten and cut") are one step again."""
+    of one passage ("flatten and cut") are one step again.
+
+    With `covering`, a step comes from the item's own line or one of those
+    notes, or has no quote; one quoted already keeps its quote, as a
+    repeat's step has it from the repeat's line.
+    """
     quoted: dict[str, ProposedStep] = {}
     for n, step in enumerate(steps):
-        quote = passages.step_quote(step.stated_support, own, min_ratio)
+        said = step.stated_support
+        if covering is None:
+            quote = passages.step_quote(said, own, min_ratio)
+        elif step.quote is not None:
+            quote = step.quote
+        else:
+            quote = passages.line_quote(said, own, min_ratio) or next(
+                (
+                    note.passage.text
+                    for note in covering
+                    if passages.quote_within(said, note.passage, min_ratio)
+                ),
+                None,
+            )
         key = quote if quote is not None else f"unquoted {n}"
         before = quoted.get(key)
-        support = (
-            step.stated_support
-            if before is None
-            else f"{before.stated_support}; {step.stated_support}"
-        )
+        support = said if before is None else f"{before.stated_support}; {said}"
         quoted[key] = dataclasses.replace(
             step, stated_support=support, quote=quote
         )
@@ -332,17 +364,24 @@ def anchor_rule(
     rule: RuleProposal,
     min_ratio: float = ANCHOR_MIN_RATIO,
     *,
-    notes: Sequence[AnchoredNote] = (),
+    notes: Sequence[AnchoredNote] | None = None,
 ) -> tuple[RuleProposal, Passage] | None:
     """The rule quoted from its passage, steps too, and given the notes
-    covering it (D52); or None if invented."""
+    covering it (D52); or None if invented.
+
+    With `notes`, a step from neither the rule's line nor a note covering
+    it has no quote, so Jev sees nothing that supports it (D61): shown
+    "flatten and cut" as a note, he takes it for the can's own. Without,
+    as for the owner's corrected rule, a step may come from any line.
+    """
     passage = _rule_passage(passages, rule, min_ratio)
     if passage is None:
         return None
     passage = passages.without_class(passage)
-    steps = _anchored_steps(passages, rule.steps, passage, min_ratio)
+    covering = None if notes is None else covering_notes(rule, passage, notes)
+    steps = _anchored_steps(passages, rule.steps, passage, min_ratio, covering)
     anchored = dataclasses.replace(rule, quote=passage.text, steps=steps)
-    return with_notes(anchored, passage, notes), passage
+    return with_notes(anchored, covering or ()), passage
 
 
 def _quotes(
@@ -368,17 +407,32 @@ def line_items(
     return {quote: tuple(materials) for quote, materials in items.items()}
 
 
-def _with_steps_of(rule: RuleProposal, other: RuleProposal) -> RuleProposal:
+def _with_steps_of(
+    passages: SourcePassages, rule: RuleProposal, other: RuleProposal
+) -> RuleProposal:
+    """The rule with the other's steps too, each quoted from the other's
+    line while that line is known."""
     if other.state is RuleProposalState.FAILED:
         return rule
-    said = {s.stated_support for s in rule.steps}
-    quoted = {s.quote for s in rule.steps if s.quote is not None}
+    own = _rule_passage(passages, other, ANCHOR_MIN_RATIO)
+    theirs = (
+        other.steps
+        if own is None
+        else _anchored_steps(passages, other.steps, own, ANCHOR_MIN_RATIO, ())
+    )
+    sourced = {s.stated_support: s for s in theirs if s.quote is not None}
+    mine = tuple(
+        sourced.get(s.stated_support, s) if s.quote is None else s
+        for s in rule.steps
+    )
+    said = {s.stated_support for s in mine}
+    quoted = {s.quote for s in mine if s.quote is not None}
     more = tuple(
         s
-        for s in other.steps
+        for s in theirs
         if s.stated_support not in said and s.quote not in quoted
     )
-    return dataclasses.replace(rule, steps=(*rule.steps, *more))
+    return dataclasses.replace(rule, steps=(*mine, *more))
 
 
 def without_repeats(
@@ -407,7 +461,7 @@ def without_repeats(
             kept.append(rule)
             continue
         better, other = sorted((again, rule), key=rank)
-        kept[kept.index(again)] = _with_steps_of(better, other)
+        kept[kept.index(again)] = _with_steps_of(passages, better, other)
         logger.info("verification: repeated rule material=%r", rule.material)
     return tuple(kept)
 

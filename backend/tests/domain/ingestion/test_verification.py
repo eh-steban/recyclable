@@ -20,6 +20,7 @@ from src.domain.ingestion.jev import JEV_THRESHOLD, JevAnswer, JevUnavailable
 from src.domain.ingestion.proposals import (
     AliasProposalState,
     BatchProposals,
+    ProposedStep,
     RuleProposal,
     RuleProposalState,
 )
@@ -174,10 +175,30 @@ def test_a_rule_close_to_no_passage_is_dropped_outside_the_rules() -> None:
 
 
 def test_a_copied_note_is_anchored_to_the_notes_own_passage() -> None:
-    proposals = _Run().verify(FakeJevJudge(), _extraction(_steel_can()))
+    extraction = _extraction(
+        _steel_can(), notes=(ExtractedNote(_NOTE, covers="Metals"),)
+    )
+
+    proposals = _Run().verify(FakeJevJudge(), extraction)
 
     [step] = _only(proposals.rules).steps
     assert step.quote == _NOTE
+
+
+def test_a_step_borrowed_from_another_line_is_not_shown_as_supported() -> None:
+    """On a line of its own page the words are real, but not about this
+    item: Jev shown them as a note passes the rule (D61)."""
+    judge = FakeJevJudge()
+    page = f"{_PAGE}\nShipping boxes (flatten and cut to 2 ft)"
+    borrowed = replace(_steel_can(), steps=("flatten and cut to 2 ft",))
+
+    batch = _Run().verify(judge, _extraction(borrowed), page)
+
+    [step] = _only(batch.rules).steps
+    assert step.quote is None
+    [call] = judge.calls
+    assert "notes" not in call.state
+    assert "flatten and cut to 2 ft" in call.state["rule"]
 
 
 def _books(wording: str = "Books") -> RuleProposal:
@@ -285,7 +306,7 @@ def test_a_note_reaches_a_rule_extracted_again() -> None:
 # -- Jev's read (AC-06, AC-39, AC-40) -----------------------------------------
 
 
-def test_jev_is_asked_exactly_the_four_rule_questions() -> None:
+def test_jev_is_asked_exactly_the_five_rule_questions() -> None:
     judge = FakeJevJudge()
 
     proposals = _Run().verify(judge, _extraction(_steel_can()))
@@ -294,7 +315,8 @@ def test_jev_is_asked_exactly_the_four_rule_questions() -> None:
         "same_meaning",
         "accepted_status",
         "disposition",
-        "preparation",
+        "steps_complete",
+        "steps_supported",
     }
     [call] = judge.calls
     assert call.questions == tuple(RULE_QUESTIONS)
@@ -308,8 +330,11 @@ def test_jev_is_asked_exactly_the_four_rule_questions() -> None:
 
 def test_jevs_input_holds_the_passage_window_and_no_other_source_text() -> None:
     judge = FakeJevJudge()
+    extraction = _extraction(
+        _steel_can(), notes=(ExtractedNote(_NOTE, covers="Metals"),)
+    )
 
-    _ = _Run().verify(judge, _extraction(_steel_can()))
+    _ = _Run().verify(judge, extraction)
 
     [call] = judge.calls
     source_text = {
@@ -825,8 +850,24 @@ def test_jev_is_not_asked_where_an_item_goes_when_the_rule_names_no_place() -> (
     rule."""
     asked = rule_questions(_mirror(Disposition.UNKNOWN))
 
-    assert set(asked) == {"same_meaning", "accepted_status", "preparation"}
-    assert rule_questions(_mirror(Disposition.LANDFILL)) == RULE_QUESTIONS
+    assert set(asked) == {"same_meaning", "accepted_status", "steps_complete"}
+    assert "disposition" in rule_questions(_mirror(Disposition.LANDFILL))
+
+
+def test_jev_is_not_asked_whether_steps_are_supported_when_there_are_none() -> (
+    None
+):
+    none = _mirror(Disposition.LANDFILL)
+    allowed = ProposedStep("Staples are accepted.", kind=StepKind.ALLOWED)
+    step = ProposedStep("remove the frame")
+
+    def asked(*steps: ProposedStep) -> bool:
+        rule = dataclasses.replace(none, steps=steps)
+        return "steps_supported" in rule_questions(rule)
+
+    assert not asked()
+    assert not asked(allowed)
+    assert asked(allowed, step)
 
 
 def test_a_rule_naming_no_place_passes_on_the_other_three_questions() -> None:
@@ -965,6 +1006,34 @@ def test_a_repeat_leaves_its_steps_to_the_rule_kept() -> None:
     assert [s.quote for s in _only(batch.rules).steps] == ["rinse them out"]
 
 
+@pytest.mark.parametrize("both_say_it", [True, False])
+def test_a_repeats_step_keeps_its_source_on_the_rule_kept(
+    both_say_it: bool,
+) -> None:
+    line = "Bottles, cups and tubs (please remove the caps and rinse well)"
+    steps = ("remove the caps",)
+    general = [
+        dataclasses.replace(_container(material, line), steps=steps)
+        for material in ("plastic bottle", "plastic cup")
+    ]
+    listed = dataclasses.replace(
+        _container("plastic cup", "Plastic cups"),
+        steps=steps if both_say_it else (),
+    )
+
+    batch = _Run().verify(
+        FakeJevJudge(),
+        _extraction(*general, listed),
+        f"{line}\nPlastic cups",
+    )
+
+    [cup] = [r for r in batch.rules if r.material == "plastic cup"]
+    assert cup.quote == "Plastic cups"
+    [step] = cup.steps
+    assert step.quote is not None
+    assert step.quote in line
+
+
 def test_a_rule_extracted_again_as_a_kept_one_is_not_proposed_twice() -> None:
     bottle = _container("plastic bottle", _GENERAL)
     accepted = _container("plastic cup", _GENERAL)
@@ -1084,4 +1153,4 @@ def test_jev_is_still_asked_where_an_accepted_item_of_no_place_goes() -> None:
         _mirror(Disposition.UNKNOWN), accepted_status=AcceptedStatus.ACCEPTED
     )
 
-    assert rule_questions(rule) == RULE_QUESTIONS
+    assert "disposition" in rule_questions(rule)

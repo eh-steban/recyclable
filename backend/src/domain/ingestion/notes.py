@@ -93,23 +93,26 @@ def anchor_notes(
     return tuple(anchored)
 
 
-def with_notes(
+def covering_notes(
     rule: RuleProposal, passage: Passage, notes: Iterable[AnchoredNote]
-) -> RuleProposal:
-    """The rule, its steps followed by each note covering its passage. A
-    rejected rule takes no notes: nothing is prepared for a bin that does
-    not take it. Nor does an item attached to another: the size limit is
-    about loose items."""
+) -> tuple[AnchoredNote, ...]:
+    """The notes covering the rule on its passage. A rejected rule takes
+    none: nothing is prepared for a bin that does not take it. Nor does an
+    item attached to another: the size limit is about loose items."""
     attached = (rule.qualifier or "").casefold().startswith(_ATTACHED)
     if attached or rule.accepted_status is AcceptedStatus.REJECTED:
-        return rule
+        return ()
+    return tuple(n for n in notes if n.covers(passage, rule.material))
+
+
+def with_notes(
+    rule: RuleProposal, covering: Iterable[AnchoredNote]
+) -> RuleProposal:
+    """The rule, its steps followed by each note covering it."""
     steps = list(rule.steps)
     quoted = {step.quote for step in steps}
-    for note in notes:
-        if (
-            note.covers(passage, rule.material)
-            and note.passage.text not in quoted
-        ):
+    for note in covering:
+        if note.passage.text not in quoted:
             steps.append(
                 ProposedStep(note.wording, note.passage.text, note.kind)
             )
