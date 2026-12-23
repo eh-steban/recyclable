@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 import src.infra.db.session as db_session_module
 from src.api.deps import get_read_batches, get_review_batch
+from src.application.propose_owner_alias import ProposeOwnerAlias
 from src.application.read_batches import ReadBatches
 from src.application.review_batch import ReviewBatch
 from src.domain.ingestion.jev import JevAnswer, JevRead
@@ -215,6 +216,30 @@ def test_the_list_names_each_batch_with_its_source_and_counts(
         "parents": 0,
         "catch_alls": 0,
     }
+
+
+def test_the_list_names_the_one_alias_a_demand_batch_proposes(
+    admin: _Admin,
+) -> None:
+    admin.materials.save(make_material(slug="jar", canonical_name="glass jar"))
+    _ = admin.store(BatchProposals(aliases=(AliasProposal("a", "b", "c"),)))
+    owned = ProposeOwnerAlias(
+        material_repo=admin.materials,
+        ingestion_repo=admin.ingestion,
+        clock=lambda: datetime(2026, 12, 23, tzinfo=UTC),
+    ).execute("jar", "jam jar", "a glass jar")
+
+    batches = admin.client.get("/admin/batches").json()["batches"]
+
+    named = {b["id"]: b["proposed_name"] for b in batches}
+    assert named.pop(str(owned.id)) == {
+        "id": str(owned.aliases[0].id),
+        "alias": "jam jar",
+        "material": "glass jar",
+        "reason": "a glass jar",
+        "state": "pending",
+    }
+    assert list(named.values()) == [None]
 
 
 def test_a_batch_lists_failed_rules_first_and_dropped_apart(

@@ -24,6 +24,14 @@ class BatchCountsWire(BaseModel):
     catch_alls: int
 
 
+class ProposedNameWire(BaseModel):
+    id: str
+    alias: str
+    material: str
+    reason: str
+    state: str
+
+
 class BatchSummaryWire(BaseModel):
     id: str
     origin: str  # "source" | "demand"
@@ -34,6 +42,8 @@ class BatchSummaryWire(BaseModel):
     started_at: datetime
     finished_at: datetime | None
     counts: BatchCountsWire
+    # Set only on a demand batch that proposes one alias and nothing else.
+    proposed_name: ProposedNameWire | None
 
 
 class BatchListWire(BaseModel):

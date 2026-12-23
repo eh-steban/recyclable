@@ -99,6 +99,7 @@ export function makeWireBatchSummary(
       parents: 0,
       catch_alls: 0,
     },
+    proposed_name: null,
     ...overrides,
   };
 }
@@ -210,6 +211,7 @@ export function makeBatchSummary(
       parents: 0,
       catchAlls: 0,
     },
+    proposedName: null,
     ...overrides,
   };
 }

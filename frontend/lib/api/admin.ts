@@ -54,6 +54,16 @@ export interface BatchSummary {
   startedAt: string;
   finishedAt: string | null;
   counts: BatchCounts;
+  /** Set only on a demand batch that proposes one alias and nothing else. */
+  proposedName: ProposedName | null;
+}
+
+interface ProposedName {
+  id: string;
+  alias: string;
+  material: string;
+  reason: string;
+  state: string;
 }
 
 interface JevAnswer {
@@ -291,6 +301,7 @@ function translateBatchSummary(w: WireBatchSummary): BatchSummary {
       parents: w.counts.parents,
       catchAlls: w.counts.catch_alls,
     },
+    proposedName: w.proposed_name,
   };
 }
 

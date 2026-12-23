@@ -1803,6 +1803,16 @@
           },
           "counts": {
             "$ref": "#/components/schemas/BatchCountsWire"
+          },
+          "proposed_name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposedNameWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -1815,7 +1825,8 @@
           "model_id",
           "started_at",
           "finished_at",
-          "counts"
+          "counts",
+          "proposed_name"
         ],
         "title": "BatchSummaryWire"
       },
@@ -3000,6 +3011,39 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ProgramMayDifferNote"
+      },
+      "ProposedNameWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "alias": {
+            "type": "string",
+            "title": "Alias"
+          },
+          "material": {
+            "type": "string",
+            "title": "Material"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "alias",
+          "material",
+          "reason",
+          "state"
+        ],
+        "title": "ProposedNameWire"
       },
       "ReadingWire": {
         "properties": {

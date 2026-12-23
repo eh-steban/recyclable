@@ -15,6 +15,7 @@ from src.api.schemas.admin import (
     JevReadWire,
     ParentProposalWire,
     PreviousRuleWire,
+    ProposedNameWire,
     RuleChangeWire,
     RuleProposalWire,
     StepWire,
@@ -23,6 +24,8 @@ from src.application.read_batches import BatchReview
 from src.domain.ingestion.batch_changes import BatchChanges, RuleChange
 from src.domain.ingestion.jev import JevRead
 from src.domain.ingestion.proposals import (
+    BatchOrigin,
+    IngestionBatch,
     ProposedStep,
     RuleProposal,
     RuleProposalState,
@@ -148,6 +151,27 @@ def batch_summary_to_wire(review: BatchReview) -> BatchSummaryWire:
             parents=len(batch.parents),
             catch_alls=len(batch.catch_alls),
         ),
+        proposed_name=_proposed_name(batch),
+    )
+
+
+def _proposed_name(batch: IngestionBatch) -> ProposedNameWire | None:
+    if (
+        batch.origin is not BatchOrigin.DEMAND
+        or len(batch.aliases) != 1
+        or batch.rules
+        or batch.dropped
+        or batch.parents
+        or batch.catch_alls
+    ):
+        return None
+    [alias] = batch.aliases
+    return ProposedNameWire(
+        id=str(alias.id),
+        alias=alias.alias,
+        material=alias.material,
+        reason=alias.reason,
+        state=alias.state.value,
     )
 
 

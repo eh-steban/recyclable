@@ -1,9 +1,62 @@
-import { describe, it, expect } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { approveBatch } from "@/app/admin/ingestion/actions";
 import { BatchList } from "@/components/batch-review";
 import { makeBatchSummary } from "@/tests/fixtures/batches";
 
+vi.mock("@/app/admin/ingestion/actions", () => ({ approveBatch: vi.fn() }));
+
+const NAMED = makeBatchSummary({
+  id: "b7",
+  origin: "demand",
+  source: null,
+  proposedName: {
+    id: "a1",
+    alias: "glass spray bottle",
+    material: "glass bottle",
+    reason: "An empty glass bottle",
+    state: "pending",
+  },
+});
+
 describe("BatchList", () => {
+  beforeEach(() => {
+    vi.mocked(approveBatch).mockReset();
+    vi.mocked(approveBatch).mockResolvedValue({ ok: true });
+  });
+
+  it("names a batch of one name and the material it is for", () => {
+    render(<BatchList batches={[NAMED]} />);
+
+    expect(
+      screen.getByRole("link", { name: "Name: glass spray bottle" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("for glass bottle")).toBeInTheDocument();
+  });
+
+  it("approves a name from its row, unmarked unless ticked", async () => {
+    render(<BatchList batches={[NAMED]} />);
+
+    const approve = screen.getByRole("button", { name: "Approve batch" });
+    await userEvent.click(approve);
+    expect(approveBatch).toHaveBeenLastCalledWith("b7", []);
+
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(approve);
+    expect(approveBatch).toHaveBeenLastCalledWith("b7", ["a1"]);
+  });
+
+  it.each([
+    ["approved", "approved"],
+    ["pending", "rejected"],
+  ])("offers no approval on a %s batch, name %s", (state, name) => {
+    const proposedName = { ...NAMED.proposedName!, state: name };
+    render(<BatchList batches={[{ ...NAMED, state, proposedName }]} />);
+
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("links each batch to its review page", () => {
     render(
       <BatchList

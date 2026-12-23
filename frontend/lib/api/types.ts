@@ -529,6 +529,7 @@ export interface components {
       /** Finished At */
       finished_at: string | null;
       counts: components["schemas"]["BatchCountsWire"];
+      proposed_name: components["schemas"]["ProposedNameWire"] | null;
     };
     /**
      * CandidateApprovalWire
@@ -965,6 +966,19 @@ export interface components {
        * @enum {string}
        */
       code: "program_may_differ";
+    };
+    /** ProposedNameWire */
+    ProposedNameWire: {
+      /** Id */
+      id: string;
+      /** Alias */
+      alias: string;
+      /** Material */
+      material: string;
+      /** Reason */
+      reason: string;
+      /** State */
+      state: string;
     };
     /** ReadingWire */
     ReadingWire: {
