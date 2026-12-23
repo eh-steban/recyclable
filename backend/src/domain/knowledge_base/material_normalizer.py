@@ -130,6 +130,12 @@ class MaterialNormalizerService:
                 if _made_of_another(result, words)
                 else _children_of(result, materials)
             )
+        if isinstance(result, Resolved) and _only_shredded(result):
+            # Programs that take newspapers often refuse the shreds (D63).
+            shreds = tuple(
+                m for m in materials if "shredded" in words_of(m.canonical_name)
+            )
+            result = Uncertain(closest=_closest(shreds, (result.material,)))
         logger.debug("MaterialNormalizer result=%s", type(result).__name__)
         return result
 
@@ -382,6 +388,17 @@ def _ends_an_item(words: tuple[str, ...], name: tuple[str, ...]) -> bool:
         return False
     after = words[start + len(name) :]
     return not after or after[0] in _JOINING | _ASKING | {"recyclable"}
+
+
+def _only_shredded(resolved: Resolved) -> bool:
+    """Whether the item is a shredded paper good that no name covers. Plain
+    paper is left to its rules, which may be on shredded paper."""
+    material = resolved.material
+    return (
+        "shredded" in resolved.leftover
+        and material.made_of == "paper"
+        and not _is_substance(material.canonical_name)
+    )
 
 
 def _made_of_another(resolved: Resolved, words: tuple[str, ...]) -> bool:

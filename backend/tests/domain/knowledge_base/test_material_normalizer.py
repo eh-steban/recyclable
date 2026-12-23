@@ -623,6 +623,33 @@ def test_a_magazine_is_always_paper(query: str) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "query", ["shredded newspaper", "greasy shredded office paper"]
+)
+def test_a_shredded_paper_good_is_never_answered_as_the_whole_one(
+    query: str,
+) -> None:
+    shredded, *others = _placed(
+        "shredded paper", "paper newspaper", "office paper"
+    )
+    svc = _words_service(rows=[], materials=[shredded, *others])
+
+    result = svc.normalize(query, _PLACE)
+
+    assert isinstance(result, Uncertain)
+    assert result.closest[0] == shredded
+    assert svc.normalize("shredded paper", _PLACE) == Resolved(shredded)
+
+
+def test_plain_paper_keeps_the_word_shredded_for_its_rules() -> None:
+    [paper] = _placed("paper")
+    svc = _words_service(rows=[], materials=[paper])
+
+    assert svc.normalize("shredded paper", _PLACE) == Resolved(
+        paper, None, ("shredded",)
+    )
+
+
 def test_an_item_for_newspapers_is_no_newspaper() -> None:
     newspaper, bag = _placed("paper newspaper", "plastic bag")
     svc = _words_service(rows=[], materials=[newspaper, bag])

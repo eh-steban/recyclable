@@ -483,7 +483,7 @@ def line_aliases(
             continue
         if any(m != rule.material and kind_of(m).form == name for m in names):
             continue
-        reason = f'The source lists it as "{name}", with no word on substance.'
+        reason = f'The line on the page calls this item "{name}".'
         _ = found.setdefault(
             rule.material, AliasProposal(rule.material, name, reason)
         )
