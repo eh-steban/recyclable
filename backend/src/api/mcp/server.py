@@ -62,6 +62,8 @@ _DESCRIPTION = (
     " for a vague item; the candidate places for a ZIP spanning several;"
     " the closest known items for one not found; or a refusal with its"
     " reason. Each carries how the item was read. Codes only, no prose."
+    " One item per call: for a thing whose parts differ, such as a glass jar"
+    " with a metal lid, call once for each part."
 )
 
 

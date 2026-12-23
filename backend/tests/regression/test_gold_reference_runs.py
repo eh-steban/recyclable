@@ -86,9 +86,9 @@ def test_always_refuse_run_matches_its_recorded_results(
     assert report.false_refusal_rate == Rate(44, 44)
     assert len(report.reading_missed_ids) == 53 - 5
     assert _filled_cells(report) == {
-        ("accepted", "refused"): 20,
+        ("accepted", "refused"): 25,
         ("rejected", "refused"): 13,
-        ("conditional", "refused"): 11,
+        ("conditional", "refused"): 6,
         ("refusal", "refused"): 9,
     }
     assert len(report.tiers.blocking) == 0
@@ -101,9 +101,9 @@ def test_always_accept_run_matches_its_recorded_results(
 ) -> None:
     report = _run(real_gold_set, always_accept)
 
-    assert (report.correct, report.total) == (20, 53)
+    assert (report.correct, report.total) == (25, 53)
     assert _gates(report) == {
-        "correctness": (20, 53, False),
+        "correctness": (25, 53, False),
         "cited": (44, 53, False),
         "every source": (14, 14, True),
         "refusal": (0, 9, False),
@@ -112,11 +112,11 @@ def test_always_accept_run_matches_its_recorded_results(
     assert report.false_refusal_rate == Rate(0, 44)
     assert report.reading_missed_ids == ()
     assert _filled_cells(report) == {
-        ("accepted", "accepted"): 20,
+        ("accepted", "accepted"): 25,
         ("rejected", "accepted"): 13,
-        ("conditional", "accepted"): 11,
+        ("conditional", "accepted"): 6,
         ("refusal", "accepted"): 9,
     }
     assert len(report.tiers.blocking) == 22
-    assert len(report.tiers.major) == 11
+    assert len(report.tiers.major) == 6
     assert len(report.tiers.measured) == 0
