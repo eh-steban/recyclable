@@ -49,8 +49,10 @@ _SUBSTANCES: Final[Mapping[str, str | None]] = {
 }
 
 # Items made of one thing only, whether or not a name says so. The owner
-# settled that a magazine is paper, never a weapon's (D63).
+# settled that a magazine is paper, never a weapon's (D63); bubble wrap is
+# sold as plastic, and paper kinds say so (D76).
 ALWAYS_MADE_OF: Final[Mapping[str, str]] = {
+    "bubble wrap": "plastic",
     "magazine": "paper",
     "newspaper": "paper",
 }
@@ -222,10 +224,30 @@ _VARIED: Final = frozenset(
 )
 
 
+# Names that say one sort of thing, though a word in them varies or is a
+# kind with others.
+_ONE_SORT: Final = frozenset(
+    {"chip bag", "christmas light", "garden hose", "shrink wrap"}
+    | {"spray bottle", "tangling item"}
+)
+
+
 def varies(form: str) -> bool:
     """Whether the form alone leaves open what the item is made of: a cup
     may be paper or plastic, a magazine is paper."""
+    if form in _ONE_SORT:
+        return False
     return form.split()[-1] in _VARIED or bool(_sorts(form) & _FORMS.keys())
+
+
+def is_item_word(word: str) -> bool:
+    """Whether the word alone names a sort of item: a bag, a lid, a box."""
+    return word in _FORMS or word in _VARIED
+
+
+def is_container(word: str) -> bool:
+    """Whether the word is a kind of container: a jar, a clamshell."""
+    return "container" in _path(word, _FORMS)[1:]
 
 
 _EVERY: Final = frozenset({"all", "any", "each", "every"})

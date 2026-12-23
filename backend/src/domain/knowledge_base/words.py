@@ -3,8 +3,12 @@
 import re
 from collections.abc import Iterable
 from difflib import SequenceMatcher
+from typing import Final
 
 _WORD = re.compile(r"[^\W_]+")
+
+# A word right after one of these is negated (D74).
+NEGATIONS: Final = frozenset({"non", "not", "no"})
 
 # How alike a misspelled word and a name's word must be for the name to
 # cover it: "piza" and "pizza" are, "greasy" and "glass" are not.

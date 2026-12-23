@@ -10,6 +10,7 @@ from src.domain.knowledge_base.taxonomy import (
     kind_of,
     same_substance,
     singular,
+    varies,
 )
 
 
@@ -127,3 +128,23 @@ def test_the_category_is_the_widest_substance(
     name: str, category: MaterialCategory
 ) -> None:
     assert kind_of(name).category is category
+
+
+@pytest.mark.parametrize(
+    ("form", "expected"),
+    [
+        ("bag", True),
+        ("cup", True),
+        ("coffee cup", True),
+        ("automotive part", True),
+        ("chip bag", False),
+        ("spray bottle", False),
+        ("shopping bag", True),
+        ("takeout container", True),
+        ("magazine", False),
+    ],
+)
+def test_a_form_that_leaves_the_item_open_varies(
+    form: str, expected: bool
+) -> None:
+    assert varies(form) is expected

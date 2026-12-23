@@ -22,7 +22,10 @@ from src.domain.knowledge_base.jurisdiction import (
 )
 from src.domain.knowledge_base.jurisdiction_repo import JurisdictionRepo
 from src.domain.knowledge_base.material import Material
-from src.domain.knowledge_base.material_normalizer import MaterialNormalizer
+from src.domain.knowledge_base.material_normalizer import (
+    AMBIGUOUS_CAP,
+    MaterialNormalizer,
+)
 from src.domain.knowledge_base.normalization_result import (
     Ambiguous,
     NormalizationResult,
@@ -70,6 +73,7 @@ from src.domain.retrieval.qualifiers import (
     checked_words,
     negated_words,
     pick_rules,
+    picks_line,
     read_words,
 )
 from src.domain.retrieval.unserved_request import (
@@ -424,14 +428,24 @@ class _Reader:
             )
         )
         picks: dict[Layer, _Pick] = {
-            layer: pick_rules(
-                self._rules[layer], (*words.qualifiers, *_analogy_of(r))
+            layer: self._named_line(
+                pick_rules(
+                    self._rules[layer], (*words.qualifiers, *_analogy_of(r))
+                ),
+                r.material,
             )
             for layer, r in self._resolved.items()
         }
         return ItemLookup(
             reading, self._outcome(picks, notes, words.qualifiers)
         )
+
+    def _named_line(self, pick: _Pick, material: Material) -> _Pick:
+        """The line the item's own words name, when a matched alias took
+        them ("cereal box" for a paperboard box)."""
+        if isinstance(pick, tuple):
+            return pick
+        return picks_line(pick, self._item, material) or pick
 
     def _outcome(
         self,
@@ -445,16 +459,21 @@ class _Reader:
         if self._vague:
             # The candidates come from one layer (D56).
             layer = self._vague[0][0].layer
-            return Candidates(
-                place=self._place,
-                candidates=tuple(
-                    candidate
-                    for material, rules in self._candidate_rules
-                    for candidate in self._candidate_lines(
-                        material, rules, layer, picks, notes, qualifiers
-                    )
-                ),
+            candidates = tuple(
+                candidate
+                for material, rules in self._candidate_rules
+                for candidate in self._candidate_lines(
+                    material, rules, layer, picks, notes, qualifiers
+                )
             )
+            asked = Candidates(place=self._place, candidates=candidates)
+            # A full list may be cut short, and a second vague layer's
+            # rules are in no candidate, so neither settles on one answer.
+            whole = (
+                len(self._vague) == 1
+                and len(self._candidate_rules) < AMBIGUOUS_CAP
+            )
+            return (_same_answer(candidates) if whole else None) or asked
         for layer, pick in picks.items():
             if isinstance(pick, tuple):
                 continue
@@ -551,6 +570,32 @@ class _Reader:
             answer,
             notes=(*answer.notes, *notes, Note(NoteCode.HAULER_MAY_DIFFER)),
         )
+
+
+def _same_answer(candidates: Sequence[Candidate]) -> LayeredAnswer | None:
+    """The one answer every candidate gives, word for word, so there is
+    nothing to ask; None when any part but the material differs, or when a
+    candidate holds only under its qualifier."""
+    if any(c.qualifier is not None for c in candidates):
+        return None
+    answers = [c.outcome for c in candidates]
+    first = answers[0] if answers else None
+    if not isinstance(first, LayeredAnswer):
+        return None
+
+    def said(answer: LayeredAnswer) -> LayeredAnswer:
+        return dataclasses.replace(
+            answer,
+            layers=tuple(
+                dataclasses.replace(s, material=first.layers[0].material)
+                for s in answer.layers
+            ),
+        )
+
+    same = all(
+        isinstance(a, LayeredAnswer) and said(a) == said(first) for a in answers
+    )
+    return first if same else None
 
 
 def _lines(pick: _Pick) -> list[tuple[str | None, tuple[Rule, ...]]]:

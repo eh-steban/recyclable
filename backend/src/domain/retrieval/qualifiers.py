@@ -9,21 +9,30 @@ qualifier, quote or preparation steps.
 """
 
 import itertools
+import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
 from src.domain.knowledge_base.material import Material, MaterialAlias
 from src.domain.knowledge_base.rule import Rule
-from src.domain.knowledge_base.words import words_of
+from src.domain.knowledge_base.taxonomy import singular
+from src.domain.knowledge_base.words import NEGATIONS, words_of
 
 # Function words, never checked as qualifiers or noted as unrecognized.
 QUALIFIER_STOPWORDS: Final = frozenset(
     {"a", "an", "the", "and", "or", "of", "for", "with", "my", "in", "on", "to"}
 )
 
-# A qualifier right after one of these is negated and picks no rule (D74).
-NEGATIONS: Final = frozenset({"non", "not", "no"})
+# A qualifier with one of these names what its line leaves out.
+_EXCLUDING: Final = NEGATIONS | {"except", "excluding", "other", "without"}
+
+# What parts a qualifier's choices, unless words link them all to one
+# thing: "attached to bottle or jar" is not the choice "jar".
+_LISTED: Final = re.compile(r",|\bor\b", re.IGNORECASE)
+_LINKING: Final = frozenset(
+    {"for", "from", "in", "of", "on", "than", "to", "with"}
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +106,47 @@ def read_words(
         if not any(names_word(rule, word) for rule in rules):
             uncovered.append(word)
     return WordReading(tuple(qualifiers), tuple(uncovered), tuple(unrecognized))
+
+
+def picks_line(
+    lines: Mapping[str, tuple[Rule, ...]], item: str, material: Material
+) -> tuple[Rule, ...] | None:
+    """The one line whose qualifier the item names: a "cereal box" is the
+    paperboard box "cereal or cracker". One of the qualifier's choices must
+    be said whole, in more than the material's own words: a "paper clip" is
+    not "attached to paper", nor a "pet food box" one for "frozen food".
+
+    None when that leaves no line or several, when the lines differ on what
+    to do, so no word picks between yes and no (D72, D76), or when a
+    qualifier says what a line is not.
+    """
+    if any(_EXCLUDING.intersection(words_of(q)) for q in lines):
+        return None
+    every = [rule for rules in lines.values() for rule in rules]
+    if len({(r.accepted_status, r.disposition) for r in every}) > 1:
+        return None
+    negated = negated_words(item)
+    said = _stems(w for w in words_of(item) if w not in negated)
+    own = _stems(words_of(material.canonical_name))
+    named = [
+        rules
+        for qualifier, rules in lines.items()
+        if any(c <= said and not c <= own for c in _choices(qualifier))
+    ]
+    return named[0] if len(named) == 1 else None
+
+
+def _stems(words: Iterable[str]) -> set[str]:
+    return {singular(w) for w in words if w not in QUALIFIER_STOPWORDS}
+
+
+def _choices(qualifier: str) -> list[set[str]]:
+    """What a qualifier lists: "cereal or cracker" is two choices. A size
+    ("2 inches or larger") is one, as are choices one word links."""
+    linked = _LINKING.intersection(words_of(qualifier))
+    if linked or any(c.isdigit() for c in qualifier):
+        return [_stems(words_of(qualifier))]
+    return [_stems(words_of(p)) for p in _LISTED.split(qualifier)]
 
 
 def pick_rules(

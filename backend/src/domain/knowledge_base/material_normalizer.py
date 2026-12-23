@@ -10,6 +10,7 @@ text holds ("straw" for a paper straw) is only ever offered as closest:
 the form does not say what the item is made of (D62).
 """
 
+import itertools
 import logging
 from collections.abc import Sequence
 from typing import Protocol
@@ -29,11 +30,13 @@ from src.domain.knowledge_base.normalization_result import (
 )
 from src.domain.knowledge_base.taxonomy import (
     ALWAYS_MADE_OF,
+    is_container,
+    is_item_word,
     kind_of,
     same_substance,
     singular,
 )
-from src.domain.knowledge_base.words import uncovered_words, words_of
+from src.domain.knowledge_base.words import NEGATIONS, uncovered_words, words_of
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +48,7 @@ TRIGRAM_SIMILARITY_THRESHOLD: float = 0.6
 TRIGRAM_SIMILARITY_GAP: float = 0.15
 
 # Maximum number of Ambiguous candidates, or closest materials, to surface.
-_AMBIGUOUS_CAP = 5
+AMBIGUOUS_CAP = 5
 
 
 # ---------------------------------------------------------------------------
@@ -128,6 +131,7 @@ class MaterialNormalizerService:
             result = (
                 Uncertain(closest=(result.material,))
                 if _made_of_another(result, words)
+                or _names_another_item(result, words)
                 else _children_of(result, materials)
             )
         if isinstance(result, Resolved) and _only_shredded(result):
@@ -148,6 +152,11 @@ class MaterialNormalizerService:
         names: list[tuple[Material, MaterialAlias | None, tuple[str, ...]]] = [
             (m, None, words_of(m.canonical_name)) for m in materials
         ]
+        names += [
+            (m, None, short)
+            for m in materials
+            if (short := _short_name(m.canonical_name)) is not None
+        ]
         # "Magazine" is the whole name of a paper magazine (D63).
         names += [
             (m, None, words_of(m.form))
@@ -162,7 +171,7 @@ class MaterialNormalizerService:
             if a.material_id in by_id
         ]
         longest = 0
-        found: dict[MaterialId, Resolved] = {}
+        found: dict[MaterialId, tuple[int, Resolved]] = {}
         for material, alias, name in names:
             start = _span(words, name)
             if start is None or len(name) < longest:
@@ -171,11 +180,13 @@ class MaterialNormalizerService:
                 longest, found = len(name), {}
             leftover = words[:start] + words[start + len(name) :]
             _ = found.setdefault(
-                material.id, Resolved(material, alias, leftover)
+                material.id, (start, Resolved(material, alias, leftover))
             )
         if not found:
             return 0, None
-        return longest, _one_or_several(tuple(found.values()))
+        return longest, _one_or_several(
+            _most_telling(tuple(found.values()), words)
+        )
 
     def _similar(
         self,
@@ -194,7 +205,7 @@ class MaterialNormalizerService:
         )
         closest = (
             self._material_lookup.find_by_id(mat_id)
-            for mat_id, _ in per_material_scores[:_AMBIGUOUS_CAP]
+            for mat_id, _ in per_material_scores[:AMBIGUOUS_CAP]
         )
         return Uncertain(closest=tuple(m for m in closest if m is not None))
 
@@ -236,7 +247,7 @@ class MaterialNormalizerService:
         # data-integrity anomaly; log at ERROR on both resolution paths so
         # it surfaces in production monitoring.
         candidates: list[Material] = []
-        for mat_id, _ in per_material_scores[:_AMBIGUOUS_CAP]:
+        for mat_id, _ in per_material_scores[:AMBIGUOUS_CAP]:
             mat = self._material_lookup.find_by_id(mat_id)
             if mat is None:
                 logger.error(
@@ -313,10 +324,70 @@ def _span(words: tuple[str, ...], name: tuple[str, ...]) -> int | None:
     return None
 
 
+def _most_telling(
+    matched: tuple[tuple[int, Resolved], ...], words: tuple[str, ...]
+) -> tuple[Resolved, ...]:
+    """The matches less those another one says better on the same words. In
+    order: a material's own name beats an alias of one the words do not
+    spell, a child beats the parent sharing its alias, and of two sharing
+    an alias the one the words spell wins ("plastic water bottle", a
+    plastic bottle). Each step keeps at least one."""
+
+    def own(start: int, r: Resolved) -> bool:
+        return _span(words, words_of(r.material.canonical_name)) == start
+
+    def spelled(start: int, r: Resolved) -> bool:
+        return _said_at(words, start, _matched_name(r)).issuperset(
+            singular(w) for w in words_of(r.material.canonical_name)
+        )
+
+    owned = {start for start, r in matched if own(start, r)}
+    left = [
+        (start, r)
+        for start, r in matched
+        if start not in owned or own(start, r) or spelled(start, r)
+    ]
+    parents = {
+        (start, r.material.parent_id)
+        for start, r in left
+        if r.material.parent_id is not None
+    }
+    left = [(s, r) for s, r in left if (s, r.material.id) not in parents]
+    told = {start for start, r in left if spelled(start, r)}
+    return tuple(
+        r for start, r in left if start not in told or spelled(start, r)
+    )
+
+
+def _said_at(words: tuple[str, ...], start: int, name: str) -> set[str]:
+    """The matched words and those said of them: the ones before, back to a
+    word that starts another phrase, less any that is negated. "Plastic or
+    metal" says both."""
+    ends = [i for i, w in enumerate(words[:start]) if w in _JOINING - _BOTH]
+    first = ends[-1] + 1 if ends else 0
+    # A match by a shortened name spans fewer words than the full name.
+    stop = min(start + len(words_of(name)), len(words))
+    return {
+        singular(words[i])
+        for i in range(first, stop)
+        if (i == 0 or words[i - 1] not in NEGATIONS)
+        and words[i + 1 : i + 2] != ("free",)
+    }
+
+
+def _short_name(name: str) -> tuple[str, ...] | None:
+    """The name less a last word that adds nothing: a "plastic clamshell
+    container" is a plastic clamshell. None when the word does add."""
+    words = words_of(name)
+    if len(words) > 1 and words[-1] == "container" and is_container(words[-2]):
+        return words[:-1]
+    return None
+
+
 def _one_or_several(matched: tuple[Resolved, ...]) -> NormalizationResult:
     if len(matched) == 1:
         return matched[0]
-    matched = matched[:_AMBIGUOUS_CAP]
+    matched = matched[:AMBIGUOUS_CAP]
     return Ambiguous(
         candidates=tuple(r.material for r in matched),
         leftover=tuple(
@@ -369,11 +440,25 @@ def _closest(
     first: tuple[Material, ...], others: tuple[Material, ...]
 ) -> tuple[Material, ...]:
     rest = tuple(m for m in others if m not in first)
-    return (*first, *rest)[:_AMBIGUOUS_CAP]
+    return (*first, *rest)[:AMBIGUOUS_CAP]
 
 
 # In "is paper something I can recycle", "can" is no container.
 _ASKING = frozenset({"i", "we", "you", "they", "it", "that", "be", "is"})
+
+_BOTH = frozenset({"and", "or"})
+
+# After these, a name is what another item holds: "vase in newspaper".
+_HOLDING = frozenset({"in", "with"})
+
+# Often a part of another item ("a mailer made of bubble wrap"), so only
+# these words may come before it.
+_OFTEN_A_PART = frozenset({"bubble wrap"})
+_BEFORE_IT = _ASKING | frozenset(
+    {"a", "about", "are", "can", "clean", "do", "does", "how", "in", "my"}
+    | {"of", "old", "or", "plastic", "put", "recycle", "should", "some"}
+    | {"the", "this", "throw", "to", "used", "what", "with"}
+)
 
 # Words that end what is said of an item: "a metal lid on a jar" says
 # nothing of what the jar is made of.
@@ -423,6 +508,33 @@ def _made_of_another(resolved: Resolved, words: tuple[str, ...]) -> bool:
     return said is not None and not same_substance(said, made_of)
 
 
+def _names_another_item(resolved: Resolved, words: tuple[str, ...]) -> bool:
+    """Whether the words name another item that holds or is made with the
+    matched one: a "newspaper bag", an "envelope with bubble wrap". Asked
+    only of the names matched without what they are made of; any other word
+    is noted (D28)."""
+    matched = _matched_name(resolved)
+    bare = kind_of(matched).form
+    if bare not in ALWAYS_MADE_OF:
+        return False
+    name = words_of(bare)
+    start = _span(words, name)
+    if start is None:
+        return False
+    after = words[start + len(name) :]
+    if after and is_item_word(singular(after[0])):
+        # "Newspaper can be recycled" names no can.
+        verb = not after[1:] or after[1] in _ASKING | {"go"}
+        return not (after[0] == "can" and verb)
+    if bare in _OFTEN_A_PART:
+        return not _BEFORE_IT.issuperset(words[:start])
+    # "What do I do with bubble wrap" names nothing else.
+    return any(
+        w in _HOLDING and before != "do"
+        for before, w in itertools.pairwise(words[:start])
+    )
+
+
 def _children_of(
     resolved: Resolved, materials: Sequence[Material]
 ) -> NormalizationResult:
@@ -433,7 +545,7 @@ def _children_of(
     )
     if len(children) > 1:
         return Ambiguous(
-            candidates=children[:_AMBIGUOUS_CAP], leftover=resolved.leftover
+            candidates=children[:AMBIGUOUS_CAP], leftover=resolved.leftover
         )
     if children:
         return Resolved(children[0], resolved.alias, resolved.leftover)

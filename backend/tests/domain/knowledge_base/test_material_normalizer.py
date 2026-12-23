@@ -660,6 +660,176 @@ def test_an_item_for_newspapers_is_no_newspaper() -> None:
     assert set(result.closest) == {newspaper, bag}
 
 
+def test_an_item_a_plain_newspaper_goes_in_is_no_newspaper() -> None:
+    newspaper = _mat(_MAT_A_ID, "newspaper")
+    paper = _mat(_MAT_B_ID, "paper")
+    alias = MaterialAlias(paper.id, "newspaper")
+    svc = _words_service(
+        rows=[], materials=[newspaper, paper], aliases=(alias,)
+    )
+
+    assert svc.normalize("newspaper bag", _PLACE) == Uncertain(
+        closest=(newspaper,)
+    )
+    assert svc.normalize("newspaper in a bag", _PLACE) == Resolved(
+        newspaper, None, ("in", "a", "bag")
+    )
+
+
+def test_a_materials_own_name_beats_the_same_words_as_an_alias() -> None:
+    jar, bottle = _placed("glass jar", "glass bottle")
+    alias = MaterialAlias(bottle.id, "glass jar")
+    svc = _words_service(rows=[], materials=[bottle, jar], aliases=(alias,))
+
+    assert svc.normalize("glass jars", _PLACE) == Resolved(jar)
+
+
+def test_two_items_named_apart_are_both_offered() -> None:
+    jar, lid, bottle = _placed("glass jar", "metal lid", "glass bottle")
+    alias = MaterialAlias(bottle.id, "glass jar")
+    svc = _words_service(
+        rows=[], materials=[bottle, jar, lid], aliases=(alias,)
+    )
+
+    result = svc.normalize("glass jar with metal lid", _PLACE)
+
+    assert isinstance(result, Ambiguous)
+    assert set(result.candidates) == {jar, lid}
+
+
+def test_a_child_beats_the_parent_sharing_its_alias() -> None:
+    [metal] = _placed("metal can")
+    steel = dataclasses.replace(_placed("steel can")[0], parent_id=metal.id)
+    aliases = tuple(MaterialAlias(m.id, "soup can") for m in (metal, steel))
+    svc = _words_service(rows=[], materials=[metal, steel], aliases=aliases)
+
+    assert svc.normalize("soup can", _PLACE) == Resolved(steel, aliases[1])
+    # The words spell the parent, and the child still answers for it.
+    assert svc.normalize("metal soup can", _PLACE) == Resolved(
+        steel, aliases[1], ("metal",)
+    )
+
+
+def test_of_two_sharing_an_alias_the_one_the_words_spell_is_matched() -> None:
+    bottle, mixed = _placed("plastic bottle", "clear PET bottle, jar and lid")
+    aliases = tuple(
+        MaterialAlias(m.id, "water bottle") for m in (bottle, mixed)
+    )
+    svc = _words_service(rows=[], materials=[mixed, bottle], aliases=aliases)
+
+    spelled = svc.normalize("plastic water bottle", _PLACE)
+    vague = svc.normalize("water bottle", _PLACE)
+
+    assert spelled == Resolved(bottle, aliases[0], ("plastic",))
+    assert isinstance(vague, Ambiguous)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "water bottle with metal cap",
+        "water bottle with plastic cap",
+        "metal cap on a water bottle",
+        "non plastic water bottle",
+        "water bottle, not plastic",
+        "plastic or metal water bottle",
+        "metal and plastic water bottle",
+        "plastic-free water bottle",
+    ],
+)
+def test_a_substance_not_said_of_the_item_picks_no_material(
+    query: str,
+) -> None:
+    bottles = _placed("plastic bottle", "metal bottle")
+    aliases = tuple(MaterialAlias(m.id, "water bottle") for m in bottles)
+    svc = _words_service(rows=[], materials=bottles, aliases=aliases)
+
+    result = svc.normalize(query, _PLACE)
+
+    assert isinstance(result, Ambiguous)
+    assert set(result.candidates) == set(bottles)
+
+
+def test_an_own_name_does_not_beat_an_alias_the_words_spell() -> None:
+    plain, paper = _placed("coffee cup", "paper cup")
+    alias = MaterialAlias(paper.id, "coffee cup")
+    svc = _words_service(rows=[], materials=[plain, paper], aliases=(alias,))
+
+    result = svc.normalize("paper coffee cup", _PLACE)
+
+    assert isinstance(result, Ambiguous)
+    assert set(result.candidates) == {plain, paper}
+
+
+def test_a_shortened_name_does_not_beat_another_materials_alias() -> None:
+    clamshell, box = _placed("plastic clamshell container", "plastic to-go box")
+    alias = MaterialAlias(box.id, "plastic clamshell")
+    svc = _words_service(rows=[], materials=[clamshell, box], aliases=(alias,))
+
+    result = svc.normalize("plastic clamshell", _PLACE)
+
+    assert isinstance(result, Ambiguous)
+    assert set(result.candidates) == {clamshell, box}
+
+
+def test_a_container_word_that_adds_nothing_may_be_left_out() -> None:
+    clamshell, togo = _placed(
+        "plastic clamshell container", "plastic to-go container"
+    )
+    svc = _words_service(rows=[], materials=[clamshell, togo])
+
+    assert svc.normalize("plastic clamshell", _PLACE) == Resolved(clamshell)
+    assert isinstance(svc.normalize("plastic to-go", _PLACE), Uncertain)
+
+
+def test_bubble_wrap_is_plastic_unless_the_words_say_otherwise() -> None:
+    [wrap] = _placed("plastic bubble wrap")
+    svc = _words_service(rows=[], materials=[wrap])
+
+    assert svc.normalize("bubble wrap", _PLACE) == Resolved(wrap)
+    asked = svc.normalize("what do I do with old bubble wrap", _PLACE)
+    assert isinstance(asked, Resolved)
+    assert svc.normalize("paper bubble wrap", _PLACE) == Uncertain(
+        closest=(wrap,)
+    )
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "padded envelope with bubble wrap",
+        "paper mailer lined with bubble wrap",
+        "vase wrapped in bubble wrap",
+        "mailer made of bubble wrap",
+        "envelope containing bubble wrap",
+    ],
+)
+def test_an_item_made_with_bubble_wrap_is_not_bubble_wrap(query: str) -> None:
+    [wrap] = _placed("plastic bubble wrap")
+    svc = _words_service(rows=[], materials=[wrap])
+
+    assert isinstance(svc.normalize(query, _PLACE), Uncertain)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "newspaper can be recycled",
+        "newspaper can I recycle it",
+        "newspaper can go in the bin",
+        "what do I do with newspaper",
+    ],
+)
+def test_a_question_about_newspaper_names_no_other_item(query: str) -> None:
+    newspaper = _mat(_MAT_A_ID, "newspaper")
+    svc = _words_service(rows=[], materials=[newspaper])
+
+    result = svc.normalize(query, _PLACE)
+
+    assert isinstance(result, Resolved)
+    assert result.material == newspaper
+
+
 def test_a_substance_is_no_form() -> None:
     """ "Glasses" are worn; the material "glass" is not offered for them."""
     svc = _words_service(rows=[], materials=_placed("glass"))

@@ -840,6 +840,81 @@ def test_only_a_marked_alias_picks_a_qualified_rule(marked: bool) -> None:
         ]
 
 
+def test_an_alias_word_picks_its_line_when_every_line_says_the_same() -> None:
+    world = _world()
+    box = world.material("paperboard-box", "paperboard box", "cereal box")
+    _ = _qualified(world, box, "cereal or cracker", "Cereal and cracker boxes")
+    _ = _qualified(world, box, "frozen food", "Frozen food boxes")
+
+    answer = _answer(world.look_up().execute("cereal box", "Denver"))
+
+    assert [s.quote for s in answer.layers] == ["Cereal and cracker boxes"]
+
+
+def _packing_peanuts(second_quote: str) -> ItemLookup:
+    world = _world()
+    line = "Styrofoam and packing peanuts"
+    for slug, quote in (("peanut", line), ("foam", second_quote)):
+        material = world.material(slug, f"plastic {slug}", "packing peanuts")
+        _ = world.denver_rule(
+            material, AcceptedStatus.REJECTED, quote, Disposition.LANDFILL
+        )
+    return world.look_up().execute("packing peanuts", "Denver")
+
+
+def test_candidates_that_all_give_one_answer_are_that_answer() -> None:
+    answer = _answer(_packing_peanuts("Styrofoam and packing peanuts"))
+
+    assert answer.status is AnswerStatus.REJECTED
+    assert len(answer.layers) == 1
+
+
+def test_candidates_with_different_evidence_are_still_asked_about() -> None:
+    found = _candidates(_packing_peanuts("Foam blocks"))
+
+    assert {c.material.slug for c in found.candidates} == {"peanut", "foam"}
+
+
+def test_candidates_that_hold_only_when_attached_are_asked_about() -> None:
+    world = _world()
+    quote = "Attached lids and caps are fine. Loose ones go in the trash."
+    for slug in ("lid", "cap"):
+        material = world.material(slug, slug, "bottle top")
+        _ = _qualified(world, material, "attached to bottle", quote)
+
+    found = _candidates(world.look_up().execute("loose bottle top", "Denver"))
+
+    assert {c.qualifier for c in found.candidates} == {"attached to bottle"}
+
+
+def test_a_list_of_candidates_cut_short_is_still_asked_about() -> None:
+    world = _world()
+    bag = world.material("plastic-bag", "plastic bag")
+    names = ("bread", "chip", "dry cleaning", "grocery", "produce", "trash")
+    for name in names:
+        child = world.material(name, f"{name} bag", parent=bag)
+        _ = world.denver_rule(
+            child,
+            AcceptedStatus.ACCEPTED
+            if name == names[-1]
+            else AcceptedStatus.REJECTED,
+            "Trash bags: yes" if name == names[-1] else "No plastic bags",
+        )
+
+    _ = _candidates(world.look_up().execute("plastic bag", "Denver"))
+
+
+def test_one_layers_agreement_does_not_hide_another_vague_layer() -> None:
+    world = _world()
+    for slug in ("peanut", "foam"):
+        local = world.material(slug, f"plastic {slug}", "packing peanuts")
+        state = world.material(f"s-{slug}", f"state {slug}", "packing peanuts")
+        _ = world.denver_rule(local, AcceptedStatus.REJECTED, "No foam")
+        _ = world.state_rule(state, AcceptedStatus.ACCEPTED, f"State {slug}")
+
+    _ = _candidates(world.look_up().execute("packing peanuts", "Denver"))
+
+
 def test_an_analogy_word_no_rule_names_is_never_refused() -> None:
     world, pizza, _ = _pizza_world()
     tissue = world.material("tissue", "tissue paper")
