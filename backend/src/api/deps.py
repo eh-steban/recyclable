@@ -51,7 +51,11 @@ from src.infra.places.census_places import load_places
 
 
 def get_db() -> Generator[Session]:
-    """Yield a request-scoped DB session."""
+    """Yield a session for one request.
+
+    Depended on with `scope="function"`, so it commits before the response
+    is sent: a caller told a change is saved can rely on it.
+    """
     yield from get_session()
 
 
@@ -115,25 +119,25 @@ def _today() -> date:
 
 
 def get_jurisdiction_repo(
-    session: Session = Depends(get_db),
+    session: Session = Depends(get_db, scope="function"),
 ) -> JurisdictionRepo:
     return PgJurisdictionRepo(session)
 
 
 def get_material_repo(
-    session: Session = Depends(get_db),
+    session: Session = Depends(get_db, scope="function"),
 ) -> MaterialRepo:
     return PgMaterialRepo(session)
 
 
 def get_rule_repo(
-    session: Session = Depends(get_db),
+    session: Session = Depends(get_db, scope="function"),
 ) -> RuleRepo:
     return PgRuleRepo(session)
 
 
 def get_source_repo(
-    session: Session = Depends(get_db),
+    session: Session = Depends(get_db, scope="function"),
 ) -> SourceRepo:
     return PgSourceDocumentRepo(session)
 
@@ -144,7 +148,7 @@ def get_source_repo(
 
 
 def get_jurisdiction_page_service(
-    session: Session = Depends(get_db),
+    session: Session = Depends(get_db, scope="function"),
     jurisdiction_repo: JurisdictionRepo = Depends(get_jurisdiction_repo),
     material_repo: MaterialRepo = Depends(get_material_repo),
     rule_repo: RuleRepo = Depends(get_rule_repo),
@@ -166,7 +170,7 @@ def get_jurisdiction_page_service(
 
 
 def get_material_page_service(
-    session: Session = Depends(get_db),
+    session: Session = Depends(get_db, scope="function"),
     jurisdiction_repo: JurisdictionRepo = Depends(get_jurisdiction_repo),
     material_repo: MaterialRepo = Depends(get_material_repo),
     rule_repo: RuleRepo = Depends(get_rule_repo),
@@ -188,7 +192,7 @@ def get_material_page_service(
 
 
 def get_read_batches(
-    session: Session = Depends(get_db),
+    session: Session = Depends(get_db, scope="function"),
     jurisdiction_repo: JurisdictionRepo = Depends(get_jurisdiction_repo),
     material_repo: MaterialRepo = Depends(get_material_repo),
 ) -> ReadBatches:
@@ -201,7 +205,7 @@ def get_read_batches(
 
 
 def get_review_batch(
-    session: Session = Depends(get_db),
+    session: Session = Depends(get_db, scope="function"),
     material_repo: MaterialRepo = Depends(get_material_repo),
     rule_repo: RuleRepo = Depends(get_rule_repo),
     source_repo: SourceRepo = Depends(get_source_repo),
@@ -217,7 +221,7 @@ def get_review_batch(
 
 
 def get_change_rule(
-    session: Session = Depends(get_db),
+    session: Session = Depends(get_db, scope="function"),
     jurisdiction_repo: JurisdictionRepo = Depends(get_jurisdiction_repo),
     material_repo: MaterialRepo = Depends(get_material_repo),
     rule_repo: RuleRepo = Depends(get_rule_repo),
@@ -236,7 +240,7 @@ def get_change_rule(
 
 
 def get_review_candidates(
-    session: Session = Depends(get_db),
+    session: Session = Depends(get_db, scope="function"),
     jurisdiction_repo: JurisdictionRepo = Depends(get_jurisdiction_repo),
     source_repo: SourceRepo = Depends(get_source_repo),
 ) -> ReviewCandidates:

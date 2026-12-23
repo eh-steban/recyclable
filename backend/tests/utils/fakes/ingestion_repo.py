@@ -47,6 +47,11 @@ class MemIngestionRepo:
     def find_batch(self, batch_id: IngestionBatchId) -> IngestionBatch | None:
         return self.batches.get(batch_id.value)
 
+    def find_batch_to_change(
+        self, batch_id: IngestionBatchId
+    ) -> IngestionBatch | None:
+        return self.find_batch(batch_id)
+
     def find_batches(self) -> list[IngestionBatch]:
         return sorted(
             self.batches.values(), key=lambda b: b.started_at, reverse=True

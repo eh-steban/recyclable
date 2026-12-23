@@ -38,6 +38,13 @@ class IngestionRepo(Protocol):
         self, batch_id: IngestionBatchId
     ) -> IngestionBatch | None: ...
 
+    def find_batch_to_change(
+        self, batch_id: IngestionBatchId
+    ) -> IngestionBatch | None:
+        """The batch, held until the transaction ends: a second change to
+        it waits, then reads what the first one saved."""
+        ...
+
     def find_batches(self) -> list[IngestionBatch]:
         """Every batch, the latest run first."""
         ...
@@ -51,7 +58,10 @@ class IngestionRepo(Protocol):
 
     def find_pending_batches(
         self, source_id: RegisteredSourceId
-    ) -> list[IngestionBatch]: ...
+    ) -> list[IngestionBatch]:
+        """The source's batches waiting for review, held like
+        `find_batch_to_change`: one approved meanwhile is not among them."""
+        ...
 
     def find_sources_with_unfinished_runs(self) -> list[RegisteredSourceId]:
         """Each source with a batch whose run is waiting or running."""

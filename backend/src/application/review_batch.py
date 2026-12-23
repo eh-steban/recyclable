@@ -228,7 +228,7 @@ class ReviewBatch:
         self._catch_all_repo = catch_all_repo
 
     def _batch(self, batch_id: IngestionBatchId) -> IngestionBatch:
-        batch = self._ingestion_repo.find_batch(batch_id)
+        batch = self._ingestion_repo.find_batch_to_change(batch_id)
         if batch is None:
             raise EntityNotFoundError("IngestionBatch", str(batch_id))
         return batch

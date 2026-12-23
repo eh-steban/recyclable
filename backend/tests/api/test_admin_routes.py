@@ -12,11 +12,15 @@ import uuid
 from collections.abc import Generator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import override
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine
+from sqlalchemy.orm import Session, sessionmaker
 
+import src.infra.db.session as db_session_module
 from src.api.deps import get_read_batches, get_review_batch
 from src.application.read_batches import ReadBatches
 from src.application.review_batch import ReviewBatch
@@ -594,3 +598,25 @@ def test_approving_a_batch_whose_run_is_unfinished_is_a_conflict(
 
     assert response.status_code == 409
     assert response.json()["error"] == "run_not_finished"
+
+
+# -- saving -------------------------------------------------------------------
+
+
+class _CommitFails(Session):
+    @override
+    def commit(self) -> None:
+        raise RuntimeError("commit failed")
+
+
+@pytest.mark.integration
+def test_a_step_that_cannot_be_saved_is_not_answered_as_done(
+    db_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    factory = sessionmaker(bind=db_engine, class_=_CommitFails)
+    monkeypatch.setattr(db_session_module, "_SessionLocal", factory)
+    client = TestClient(
+        create_app(admin_enabled=True), raise_server_exceptions=False
+    )
+
+    assert client.get("/admin/batches").status_code == 500

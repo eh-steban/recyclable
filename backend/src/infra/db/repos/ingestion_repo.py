@@ -314,6 +314,17 @@ class PgIngestionRepo:
         row = self._session.get(IngestionBatchORM, batch_id.value)
         return None if row is None else self._to_domain(row)
 
+    def find_batch_to_change(
+        self, batch_id: IngestionBatchId
+    ) -> IngestionBatch | None:
+        row = self._session.get(
+            IngestionBatchORM,
+            batch_id.value,
+            with_for_update=True,
+            populate_existing=True,
+        )
+        return None if row is None else self._to_domain(row)
+
     def find_batches(self) -> list[IngestionBatch]:
         rows = self._session.execute(
             select(IngestionBatchORM).order_by(
@@ -351,6 +362,8 @@ class PgIngestionRepo:
                 IngestionBatchORM.state == BatchState.PENDING.value,
             )
             .order_by(IngestionBatchORM.started_at)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         ).scalars()
         return [self._to_domain(row) for row in rows]
 
