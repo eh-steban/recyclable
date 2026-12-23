@@ -223,6 +223,8 @@ class IngestSource:
                     exc,
                 )
                 raise IngestionRunFailedError(batch.id, str(exc)) from exc
+            if registered.drop_off:
+                proposals = proposals.at_drop_off()
             proposals = self._against_current(registered, proposals, stored)
             finished = self._finish(registered, current, proposals, url)
         except IngestionRunFailedError:
@@ -257,7 +259,9 @@ class IngestSource:
         place = registered.jurisdiction_id
         current = self._rule_repo.find_for_jurisdiction(place)
         met = keeping_borrowed_steps(
-            against_current_rules(proposals, current, stored),
+            against_current_rules(
+                proposals, current, stored, drop_off=registered.drop_off
+            ),
             current,
             [
                 rule

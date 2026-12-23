@@ -228,12 +228,14 @@ class CandidatesWire(BaseModel):
 
 
 class CandidateApprovalWire(BaseModel):
-    """Registration's region and, for a PDF, its pages."""
+    """Registration's region, a PDF's pages, and whether the page is a
+    drop-off site's."""
 
     model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
 
     region: str
     pages: str | None = None
+    drop_off: bool = False
 
 
 class BatchApprovalWire(BaseModel):

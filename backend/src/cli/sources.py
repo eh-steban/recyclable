@@ -3,13 +3,14 @@
 Usage::
 
     python -m src.cli sources register --url <url> --place <slug> \\
-        --layer state|local --region <name> [--pages 102-106]
+        --layer state|local --region <name> [--pages 102-106] \\
+        [--drop-off]
 
 `--region` names the larger place the registered place sits in --
 "Colorado" for Denver's pages, "United States" for Colorado's state list
 -- and the extraction prompt joins it to the place's name. Registering an
-address again updates its place, layer, region and pages; an address
-whose source document belongs to another place is refused.
+address again updates its place, layer, region, pages and drop-off mark;
+an address whose source document belongs to another place is refused.
 """
 
 import argparse
@@ -80,6 +81,12 @@ def _parser() -> argparse.ArgumentParser:
         metavar="FIRST-LAST",
         help="For a PDF, the pages to read, e.g. 102-106.",
     )
+    _ = register.add_argument(
+        "--drop-off",
+        action="store_true",
+        help="The page is about a site people take their recycling to;"
+        + " leave it out where the city also collects at the curb.",
+    )
     return parser
 
 
@@ -96,6 +103,7 @@ def main(argv: list[str] | None = None) -> None:
             layer=SourceLayer(cast(str, args.layer)),
             region=cast(str, args.region),
             pages=cast(str | None, args.pages),
+            drop_off=cast(bool, args.drop_off),
         )
         with Session(get_engine()) as session, session.begin():
             source = run_register(command, session)
@@ -113,7 +121,8 @@ def main(argv: list[str] | None = None) -> None:
 
     place_name = place.name if place is not None else command.place_slug
     pages = f", pages {source.pages}" if source.pages else ""
+    drop_off = ", drop-off" if source.drop_off else ""
     print(
         f"Registered {source.url} for {place_name}, {source.region}"
-        + f" ({source.layer} layer{pages})."
+        + f" ({source.layer} layer{pages}{drop_off})."
     )

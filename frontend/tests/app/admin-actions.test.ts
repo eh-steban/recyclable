@@ -225,7 +225,7 @@ describe("rule-by-rule actions", () => {
 });
 
 describe("source candidate actions", () => {
-  const APPROVAL = { region: "Colorado", pages: null };
+  const APPROVAL = { region: "Colorado", pages: null, dropOff: false };
 
   beforeEach(() => {
     vi.mocked(revalidatePath).mockReset();

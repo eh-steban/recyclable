@@ -130,6 +130,21 @@ def test_approving_registers_the_candidate_at_its_layer_and_region() -> None:
     assert source.pages == "2-3"
 
 
+def test_approving_a_drop_off_sites_page_marks_the_source() -> None:
+    review = _Review()
+    candidate = review.listed()
+
+    _ = review.use_case.approve(
+        ApproveCandidateCommand(
+            candidate_id=candidate.id, region="Colorado", drop_off=True
+        )
+    )
+
+    source = review.ingestion.find_registered_source_by_url(_PAGE)
+    assert source is not None
+    assert source.drop_off
+
+
 def test_a_state_layer_candidate_registers_to_the_state_above() -> None:
     review = _Review()
     candidate = review.listed(_STATE_PAGE, layer=SourceLayer.STATE)

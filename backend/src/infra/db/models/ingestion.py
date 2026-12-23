@@ -9,6 +9,7 @@ from datetime import date, datetime
 
 from sqlalchemy import (
     ARRAY,
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -79,6 +80,9 @@ class RegisteredSourceORM(Base):
     layer: Mapped[str] = mapped_column(String, nullable=False)
     region: Mapped[str] = mapped_column(Text, nullable=False)
     pages: Mapped[str | None] = mapped_column(String, nullable=True)
+    drop_off: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )

@@ -31,6 +31,7 @@ describe("ApproveCandidateForm", () => {
       expect(approveCandidate).toHaveBeenCalledWith(CANDIDATE_ID, {
         region: "Colorado",
         pages: null,
+        dropOff: false,
       }),
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -43,6 +44,24 @@ describe("ApproveCandidateForm", () => {
       expect(approveCandidate).toHaveBeenCalledWith(CANDIDATE_ID, {
         region: "Colorado",
         pages: "102-106",
+        dropOff: false,
+      }),
+    );
+  });
+
+  it("marks a drop-off site's page", async () => {
+    render(<ApproveCandidateForm candidateId={CANDIDATE_ID} />);
+    await userEvent.click(screen.getByLabelText("Drop-off site"));
+    await userEvent.type(screen.getByLabelText("Region"), "Colorado");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Approve candidate" }),
+    );
+
+    await waitFor(() =>
+      expect(approveCandidate).toHaveBeenCalledWith(CANDIDATE_ID, {
+        region: "Colorado",
+        pages: null,
+        dropOff: true,
       }),
     );
   });

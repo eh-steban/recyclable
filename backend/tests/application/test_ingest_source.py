@@ -1034,3 +1034,59 @@ def test_a_rule_on_another_material_replaces_nothing() -> None:
     batch = run.ingest(FakeExtractionLLM(denver_page_extraction()))
 
     assert batch.replaced_rule_ids == ()
+
+
+# -- a drop-off site's page (D67) --------------------------------------------
+
+
+def test_what_a_drop_off_site_takes_for_recycling_goes_to_drop_off() -> None:
+    run = _Run()
+    run.ingestion.save_registered_source(
+        dataclasses.replace(run.registered, drop_off=True)
+    )
+
+    batch = run.ingest(FakeExtractionLLM(denver_page_extraction()))
+
+    curbside = _denver_batch()
+    assert _rule(batch, "steel can").disposition is Disposition.DROPOFF
+    assert [r.disposition for r in batch.rules] == [
+        Disposition.DROPOFF
+        if r.disposition is Disposition.CURBSIDE_RECYCLE
+        else r.disposition
+        for r in curbside.rules
+    ]
+
+
+def test_marking_a_live_page_drop_off_proposes_its_curbside_rules_again() -> (
+    None
+):
+    run = _Run()
+    curbside = _current_aluminum_rule(
+        run, quote=_anchored_aluminum_quote(), extraction_id=uuid.uuid4()
+    )
+    run.ingestion.save_registered_source(
+        dataclasses.replace(run.registered, drop_off=True)
+    )
+
+    batch = run.ingest(FakeExtractionLLM(_linked_extraction()))
+
+    [proposal] = _aluminum_proposals(batch)
+    assert proposal.disposition is Disposition.DROPOFF
+    assert proposal.replaces_rule_id == curbside.id
+
+
+def test_an_approved_drop_off_rule_read_again_is_left_out() -> None:
+    run = _Run()
+    run.ingestion.save_registered_source(
+        dataclasses.replace(run.registered, drop_off=True)
+    )
+    curbside = _current_aluminum_rule(
+        run, quote=_anchored_aluminum_quote(), extraction_id=uuid.uuid4()
+    )
+    run.rules.save(
+        dataclasses.replace(curbside, disposition=Disposition.DROPOFF)
+    )
+
+    batch = run.ingest(FakeExtractionLLM(_linked_extraction()))
+
+    assert _ALUMINUM_LINE not in {r.source_wording for r in batch.rules}

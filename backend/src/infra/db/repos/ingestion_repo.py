@@ -140,6 +140,7 @@ class PgIngestionRepo:
             "layer": source.layer.value,
             "region": source.region,
             "pages": source.pages,
+            "drop_off": source.drop_off,
         }
         stmt = (
             insert(RegisteredSourceORM)
@@ -175,6 +176,7 @@ class PgIngestionRepo:
             layer=SourceLayer(row.layer),
             region=row.region,
             pages=row.pages,
+            drop_off=row.drop_off,
         )
 
     # -- batches ------------------------------------------------------------

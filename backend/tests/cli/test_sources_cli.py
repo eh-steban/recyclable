@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 import src.cli.sources as sources_cli
 from src.cli.seed import run_seed
+from src.infra.db.repos.ingestion_repo import PgIngestionRepo
 from src.infra.db.repos.jurisdiction_repo import PgJurisdictionRepo
 from tests.utils.builders.knowledge_base import make_jurisdiction
 
@@ -134,3 +135,16 @@ def test_an_address_stored_under_another_place_exits_nonzero(
     assert exit_info.value.code == 1
     assert "Synthetic Verifier City" in capsys.readouterr().err
     assert _rows(denver_db) == []
+
+
+@pytest.mark.integration
+def test_a_drop_off_site_is_registered_as_one(
+    denver_db: Engine, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sources_cli.main([*_register_argv(), "--drop-off"])
+
+    assert "drop-off" in capsys.readouterr().out
+    with Session(denver_db) as session:
+        source = PgIngestionRepo(session).find_registered_source_by_url(_PAGE)
+    assert source is not None
+    assert source.drop_off

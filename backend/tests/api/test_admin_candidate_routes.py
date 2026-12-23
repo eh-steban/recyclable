@@ -182,7 +182,7 @@ def test_approving_registers_the_candidate_and_returns_the_list(
 
     response = admin.client.post(
         f"/admin/candidates/{gov.id}/approve",
-        json={"region": "Colorado", "pages": "1-2"},
+        json={"region": "Colorado", "pages": "1-2", "drop_off": True},
     )
 
     assert response.status_code == 200
@@ -193,6 +193,7 @@ def test_approving_registers_the_candidate_and_returns_the_list(
     assert source.jurisdiction_id == admin.denver.id
     assert source.region == "Colorado"
     assert source.pages == "1-2"
+    assert source.drop_off
 
 
 def test_approving_an_unknown_candidate_is_not_found(admin: _Admin) -> None:

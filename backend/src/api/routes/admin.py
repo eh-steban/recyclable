@@ -352,6 +352,7 @@ def approve_candidate(
         candidate_id=SourceCandidateId(candidate_id),
         region=body.region,
         pages=body.pages,
+        drop_off=body.drop_off,
     )
     with _refusals(f"candidate={candidate_id}"):
         try:

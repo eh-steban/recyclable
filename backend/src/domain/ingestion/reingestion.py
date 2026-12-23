@@ -3,7 +3,9 @@
 A proposed rule on the same place, material, qualifier (D43) and
 effective date as a current rule replaces it, unless that rule came from
 an earlier approval and quotes the same passage: then nothing changed
-and the proposal is left out (AC-65, AC-66). A hand-seeded rule, with no
+and the proposal is left out (AC-65, AC-66). A curbside rule whose page is
+now marked as a drop-off site's is proposed again all the same (D67). A
+hand-seeded rule, with no
 extraction record, is always replaced, so every current rule gains one
 (TR-11, D15).
 
@@ -27,6 +29,7 @@ from src.domain.ingestion.proposals import (
 from src.domain.knowledge_base.material import Material, MaterialId
 from src.domain.knowledge_base.rule import (
     AcceptedStatus,
+    Disposition,
     Rule,
     qualifier_key,
 )
@@ -59,9 +62,15 @@ def _current_for(
     )
 
 
-def _unchanged(proposal: RuleProposal, rule: Rule) -> bool:
+def _unchanged(proposal: RuleProposal, rule: Rule, *, drop_off: bool) -> bool:
+    now_drop_off = (
+        drop_off
+        and proposal.disposition is Disposition.DROPOFF
+        and rule.disposition is Disposition.CURBSIDE_RECYCLE
+    )
     return (
-        rule.extraction_id is not None
+        not now_drop_off
+        and rule.extraction_id is not None
         and proposal.quote is not None
         and normalize(proposal.quote) == normalize(rule.source_quote)
     )
@@ -165,14 +174,18 @@ def against_current_rules(
     proposals: BatchProposals,
     current: Sequence[Rule],
     stored: Sequence[Material],
+    *,
+    drop_off: bool = False,
 ) -> BatchProposals:
-    """`current` is the place's current rules; `stored`, every material."""
+    """`current` is the place's current rules; `stored`, every material.
+    `drop_off`: the page is marked as a drop-off site's, so a rule still
+    curbside has changed though its quote has not (D67)."""
     rules: list[RuleProposal] = []
     for proposal in without_shared_links(proposals.rules, stored):
         rule = _current_for(proposal, current, stored)
         if rule is None:
             rules.append(proposal)
-        elif not _unchanged(proposal, rule):
+        elif not _unchanged(proposal, rule, drop_off=drop_off):
             rules.append(
                 dataclasses.replace(proposal, replaces_rule_id=rule.id)
             )

@@ -95,6 +95,8 @@ class RegisteredSourceRow(_Row):
     layer: SourceLayer
     region: str
     pages: str | None
+    # Absent from a file written before drop-off sites were marked.
+    drop_off: bool = False
 
 
 class JevAnswerRow(_Row):
@@ -278,6 +280,7 @@ def registered_source_row(source: RegisteredSource) -> RegisteredSourceRow:
         layer=source.layer,
         region=source.region,
         pages=source.pages,
+        drop_off=source.drop_off,
     )
 
 
@@ -483,6 +486,7 @@ def registered_source_of(
         layer=row.layer,
         region=row.region,
         pages=row.pages,
+        drop_off=row.drop_off,
     )
 
 

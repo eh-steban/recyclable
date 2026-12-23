@@ -568,3 +568,21 @@ def test_a_correction_keeps_the_page_of_a_borrowed_step() -> None:
         (said, faq.url),
         (f"{rinse}.", None),
     ]
+
+
+def test_a_drop_off_sites_correction_is_judged_as_recycling() -> None:
+    place = _place()
+    place.ingestion.save_registered_source(
+        dataclasses.replace(place.registered, drop_off=True)
+    )
+    judge = FakeJevJudge()
+
+    batch = place.change(judge).propose_correction(
+        place.live.id,
+        dataclasses.replace(_correction(), disposition=Disposition.DROPOFF),
+    )
+
+    [proposal] = batch.rules
+    assert proposal.disposition is Disposition.DROPOFF
+    [call] = judge.calls
+    assert "Goes to: recycling" in call.state["rule"]

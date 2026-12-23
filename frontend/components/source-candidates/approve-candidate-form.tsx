@@ -21,6 +21,7 @@ export function ApproveCandidateForm({ candidateId }: { candidateId: string }) {
     const approval = {
       region: text(form, "region"),
       pages: text(form, "pages") || null,
+      dropOff: form.has("dropOff"),
     };
     startTransition(async () => {
       const result = await approveCandidate(candidateId, approval);
@@ -48,6 +49,10 @@ export function ApproveCandidateForm({ candidateId }: { candidateId: string }) {
         placeholder="102-106"
         className="w-24 rounded-sm border border-gray-400 px-1 text-sm"
       />
+      <label className="flex items-center gap-1 text-sm">
+        <input type="checkbox" name="dropOff" />
+        Drop-off site
+      </label>
       <button
         type="submit"
         disabled={pending}

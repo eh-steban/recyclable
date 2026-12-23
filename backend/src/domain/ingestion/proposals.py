@@ -184,6 +184,12 @@ class CatchAllProposal:
     id: uuid.UUID = field(default_factory=uuid.uuid4)
 
 
+def _at_drop_off(rule: RuleProposal) -> RuleProposal:
+    if rule.disposition is not Disposition.CURBSIDE_RECYCLE:
+        return rule
+    return dataclasses.replace(rule, disposition=Disposition.DROPOFF)
+
+
 @dataclass(frozen=True, slots=True)
 class BatchProposals:
     """What a run proposes, before or after verification."""
@@ -193,6 +199,15 @@ class BatchProposals:
     aliases: tuple[AliasProposal, ...] = ()
     parents: tuple[ParentMaterialProposal, ...] = ()
     catch_alls: tuple[CatchAllProposal, ...] = ()
+
+    def at_drop_off(self) -> Self:
+        """The proposals of a drop-off site's page: what it takes for
+        recycling is taken there, not left at the curb (D67)."""
+        return dataclasses.replace(
+            self,
+            rules=tuple(_at_drop_off(r) for r in self.rules),
+            dropped=tuple(_at_drop_off(r) for r in self.dropped),
+        )
 
     @classmethod
     def from_extraction(cls, extraction: Extraction) -> Self:

@@ -240,6 +240,8 @@ export interface CandidateApproval {
   region: string;
   /** A page or a range like `102-106`; a PDF only. */
   pages: string | null;
+  /** A site people take their recycling to, not curbside pickup. */
+  dropOff: boolean;
 }
 
 /** `invalid_input` is a body the backend's own validation refused. */
@@ -667,6 +669,7 @@ export function sendApproveCandidate(
   const body: WireCandidateApproval = {
     region: approval.region,
     pages: approval.pages,
+    drop_off: approval.dropOff,
   };
   return review("sendApproveCandidate", () =>
     apiClient.POST("/admin/candidates/{candidate_id}/approve", {

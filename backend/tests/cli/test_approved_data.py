@@ -166,6 +166,7 @@ def _seed_by_hand(session: Session) -> _HandSeeded:
         jurisdiction_id=denver.id,
         layer=SourceLayer.LOCAL,
         region="Colorado",
+        drop_off=True,
     )
     ingestion.save_registered_source(registered)
     return _HandSeeded(seeded_rule, hand_rule, registered)
@@ -280,6 +281,9 @@ def test_a_load_into_an_empty_database_restores_the_approved_data(
         batch = PgIngestionRepo(session).find_batch(approved.batch.id)
         assert batch is not None
         assert [r.id for r in batch.rules] == [approved.replacement.id]
+        source = PgIngestionRepo(session).find_registered_source_by_url(_PAGE)
+        assert source is not None
+        assert source.drop_off
 
 
 @pytest.mark.integration

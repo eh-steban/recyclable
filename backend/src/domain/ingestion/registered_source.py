@@ -49,7 +49,9 @@ class RegisteredSource:
     `region` names the larger place the registered place sits in; the
     extraction prompt joins it to the place's name ("City and County of
     Denver, Colorado"), since a jurisdiction holds no state of its own.
-    `pages` limits a PDF to the pages to read.
+    `pages` limits a PDF to the pages to read. `drop_off` marks a page
+    about a site people take their recycling to, not one collected at the
+    curb; a page often does not say which it is (D67).
     """
 
     id: RegisteredSourceId
@@ -58,6 +60,7 @@ class RegisteredSource:
     layer: SourceLayer
     region: str
     pages: str | None = None
+    drop_off: bool = False
 
     def __post_init__(self) -> None:
         if not self.url.startswith(("http://", "https://")):

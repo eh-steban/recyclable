@@ -8,6 +8,7 @@ rule, which stays current until ReviewBatch approves the correction
 (AC-87 to AC-89, INV-LLM-003).
 """
 
+import dataclasses
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -127,6 +128,12 @@ class ChangeRule:
         if registered is None:
             raise EntityNotFoundError("RegisteredSource", document.url)
         judge = self._judge()
+        # Jev judges a page's words, which seldom say the program is a
+        # drop-off site; the registration does (D67).
+        at_site = (
+            registered.drop_off
+            and correction.disposition is Disposition.DROPOFF
+        )
         proposal = verify_correction(
             judge,
             document.source_text,
@@ -136,7 +143,11 @@ class ChangeRule:
                 source_wording=material.canonical_name,
                 stated_support=correction.stated_support,
                 accepted_status=correction.accepted_status,
-                disposition=correction.disposition,
+                disposition=(
+                    Disposition.CURBSIDE_RECYCLE
+                    if at_site
+                    else correction.disposition
+                ),
                 steps=self._steps(rule, correction),
                 effective_from=correction.effective_from,
                 qualifier=correction.qualifier,
@@ -144,6 +155,10 @@ class ChangeRule:
             ),
             source_title=document.title,
         )
+        if at_site:
+            proposal = dataclasses.replace(
+                proposal, disposition=correction.disposition
+            )
         batch = IngestionBatch.correction(
             id=self._ingestion_repo.next_batch_id(),
             registered_source_id=registered.id,

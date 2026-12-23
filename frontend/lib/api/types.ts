@@ -533,13 +533,19 @@ export interface components {
     };
     /**
      * CandidateApprovalWire
-     * @description Registration's region and, for a PDF, its pages.
+     * @description Registration's region, a PDF's pages, and whether the page is a
+     *     drop-off site's.
      */
     CandidateApprovalWire: {
       /** Region */
       region: string;
       /** Pages */
       pages?: string | null;
+      /**
+       * Drop Off
+       * @default false
+       */
+      drop_off: boolean;
     };
     /** CandidateWire */
     CandidateWire: {

@@ -35,6 +35,7 @@ class ApproveCandidateCommand:
     candidate_id: SourceCandidateId
     region: str
     pages: str | None = None
+    drop_off: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +104,7 @@ class ReviewCandidates:
                 layer=sorting.layer,
                 region=command.region,
                 pages=command.pages,
+                drop_off=command.drop_off,
             )
         )
         self._candidate_repo.save_candidate(approved)

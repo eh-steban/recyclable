@@ -1846,6 +1846,11 @@
               }
             ],
             "title": "Pages"
+          },
+          "drop_off": {
+            "type": "boolean",
+            "title": "Drop Off",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -1854,7 +1859,7 @@
           "region"
         ],
         "title": "CandidateApprovalWire",
-        "description": "Registration's region and, for a PDF, its pages."
+        "description": "Registration's region, a PDF's pages, and whether the page is a\ndrop-off site's."
       },
       "CandidateWire": {
         "properties": {
