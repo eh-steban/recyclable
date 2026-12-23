@@ -491,7 +491,11 @@ def _made_of_another(resolved: Resolved, words: tuple[str, ...]) -> bool:
     of something else: a rule on plastic straws says nothing of a "paper
     straw" that the alias "straw" matched (D58)."""
     name = words_of(_matched_name(resolved))
-    made_of = resolved.material.made_of
+    # A material stored before the taxonomy has only its name to go by.
+    made_of = (
+        resolved.material.made_of
+        or kind_of(resolved.material.canonical_name).made_of
+    )
     form = resolved.material.form
     if form is not None and form in ALWAYS_MADE_OF:
         # The bare form may be what matched; the full name holds it too.

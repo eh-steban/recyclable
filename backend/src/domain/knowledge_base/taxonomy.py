@@ -41,6 +41,7 @@ _SUBSTANCES: Final[Mapping[str, str | None]] = {
     "paper": None,
     "cardboard": "paper",
     "paperboard": "paper",
+    "kraft": "paper",
     "glass": None,
     "textile": None,
     "wood": None,

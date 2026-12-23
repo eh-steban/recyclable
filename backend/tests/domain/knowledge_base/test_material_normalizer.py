@@ -480,6 +480,18 @@ def test_a_query_naming_another_substance_is_not_the_material() -> None:
     assert bendy == Resolved(material=straw, alias=alias, leftover=("bendy",))
 
 
+def test_a_plastic_grocery_bag_is_no_kraft_packaging() -> None:
+    kraft = _mat(_MAT_A_ID, "kraft packaging")
+    alias = MaterialAlias(kraft.id, "grocery bag")
+    svc = _words_service(rows=[], materials=[kraft], aliases=(alias,))
+
+    plastic = svc.normalize("plastic grocery bag", _PLACE)
+    paper = svc.normalize("paper grocery bag", _PLACE)
+
+    assert plastic == Uncertain(closest=(kraft,))
+    assert paper == Resolved(material=kraft, alias=alias, leftover=("paper",))
+
+
 @pytest.mark.parametrize(
     ("name", "made_of", "alias", "query"),
     [
