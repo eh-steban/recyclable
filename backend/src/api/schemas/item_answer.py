@@ -45,9 +45,16 @@ class SourceWire(_Wire):
     url: str
 
 
+class StepSourceWire(_Wire):
+    step: str
+    source: SourceWire
+
+
 class ActionWire(_Wire):
     disposition: DispositionWord
     preparation_steps: list[str]
+    # Only the steps quoted from another page than the rule's own source.
+    step_sources: list[StepSourceWire]
 
 
 class LayerWire(_Wire):

@@ -45,6 +45,7 @@ from src.domain.knowledge_base.rule import (
     AcceptedStatus,
     Disposition,
     Rule,
+    StepSource,
 )
 from src.infra.db.repos.catch_all_repo import PgCatchAllRepo
 from src.infra.db.repos.ingestion_repo import PgIngestionRepo
@@ -583,3 +584,39 @@ def test_an_alias_row_without_a_mark_loads_unmarked(
     _ = cli.load_approved(db_engine, out)
 
     assert _marks(db_engine) == {"soda can": False}
+
+
+@pytest.mark.integration
+def test_a_borrowed_step_s_page_comes_back_from_the_file(
+    approved: _Approved,
+    db_engine: Engine,
+    tmp_path: Path,
+    truncate_all: Callable[[], None],
+) -> None:
+    out = tmp_path / "kb.json"
+    with Session(db_engine) as session, session.begin():
+        rules = PgRuleRepo(session)
+        [rule] = [r for r in rules.find_current() if r.extraction_id]
+        assert rule.extraction_id == approved.replacement.id
+        faq = make_source_document(
+            jurisdiction_id=rule.jurisdiction_id,
+            url="https://www.denvergov.org/faq",
+        )
+        PgSourceDocumentRepo(session).save(faq)
+        borrowed = StepSource("Empty it.", faq.id)
+        rules.save(
+            dataclasses.replace(
+                rule,
+                preparation_steps=("Empty it.",),
+                step_sources=(borrowed,),
+            )
+        )
+    cli.export_approved(db_engine, out)
+    truncate_all()
+
+    cli.load_approved(db_engine, out)
+
+    [loaded] = _current_rules(db_engine)
+    assert loaded.step_sources == (borrowed,)
+    with Session(db_engine) as session:
+        assert PgSourceDocumentRepo(session).find_by_id(faq.id) is not None

@@ -198,7 +198,7 @@ def test_preparation_steps_alone_are_not_a_disagreement() -> None:
     )
 
     answer = _answer(ACCEPTED_IN_GUIDE, rinse)
-    resolution = resolve_layer((ACCEPTED_IN_GUIDE.rule, rinse.rule))
+    resolution = resolve_layer((ACCEPTED_IN_GUIDE.rule, rinse.rule), {})
 
     assert answer.notes == ()
     assert answer.action == Action(

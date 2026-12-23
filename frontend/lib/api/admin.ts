@@ -70,6 +70,8 @@ export interface JevRead {
 interface RuleStep {
   statedSupport: string;
   quote: string | null;
+  /** Set when quoted from another page than the rule's own. */
+  sourceUrl: string | null;
 }
 
 /** The rule as the source's previous batch proposed it. */
@@ -264,7 +266,11 @@ function translateJevRead(w: WireJevRead | null): JevRead | null {
 }
 
 function translateStep(w: components["schemas"]["StepWire"]): RuleStep {
-  return { statedSupport: w.stated_support, quote: w.quote };
+  return {
+    statedSupport: w.stated_support,
+    quote: w.quote,
+    sourceUrl: w.source_url,
+  };
 }
 
 function translateBatchSummary(w: WireBatchSummary): BatchSummary {

@@ -101,6 +101,14 @@ class ProposedStep:
     # The source passage anchoring finds for the step; None until then.
     quote: str | None = None
     kind: StepKind = StepKind.PREPARE
+    # The page it is quoted from, when not the rule's own (D66).
+    source_url: str | None = None
+
+    @property
+    def words(self) -> str:
+        """The words approval writes: the page's, or the model's without
+        them."""
+        return self.quote or self.stated_support
 
 
 @dataclass(frozen=True, slots=True)

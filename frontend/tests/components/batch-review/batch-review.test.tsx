@@ -657,7 +657,9 @@ describe("BatchReview -- what changed since the previous batch", () => {
     quote: "Pie trays",
     acceptedStatus: "rejected",
     disposition: "landfill",
-    steps: [{ statedSupport: "rinse it", quote: "Rinse trays." }],
+    steps: [
+      { statedSupport: "rinse it", quote: "Rinse trays.", sourceUrl: null },
+    ],
     effectiveFrom: null,
   };
   const batch = makeBatchReview({

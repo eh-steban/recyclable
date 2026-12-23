@@ -49,7 +49,10 @@ from src.domain.ingestion.proposals import (
     RuleProposalState,
 )
 from src.domain.ingestion.registered_source import RegisteredSource
-from src.domain.ingestion.reingestion import against_current_rules
+from src.domain.ingestion.reingestion import (
+    against_current_rules,
+    keeping_borrowed_steps,
+)
 from src.domain.ingestion.run_lock import SourceRunLock
 from src.domain.ingestion.source_fetcher import (
     SourceFetcher,
@@ -251,10 +254,21 @@ class IngestSource:
         proposals: BatchProposals,
         stored: list[Material],
     ) -> BatchProposals:
-        met = against_current_rules(
-            proposals,
-            self._rule_repo.find_for_jurisdiction(registered.jurisdiction_id),
-            stored,
+        place = registered.jurisdiction_id
+        current = self._rule_repo.find_for_jurisdiction(place)
+        met = keeping_borrowed_steps(
+            against_current_rules(proposals, current, stored),
+            current,
+            [
+                rule
+                for batch in self._ingestion_repo.find_pending_batches(
+                    registered.id
+                )
+                if batch.origin is BatchOrigin.SOURCE
+                for rule in batch.rules
+            ],
+            self._source_repo.find_for_jurisdiction(place),
+            registered.url,
         )
         logger.info(
             "ingest_source: url=%s unchanged_rules_left_out=%d"

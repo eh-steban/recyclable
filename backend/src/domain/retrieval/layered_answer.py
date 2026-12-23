@@ -14,6 +14,7 @@ from typing import Literal
 
 from src.domain.knowledge_base.material import Material
 from src.domain.knowledge_base.rule import AcceptedStatus, Disposition, Rule
+from src.domain.knowledge_base.source import SourceDocument, SourceId
 from src.domain.retrieval.evaluated_answer import NoEvaluation
 
 
@@ -78,12 +79,22 @@ class SourceRef:
 
 
 @dataclass(frozen=True, slots=True)
+class StepCitation:
+    """A step quoted from another page than its rule. `source` is None only
+    where none is stored; `check_complete` refuses such an answer."""
+
+    step: str
+    source: SourceRef | None
+
+
+@dataclass(frozen=True, slots=True)
 class Action:
     """Where the item goes, as a disposition word (Reference data), with
     the rule's preparation steps."""
 
     disposition: DispositionWord
     preparation_steps: tuple[str, ...] = ()
+    step_sources: tuple[StepCitation, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -206,10 +217,23 @@ DISPOSITION_WORDS: Mapping[Disposition, DispositionWord] = {
 }
 
 
-def action_of(rule: Rule) -> Action | None:
+def source_ref(source: SourceDocument | None) -> SourceRef | None:
+    return None if source is None else SourceRef(source.title, source.url)
+
+
+def action_of(
+    rule: Rule, sources: Mapping[SourceId, SourceDocument]
+) -> Action | None:
     """The rule's own action; none when its disposition is unknown
     (TR-11)."""
     word = DISPOSITION_WORDS.get(rule.disposition)
     if word is None:
         return None
-    return Action(disposition=word, preparation_steps=rule.preparation_steps)
+    return Action(
+        disposition=word,
+        preparation_steps=rule.preparation_steps,
+        step_sources=tuple(
+            StepCitation(s.step, source_ref(sources.get(s.source_document_id)))
+            for s in rule.step_sources
+        ),
+    )

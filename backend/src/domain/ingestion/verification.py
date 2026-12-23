@@ -339,6 +339,10 @@ def _anchored_steps(
     quoted: dict[str, ProposedStep] = {}
     for n, step in enumerate(steps):
         said = step.stated_support
+        if step.source_url is not None:
+            # Quoted from another page, so this one cannot anchor it (D66).
+            quoted[step.quote or said] = step
+            continue
         if covering is None:
             quote = passages.step_quote(said, own, min_ratio)
         elif step.quote is not None:

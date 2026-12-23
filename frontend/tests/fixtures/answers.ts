@@ -27,7 +27,11 @@ export function makeLayerStatement(
     dateLabel: "effective",
     date: "2024-01-01",
     catchAll: false,
-    action: { disposition: "recycling", preparationSteps: ["Rinse"] },
+    action: {
+      disposition: "recycling",
+      preparationSteps: ["Rinse"],
+      stepSources: [],
+    },
     ...overrides,
   };
 }
@@ -41,7 +45,11 @@ export function makeItemAnswer(
     status: "accepted",
     decidingLayer: "local",
     layers: [makeLayerStatement()],
-    action: { disposition: "recycling", preparationSteps: ["Rinse"] },
+    action: {
+      disposition: "recycling",
+      preparationSteps: ["Rinse"],
+      stepSources: [],
+    },
     notes: [{ code: "hauler_may_differ" }],
     ...overrides,
   };
@@ -67,7 +75,11 @@ export function makeWireLayer(overrides: Partial<WireLayer> = {}): WireLayer {
     date_label: "effective",
     date: "2024-01-01",
     catch_all: false,
-    action: { disposition: "recycling", preparation_steps: ["Rinse"] },
+    action: {
+      disposition: "recycling",
+      preparation_steps: ["Rinse"],
+      step_sources: [],
+    },
     ...overrides,
   };
 }
@@ -88,7 +100,11 @@ export function makeWireAnswer(
     status: "accepted",
     deciding_layer: "local",
     layers: [makeWireLayer()],
-    action: { disposition: "recycling", preparation_steps: ["Rinse"] },
+    action: {
+      disposition: "recycling",
+      preparation_steps: ["Rinse"],
+      step_sources: [],
+    },
     notes: [{ code: "hauler_may_differ" }],
     changed: null,
     reading: WIRE_READING,

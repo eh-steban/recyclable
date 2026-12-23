@@ -17,6 +17,7 @@ from src.domain.knowledge_base.rule import (
     Disposition,
     Rule,
     RuleId,
+    StepSource,
 )
 from src.domain.knowledge_base.source import SourceId
 from src.domain.knowledge_base.words import words_of
@@ -55,6 +56,13 @@ _FINGERPRINT = select(
 )
 
 
+def _step_sources_to_json(rule: Rule) -> list[dict[str, str]]:
+    return [
+        {"step": s.step, "source_document_id": str(s.source_document_id)}
+        for s in rule.step_sources
+    ]
+
+
 class PgRuleRepo:
     _session: Session
 
@@ -81,6 +89,7 @@ class PgRuleRepo:
             "disposition": rule.disposition.value,
             "accepted_status": rule.accepted_status.value,
             "preparation_steps": list(rule.preparation_steps),
+            "step_sources": _step_sources_to_json(rule),
             "exceptions": list(rule.exceptions),
             "warnings": list(rule.warnings),
             "source_document_id": rule.source_document_id.value,
@@ -105,6 +114,11 @@ class PgRuleRepo:
                     (RuleORM.disposition != rule.disposition.value)
                     | (RuleORM.accepted_status != rule.accepted_status.value)
                     | (RuleORM.source_quote != rule.source_quote)
+                    | (
+                        RuleORM.preparation_steps
+                        != list(rule.preparation_steps)
+                    )
+                    | (RuleORM.step_sources != _step_sources_to_json(rule))
                     | (RuleORM.confidence != rule.confidence.value)
                     | (
                         RuleORM.source_document_id
@@ -281,6 +295,7 @@ class PgRuleRepo:
             "disposition": rule.disposition.value,
             "accepted_status": rule.accepted_status.value,
             "preparation_steps": list(rule.preparation_steps),
+            "step_sources": _step_sources_to_json(rule),
             "exceptions": list(rule.exceptions),
             "warnings": list(rule.warnings),
             "source_document_id": rule.source_document_id.value,
@@ -308,6 +323,12 @@ class PgRuleRepo:
             source_document_id=SourceId(row.source_document_id),
             source_quote=row.source_quote,
             preparation_steps=tuple(row.preparation_steps),
+            step_sources=tuple(
+                StepSource(
+                    s["step"], SourceId(uuid.UUID(s["source_document_id"]))
+                )
+                for s in row.step_sources
+            ),
             exceptions=tuple(row.exceptions),
             warnings=tuple(row.warnings),
             confidence=Confidence(row.confidence),

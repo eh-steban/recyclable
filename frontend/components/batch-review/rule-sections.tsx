@@ -130,6 +130,12 @@ export function RuleItem({
             <li key={i}>
               {step.statedSupport}
               {step.quote && <q className="ml-1 text-gray-600">{step.quote}</q>}
+              {step.sourceUrl && (
+                <span className="ml-1 text-gray-600">
+                  (from another page:{" "}
+                  <span className="break-all">{step.sourceUrl}</span>)
+                </span>
+              )}
             </li>
           ))}
         </ol>

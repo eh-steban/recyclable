@@ -54,6 +54,8 @@ class JevReadWire(BaseModel):
 class StepWire(BaseModel):
     stated_support: str
     quote: str | None
+    # Set when quoted from another page than the rule's own.
+    source_url: str | None
 
 
 class PreviousRuleWire(BaseModel):

@@ -206,9 +206,8 @@ def _answer(rule: RuleProposal) -> tuple[str, str]:
     return rule.accepted_status, rule.disposition
 
 
-def _steps(rule: RuleProposal) -> tuple[str, ...]:
-    # The words approval writes: the page's, or the model's without them.
-    return tuple(_text(s.quote or s.stated_support) for s in rule.steps)
+def _steps(rule: RuleProposal) -> tuple[tuple[str, str | None], ...]:
+    return tuple((_text(s.words), s.source_url) for s in rule.steps)
 
 
 def _alias_key(alias: AliasProposal) -> tuple[str, str, bool]:

@@ -2,6 +2,7 @@
 retired or replaced by the owner's corrected version (D22).
 """
 
+import dataclasses
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -44,6 +45,7 @@ from src.domain.knowledge_base.rule import (
     Confidence,
     Disposition,
     Rule,
+    StepSource,
 )
 from src.domain.knowledge_base.source import SourceDocument
 from tests.utils.builders.knowledge_base import (
@@ -540,3 +542,29 @@ def test_a_correction_of_a_rule_whose_source_is_unregistered_is_not_found() -> (
 
     with pytest.raises(EntityNotFoundError):
         _ = place.change().propose_correction(seeded.id, _correction())
+
+
+def test_a_correction_keeps_the_page_of_a_borrowed_step() -> None:
+    place = _place()
+    faq = make_source_document(
+        jurisdiction_id=place.denver.id, url="https://www.denvergov.org/faq"
+    )
+    place.sources.save(faq)
+    said = "Do not crush the cans."
+    live = dataclasses.replace(
+        place.live,
+        preparation_steps=(said,),
+        step_sources=(StepSource(said, faq.id),),
+    )
+    place.rules.save(live)
+    rinse = "Rinse the cans before you recycle them"
+
+    batch = place.change().propose_correction(
+        live.id, dataclasses.replace(_correction(), steps=(said, rinse))
+    )
+
+    [proposal] = batch.rules
+    assert [(s.quote, s.source_url) for s in proposal.steps] == [
+        (said, faq.url),
+        (f"{rinse}.", None),
+    ]

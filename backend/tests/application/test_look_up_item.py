@@ -30,6 +30,7 @@ from src.domain.knowledge_base.rule import (
     Disposition,
     Rule,
     RuleId,
+    StepSource,
 )
 from src.domain.knowledge_base.source import SourceDocument
 from src.domain.retrieval.evaluated_answer import (
@@ -50,6 +51,8 @@ from src.domain.retrieval.layered_answer import (
     NoteCode,
     PlaceCandidates,
     PlaceRef,
+    SourceRef,
+    StepCitation,
 )
 from src.domain.retrieval.unserved_request import (
     UnservedReason,
@@ -1410,3 +1413,29 @@ def test_served_answers_and_candidates_are_not_recorded() -> None:
     _ = world.look_up().execute("aluminum can", "80012")
 
     assert world.unserved.records == []
+
+
+def test_a_borrowed_step_is_answered_with_its_page() -> None:
+    world = _world()
+    jar = world.material("glass-jar", "glass jar")
+    rule = world.denver_rule(jar, AcceptedStatus.ACCEPTED, "Glass jars")
+    faq = make_source_document(
+        jurisdiction_id=world.denver.id,
+        url="https://denvergov.org/faq",
+        title="Denver FAQ",
+    )
+    world.sources.save(faq)
+    world.rules.save(
+        dataclasses.replace(
+            rule,
+            preparation_steps=("Rinse it.", "Empty it."),
+            step_sources=(StepSource("Empty it.", faq.id),),
+        )
+    )
+
+    answer = _answer(world.look_up().execute("glass jar", "Denver"))
+
+    assert answer.action is not None
+    assert answer.action.step_sources == (
+        StepCitation("Empty it.", SourceRef(faq.title, faq.url)),
+    )

@@ -117,7 +117,13 @@ describe("fetchBatch", () => {
               qualifier: "greasy",
               material_slug: null,
               source_url: "https://example.org/a",
-              steps: [{ stated_support: "Rinse it", quote: "rinse cans" }],
+              steps: [
+                {
+                  stated_support: "Rinse it",
+                  quote: "rinse cans",
+                  source_url: null,
+                },
+              ],
               jev_read: {
                 model: "jev-1.13.0",
                 answers: [
@@ -144,7 +150,7 @@ describe("fetchBatch", () => {
     expect(rule?.materialSlug).toBeNull();
     expect(rule?.sourceUrl).toBe("https://example.org/a");
     expect(rule?.steps).toEqual([
-      { statedSupport: "Rinse it", quote: "rinse cans" },
+      { statedSupport: "Rinse it", quote: "rinse cans", sourceUrl: null },
     ]);
     expect(rule?.jevRead?.answers[0]).toEqual({
       question: "same_meaning",
@@ -165,7 +171,7 @@ describe("fetchBatch", () => {
       quote: "Trays",
       accepted_status: "rejected",
       disposition: "landfill",
-      steps: [{ stated_support: "Rinse it", quote: null }],
+      steps: [{ stated_support: "Rinse it", quote: null, source_url: null }],
       effective_from: "2027-01-01",
     };
     mockGET.mockResolvedValue(
@@ -195,7 +201,7 @@ describe("fetchBatch", () => {
       quote: "Trays",
       acceptedStatus: "rejected",
       disposition: "landfill",
-      steps: [{ statedSupport: "Rinse it", quote: null }],
+      steps: [{ statedSupport: "Rinse it", quote: null, sourceUrl: null }],
       effectiveFrom: "2027-01-01",
     };
     expect(batch?.rules[0].change).toEqual({

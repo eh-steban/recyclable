@@ -61,6 +61,7 @@ def _steps_to_json(
             "stated_support": step.stated_support,
             "quote": step.quote,
             "kind": step.kind.value,
+            "source_url": step.source_url,
         }
         for step in steps
     ]
@@ -75,6 +76,7 @@ def _steps_from_json(
             quote=step["quote"],
             # A step stored before D58 has no kind.
             kind=StepKind(step.get("kind") or StepKind.PREPARE),
+            source_url=step.get("source_url"),
         )
         for step in steps
     )

@@ -1160,13 +1160,21 @@
             },
             "type": "array",
             "title": "Preparation Steps"
+          },
+          "step_sources": {
+            "items": {
+              "$ref": "#/components/schemas/StepSourceWire"
+            },
+            "type": "array",
+            "title": "Step Sources"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "disposition",
-          "preparation_steps"
+          "preparation_steps",
+          "step_sources"
         ],
         "title": "ActionWire"
       },
@@ -3399,6 +3407,24 @@
         ],
         "title": "StateRequiresCollectionNote"
       },
+      "StepSourceWire": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceWire"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "step",
+          "source"
+        ],
+        "title": "StepSourceWire"
+      },
       "StepWire": {
         "properties": {
           "stated_support": {
@@ -3415,12 +3441,24 @@
               }
             ],
             "title": "Quote"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
           }
         },
         "type": "object",
         "required": [
           "stated_support",
-          "quote"
+          "quote",
+          "source_url"
         ],
         "title": "StepWire"
       },

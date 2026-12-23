@@ -53,7 +53,12 @@ def _source(review: BatchReview) -> BatchSourceWire | None:
 
 def _steps(steps: tuple[ProposedStep, ...]) -> list[StepWire]:
     return [
-        StepWire(stated_support=s.stated_support, quote=s.quote) for s in steps
+        StepWire(
+            stated_support=s.stated_support,
+            quote=s.quote,
+            source_url=s.source_url,
+        )
+        for s in steps
     ]
 
 

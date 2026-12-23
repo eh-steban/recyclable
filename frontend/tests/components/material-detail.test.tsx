@@ -79,7 +79,11 @@ describe("MaterialDetail -- disposition follows the deciding layer", () => {
           decidingLayer: "local",
           layers: [
             makeLayerStatement({
-              action: { disposition: "drop-off", preparationSteps: [] },
+              action: {
+                disposition: "drop-off",
+                preparationSteps: [],
+                stepSources: [],
+              },
             }),
           ],
         })}
@@ -102,7 +106,11 @@ describe("MaterialDetail -- disposition follows the deciding layer", () => {
             {
               ...stateLayer,
               status: "rejected",
-              action: { disposition: "trash", preparationSteps: ["Bag it"] },
+              action: {
+                disposition: "trash",
+                preparationSteps: ["Bag it"],
+                stepSources: [],
+              },
             },
           ],
         })}
@@ -194,7 +202,11 @@ describe("MaterialDetail -- empty arrays render no section", () => {
     render(
       <MaterialDetail
         page={makePage(
-          localDecides({ disposition: "recycling", preparationSteps: [] }),
+          localDecides({
+            disposition: "recycling",
+            preparationSteps: [],
+            stepSources: [],
+          }),
         )}
       />,
     );
@@ -231,6 +243,7 @@ describe("MaterialDetail -- non-empty arrays render their items", () => {
           localDecides({
             disposition: "recycling",
             preparationSteps: ["Rinse the can", "Remove the lid"],
+            stepSources: [],
           }),
         )}
       />,

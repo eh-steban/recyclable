@@ -22,6 +22,8 @@
             'Flatten the box',
             'Remove tape and staples',
           ]),
+          'step_sources': list([
+          ]),
         }),
         'catch_all': False,
         'date': datetime.date(2026, 11, 2),

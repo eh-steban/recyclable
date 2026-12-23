@@ -9,6 +9,7 @@ current rules on one key is refused before any write (TR-09). A linked
 hand-seeded material is renamed and keeps its slug (D36, TR-14).
 """
 
+import dataclasses
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -47,6 +48,7 @@ from src.domain.knowledge_base.rule import (
     Disposition,
     Rule,
     RuleId,
+    StepSource,
 )
 from src.domain.knowledge_base.source import SourceDocument
 from tests.utils.builders.knowledge_base import (
@@ -753,3 +755,62 @@ def test_an_approved_batch_is_not_approved_again() -> None:
 def test_an_unknown_batch_is_not_found() -> None:
     with pytest.raises(EntityNotFoundError):
         _ = _review().use_case().approve(IngestionBatchId(uuid.uuid4()))
+
+
+def test_a_borrowed_step_keeps_its_page_on_the_approved_rule() -> None:
+    review = _review()
+    said = "Please ensure all containers are empty."
+    faq = make_source_document(
+        jurisdiction_id=review.document.jurisdiction_id,
+        url="https://www.denvergov.org/faq",
+        source_text=f"Hello. {said}",
+    )
+    review.sources.save(faq)
+    glass = dataclasses.replace(
+        _rule("glass jar"),
+        steps=(
+            ProposedStep("Rinse", "Rinse."),
+            ProposedStep(said, said, source_url=faq.url),
+        ),
+    )
+
+    _ = review.use_case().approve(review.store(BatchProposals((glass,))).id)
+
+    [live] = review.current(review.material_named("glass jar"))
+    assert live.preparation_steps == ("Rinse.", said)
+    assert live.step_sources == (StepSource(said, faq.id),)
+
+
+def test_a_borrowed_step_from_another_places_page_is_not_approved() -> None:
+    review = _review()
+    review.sources.save(
+        make_source_document(url="https://bouldercolorado.gov/faq")
+    )
+    glass = dataclasses.replace(
+        _rule("glass jar"),
+        steps=(
+            ProposedStep(
+                "Rinse", "Rinse.", source_url="https://bouldercolorado.gov/faq"
+            ),
+        ),
+    )
+    batch = review.store(BatchProposals((glass,)))
+
+    with pytest.raises(EntityNotFoundError):
+        _ = review.use_case().approve(batch.id)
+
+
+def test_a_step_its_page_no_longer_says_refuses_the_approval() -> None:
+    review = _review()
+    faq = make_source_document(
+        jurisdiction_id=review.document.jurisdiction_id,
+        url="https://www.denvergov.org/faq",
+        source_text="Rinse all containers.",
+    )
+    review.sources.save(faq)
+    step = ProposedStep("Empty it.", "Empty it.", source_url=faq.url)
+    glass = dataclasses.replace(_rule("glass jar"), steps=(step,))
+    batch = review.store(BatchProposals((glass,)))
+
+    with pytest.raises(ApprovalConflictError, match="no longer says"):
+        _ = review.use_case().approve(batch.id)

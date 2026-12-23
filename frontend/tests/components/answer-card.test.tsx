@@ -81,6 +81,7 @@ describe("AnswerCard -- answer", () => {
           action: {
             disposition: "recycling",
             preparationSteps: ["Rinse the can"],
+            stepSources: [],
           },
           layers: [makeLayerStatement({ action: null })],
         })}
@@ -89,6 +90,31 @@ describe("AnswerCard -- answer", () => {
     expect(screen.getByText("Accepted")).toBeInTheDocument();
     expect(screen.getByText("What to do: recycling")).toBeInTheDocument();
     expect(screen.getByText("Rinse the can")).toBeInTheDocument();
+  });
+
+  it("links a step from another page to that page, and no other step", () => {
+    render(
+      <AnswerCard
+        lookup={makeItemAnswer({
+          action: {
+            disposition: "recycling",
+            preparationSteps: ["Rinse the can", "Empty it."],
+            stepSources: [
+              {
+                step: "Empty it.",
+                source: { title: "Denver FAQ", url: "https://denver.gov/faq" },
+              },
+            ],
+          },
+          layers: [makeLayerStatement({ action: null })],
+        })}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Denver FAQ" })).toHaveAttribute(
+      "href",
+      "https://denver.gov/faq",
+    );
+    expect(screen.getByText("Rinse the can").querySelector("a")).toBeNull();
   });
 
   it("shows no action when none decides", () => {

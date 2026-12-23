@@ -16,6 +16,7 @@ from typing import final
 
 import pytest
 
+from src.application.borrow_step import BorrowStep
 from src.application.ingest_source import IngestionRunFailedError, IngestSource
 from src.domain.exceptions import (
     EntityNotFoundError,
@@ -33,6 +34,7 @@ from src.domain.ingestion.proposals import (
     BatchState,
     IngestionBatch,
     IngestionBatchId,
+    ProposedStep,
     RuleProposal,
     RuleProposalState,
     RunState,
@@ -322,6 +324,29 @@ def test_a_second_run_retires_the_pending_batch() -> None:
     assert stored_first is not None
     assert stored_first.state is BatchState.RETIRED
     assert run.ingestion.find_pending_batches(run.registered.id) == [second]
+
+
+def test_a_second_run_keeps_a_step_borrowed_while_the_batch_waited() -> None:
+    run = _Run()
+    llm = FakeExtractionLLM(denver_page_extraction())
+    line = "Do not crush your cans."
+    run.sources.save(
+        make_source_document(
+            jurisdiction_id=run.denver.id,
+            url="https://www.denvergov.org/faq",
+            source_text=line,
+        )
+    )
+    _ = run.ingest(llm)
+    _ = BorrowStep(
+        ingestion_repo=run.ingestion, source_repo=run.sources
+    ).execute("https://www.denvergov.org/faq", line, ["aluminum can"])
+
+    second = run.ingest(llm)
+
+    assert _rule(second, "aluminum can").steps[-1] == ProposedStep(
+        line, line, source_url="https://www.denvergov.org/faq"
+    )
 
 
 def test_a_run_leaves_a_pending_correction_on_its_source() -> None:

@@ -50,7 +50,7 @@ from src.domain.knowledge_base.material import (
     MaterialId,
 )
 from src.domain.knowledge_base.material_repo import MaterialRepo
-from src.domain.knowledge_base.rule import Rule, RuleId
+from src.domain.knowledge_base.rule import Rule, RuleId, StepSource
 from src.domain.knowledge_base.rule_repo import RuleRepo
 from src.domain.knowledge_base.source import SourceId
 from src.domain.knowledge_base.source_repo import SourceRepo
@@ -111,6 +111,11 @@ class ExportApprovedData:
             self._found(repos.sources.find_by_id(SourceId(i)), "source", i)
             for i in sorted(
                 {r.source_document_id.value for r in rules}
+                | {
+                    s.source_document_id.value
+                    for r in rules
+                    for s in r.step_sources
+                }
                 | {c.source_document_id.value for c in lines},
                 key=str,
             )
@@ -259,6 +264,10 @@ def _check(data: ApprovedDataFile) -> None:
             r.source_document_id in sources,
             f"rule {r.id} names source {r.source_document_id}, which is not"
             + " in the file",
+        )
+        need(
+            all(s.source_document_id in sources for s in r.step_sources),
+            f"rule {r.id} has a step whose source is not in the file",
         )
         need(r.jurisdiction_id in places, f"rule {r.id} has no place")
         need(r.material_id in materials, f"rule {r.id} has no material")
@@ -504,6 +513,10 @@ class LoadApprovedData:
                     effective_from=row.effective_from,
                     qualifier=row.qualifier,
                     extraction_id=row.extraction_id,
+                    step_sources=tuple(
+                        StepSource(s.step, sources[s.source_document_id])
+                        for s in row.step_sources
+                    ),
                 )
             )
             counts.add("rules")

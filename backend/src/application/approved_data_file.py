@@ -112,6 +112,7 @@ class StepRow(_Row):
     stated_support: str
     quote: str | None
     kind: StepKind = StepKind.PREPARE
+    source_url: str | None = None
 
 
 class RuleProposalRow(_Row):
@@ -182,6 +183,11 @@ class MaterialRow(_Row):
     made_of: str | None = None
 
 
+class StepSourceRow(_Row):
+    step: str
+    source_document_id: uuid.UUID
+
+
 class RuleRow(_Row):
     id: uuid.UUID
     jurisdiction_id: uuid.UUID
@@ -199,6 +205,8 @@ class RuleRow(_Row):
     # Nullable in the shape so the loader can refuse a rule without its
     # extraction record by name (TR-17), not as a parse error.
     extraction_id: uuid.UUID | None
+    # Defaulted, so an export written before D66 still loads.
+    step_sources: list[StepSourceRow] = []
 
 
 class AliasRow(_Row):
@@ -304,7 +312,12 @@ def _rule_proposal_row(
         accepted_status=rule.accepted_status,
         disposition=rule.disposition,
         steps=[
-            StepRow(stated_support=s.stated_support, quote=s.quote, kind=s.kind)
+            StepRow(
+                stated_support=s.stated_support,
+                quote=s.quote,
+                kind=s.kind,
+                source_url=s.source_url,
+            )
             for s in rule.steps
         ],
         effective_from=rule.effective_from,
@@ -399,6 +412,12 @@ def rule_row(rule: Rule) -> RuleRow:
         effective_from=rule.effective_from,
         qualifier=rule.qualifier,
         extraction_id=rule.extraction_id,
+        step_sources=[
+            StepSourceRow(
+                step=s.step, source_document_id=s.source_document_id.value
+            )
+            for s in rule.step_sources
+        ],
     )
 
 
@@ -495,7 +514,8 @@ def _rule_proposal_of(row: RuleProposalRow) -> RuleProposal:
         accepted_status=row.accepted_status,
         disposition=row.disposition,
         steps=tuple(
-            ProposedStep(s.stated_support, s.quote, s.kind) for s in row.steps
+            ProposedStep(s.stated_support, s.quote, s.kind, s.source_url)
+            for s in row.steps
         ),
         effective_from=row.effective_from,
         state=row.state,

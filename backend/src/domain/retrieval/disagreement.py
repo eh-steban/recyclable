@@ -4,10 +4,11 @@ Rules disagree when their accepted status or disposition differ; a
 difference in preparation steps alone is not detected (D58).
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from src.domain.knowledge_base.rule import AcceptedStatus, Rule
+from src.domain.knowledge_base.source import SourceDocument, SourceId
 from src.domain.retrieval.layered_answer import Action, action_of
 
 # The safer step comes first: it decides a layer whose rules differ in
@@ -30,7 +31,9 @@ class LayerResolution:
     options: bool
 
 
-def resolve_layer(rules: Sequence[Rule]) -> LayerResolution:
+def resolve_layer(
+    rules: Sequence[Rule], sources: Mapping[SourceId, SourceDocument]
+) -> LayerResolution:
     """Resolve one layer's stated rules (none of status `unknown`).
 
     Raises ValueError on no rules, or on a rule of status `unknown`.
@@ -49,7 +52,7 @@ def resolve_layer(rules: Sequence[Rule]) -> LayerResolution:
     options = len({r.disposition for r in newest_first}) > 1
     return LayerResolution(
         status=status,
-        action=None if options else action_of(newest_first[0]),
+        action=None if options else action_of(newest_first[0], sources),
         tiebreak_followed=len({r.accepted_status for r in rules}) > 1,
         options=options,
     )

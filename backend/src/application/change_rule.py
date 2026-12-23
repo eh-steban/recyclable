@@ -137,7 +137,7 @@ class ChangeRule:
                 stated_support=correction.stated_support,
                 accepted_status=correction.accepted_status,
                 disposition=correction.disposition,
-                steps=tuple(ProposedStep(s) for s in correction.steps),
+                steps=self._steps(rule, correction),
                 effective_from=correction.effective_from,
                 qualifier=correction.qualifier,
                 replaces_rule_id=rule.id,
@@ -159,6 +159,23 @@ class ChangeRule:
             proposal.state,
         )
         return batch
+
+    def _steps(
+        self, rule: Rule, correction: RuleCorrection
+    ) -> tuple[ProposedStep, ...]:
+        """The corrected steps; one the live rule has from another page
+        keeps that page (D66)."""
+        borrowed = {
+            s.step: page.url
+            for s in rule.step_sources
+            if (page := self._source_repo.find_by_id(s.source_document_id))
+        }
+        return tuple(
+            ProposedStep(s, s, source_url=borrowed[s])
+            if s in borrowed
+            else ProposedStep(s)
+            for s in correction.steps
+        )
 
     def _current(self, rule_id: RuleId) -> Rule:
         rule = self._rule_repo.find_by_id(rule_id)

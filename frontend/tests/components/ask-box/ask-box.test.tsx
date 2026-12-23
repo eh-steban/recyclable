@@ -42,7 +42,11 @@ describe("AskBox -- happy path renders answer card", () => {
     mockSubmitLookup.mockResolvedValue(
       makeOkLookup(
         makeItemAnswer({
-          action: { disposition: "recycling", preparationSteps: [] },
+          action: {
+            disposition: "recycling",
+            preparationSteps: [],
+            stepSources: [],
+          },
         }),
       ),
     );

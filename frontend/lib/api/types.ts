@@ -301,6 +301,8 @@ export interface components {
         | "donation";
       /** Preparation Steps */
       preparation_steps: string[];
+      /** Step Sources */
+      step_sources: components["schemas"]["StepSourceWire"][];
     };
     /**
      * AdminErrorWire
@@ -1106,12 +1108,20 @@ export interface components {
        */
       by: string;
     };
+    /** StepSourceWire */
+    StepSourceWire: {
+      /** Step */
+      step: string;
+      source: components["schemas"]["SourceWire"];
+    };
     /** StepWire */
     StepWire: {
       /** Stated Support */
       stated_support: string;
       /** Quote */
       quote: string | null;
+      /** Source Url */
+      source_url: string | null;
     };
     /** TiebreakFollowedNote */
     TiebreakFollowedNote: {

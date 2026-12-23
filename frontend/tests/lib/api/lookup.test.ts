@@ -21,7 +21,11 @@ describe("translateLookup -- answer", () => {
             date_label: "verified_on",
             date: "2025-06-01",
             catch_all: true,
-            action: { disposition: "trash", preparation_steps: ["Bag it"] },
+            action: {
+              disposition: "trash",
+              preparation_steps: ["Bag it"],
+              step_sources: [],
+            },
           }),
         ],
       }),
@@ -35,6 +39,7 @@ describe("translateLookup -- answer", () => {
     expect(layer.action).toEqual({
       disposition: "trash",
       preparationSteps: ["Bag it"],
+      stepSources: [],
     });
   });
 

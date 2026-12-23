@@ -6,6 +6,7 @@ checked (TR-23, AC-68). A batch that would leave two current rules on
 one key writes nothing (TR-09, INV-DATA-002).
 """
 
+import dataclasses
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -35,6 +36,7 @@ from src.domain.knowledge_base.rule import (
     Disposition,
     Rule,
     RuleId,
+    StepSource,
 )
 from src.domain.knowledge_base.source import SourceDocument
 from src.infra.db.models.material import MaterialORM
@@ -224,3 +226,23 @@ def test_a_conflicting_batch_writes_nothing(db_session: Session) -> None:
     stored = PgIngestionRepo(db_session).find_batch(batch.id)
     assert stored is not None
     assert stored.state is BatchState.PENDING
+
+
+def test_a_borrowed_step_is_stored_with_its_page(db_session: Session) -> None:
+    denver = _denver(db_session)
+    faq = make_source_document(
+        jurisdiction_id=denver.document.jurisdiction_id,
+        url=f"https://www.denvergov.org/{uuid.uuid4()}",
+    )
+    PgSourceDocumentRepo(db_session).save(faq)
+    rules = PgRuleRepo(db_session)
+    borrowed = dataclasses.replace(
+        denver.seeded,
+        preparation_steps=("Empty it.",),
+        step_sources=(StepSource("Empty it.", faq.id),),
+    )
+
+    rules.save(borrowed)
+    db_session.expire_all()
+
+    assert rules.find_by_id(denver.seeded.id) == borrowed

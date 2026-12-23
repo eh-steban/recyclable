@@ -188,7 +188,10 @@ class LayerReads:
         own_sources: list[SourceDocument],
     ) -> dict[SourceId, SourceDocument]:
         sources = {s.id: s for s in own_sources}
-        for source_id in {m.rule.source_document_id for m in matched}:
+        cited = {m.rule.source_document_id for m in matched} | {
+            s.source_document_id for m in matched for s in m.rule.step_sources
+        }
+        for source_id in cited:
             if source_id not in sources:
                 found = self.sources.find_by_id(source_id)
                 if found is not None:

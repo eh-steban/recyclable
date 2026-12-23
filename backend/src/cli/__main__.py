@@ -11,6 +11,7 @@ Supported subcommands:
 - ``export-approved`` -- write the approved data to a file
 - ``load-approved``   -- load an approved-data file
 - ``aliases`` -- propose one alias on a stored material
+- ``steps`` -- add a step one page states to other pages' pending rules
 - ``unserved`` -- list unserved items and places by request count
 """
 
@@ -29,6 +30,7 @@ _LAZY_SUBCOMMANDS = {
     "export-approved": ("approved_data", "export_main"),
     "load-approved": ("approved_data", "load_main"),
     "aliases": ("aliases", "main"),
+    "steps": ("steps", "main"),
     "unserved": ("unserved", "main"),
 }
 
@@ -54,6 +56,7 @@ def main() -> None:
             "  export-approved -- write the approved data to a file\n"
             "  load-approved   -- load an approved-data file\n"
             "  aliases -- propose one alias on a stored material\n"
+            "  steps -- add a step one page states to other pages' rules\n"
             "  unserved -- list unserved items and places by request count\n"
         )
         print(usage, file=sys.stderr)

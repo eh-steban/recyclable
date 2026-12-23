@@ -23,14 +23,20 @@ from src.domain.ingestion.extraction_llm import (
     ExtractedNote,
     StepKind,
 )
-from src.domain.ingestion.proposals import ProposedStep, RuleProposal
-from src.domain.knowledge_base.rule import AcceptedStatus
+from src.domain.ingestion.proposals import (
+    ProposedStep,
+    RuleProposal,
+    RuleProposalState,
+)
+from src.domain.knowledge_base.rule import AcceptedStatus, Disposition
 from src.domain.knowledge_base.taxonomy import (
     Kind,
     belongs,
     classes_named,
     kind_of,
 )
+from src.domain.knowledge_base.words import words_of
+from src.domain.quote_normalize import same_words
 
 logger = logging.getLogger(__name__)
 
@@ -113,13 +119,49 @@ def anchor_notes(
 def covering_notes(
     rule: RuleProposal, passage: Passage, notes: Iterable[AnchoredNote]
 ) -> tuple[AnchoredNote, ...]:
-    """The notes covering the rule on its passage. A rejected rule takes
-    none: nothing is prepared for a bin that does not take it. Nor does an
-    item attached to another: the size limit is about loose items."""
-    attached = (rule.qualifier or "").casefold().startswith(_ATTACHED)
-    if attached or rule.accepted_status is AcceptedStatus.REJECTED:
+    """The notes covering the rule on its passage."""
+    if not _takes_notes(rule):
         return ()
     return tuple(n for n in notes if n.covers(passage, rule.material))
+
+
+def borrow_step(
+    rule: RuleProposal,
+    step: ProposedStep,
+    covers: Iterable[Kind],
+    unless: str | None = None,
+) -> RuleProposal:
+    """The rule with a step another page of its place states for a class it
+    belongs to (D66); the rule itself when the step is not for it, or when
+    one of its steps already says so or says the `unless` words.
+
+    Only a curbside rule takes one: "empty all containers" is advice for the
+    cart, and wrong for paint or motor oil taken to a drop-off.
+    """
+    reviewed = rule.state not in (
+        RuleProposalState.PENDING,
+        RuleProposalState.FAILED,
+    )
+    said = [s.words for s in rule.steps]
+    wanted = set(words_of(unless or ""))
+    if (
+        reviewed
+        or rule.disposition is not Disposition.CURBSIDE_RECYCLE
+        or not _takes_notes(rule)
+        or not any(belongs(kind_of(rule.material), c) for c in covers)
+        or any(same_words(step.words, s) for s in said)
+        or (wanted and any(wanted <= set(words_of(s)) for s in said))
+    ):
+        return rule
+    return dataclasses.replace(rule, steps=(*rule.steps, step))
+
+
+def _takes_notes(rule: RuleProposal) -> bool:
+    """A rejected rule takes no notes: nothing is prepared for a bin that
+    does not take it. Nor does an item attached to another: a note is about
+    loose items."""
+    attached = (rule.qualifier or "").casefold().startswith(_ATTACHED)
+    return not attached and rule.accepted_status is not AcceptedStatus.REJECTED
 
 
 def with_notes(

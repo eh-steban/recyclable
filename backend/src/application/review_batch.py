@@ -30,6 +30,7 @@ from src.domain.ingestion.proposals import (
     IngestionBatch,
     IngestionBatchId,
     ProposalState,
+    ProposedStep,
     RuleProposal,
     RuleProposalState,
     material_links,
@@ -43,11 +44,17 @@ from src.domain.knowledge_base.material import (
     MaterialCategory,
 )
 from src.domain.knowledge_base.material_repo import MaterialRepo
-from src.domain.knowledge_base.rule import Confidence, Rule, qualifier_key
+from src.domain.knowledge_base.rule import (
+    Confidence,
+    Rule,
+    StepSource,
+    qualifier_key,
+)
 from src.domain.knowledge_base.rule_repo import RuleRepo
 from src.domain.knowledge_base.source import SourceDocument
 from src.domain.knowledge_base.source_repo import SourceRepo
 from src.domain.knowledge_base.taxonomy import kind_of
+from src.domain.quote_normalize import states
 
 logger = logging.getLogger(__name__)
 
@@ -386,8 +393,11 @@ class ReviewBatch:
             accepted_status=proposal.accepted_status,
             source_document_id=document.id,
             source_quote=proposal.quote,
-            preparation_steps=tuple(
-                step.quote or step.stated_support for step in proposal.steps
+            preparation_steps=tuple(s.words for s in proposal.steps),
+            step_sources=tuple(
+                StepSource(step.words, self._page(url, step, document).id)
+                for step in proposal.steps
+                if (url := step.source_url) is not None
             ),
             # A rule Jev kept rejecting is approved flagged (D22).
             confidence=(
@@ -403,6 +413,21 @@ class ReviewBatch:
             self._rule_repo.replace(proposal.replaces_rule_id, rule)
         else:
             self._rule_repo.save(rule)
+
+    def _page(
+        self, url: str, step: ProposedStep, document: SourceDocument
+    ) -> SourceDocument:
+        """The place's other page the step is quoted from (D66); refused when
+        that page, read again since, no longer says it (INV-LLM-002)."""
+        page = self._source_repo.find_by_url(url)
+        if page is None or page.jurisdiction_id != document.jurisdiction_id:
+            raise EntityNotFoundError("SourceDocument", url)
+        if not states(page.source_text, step.words):
+            raise ApprovalConflictError(
+                f"{url} no longer says {step.words!r}; reject the rule or"
+                + " read its page again"
+            )
+        return page
 
     def _write_alias(
         self, alias: AliasProposal, materials: _Materials, *, analogy: bool

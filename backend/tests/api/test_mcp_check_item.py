@@ -234,6 +234,7 @@ async def test_denver_item_returns_layered_answer() -> None:
     assert content["action"] == {
         "disposition": "recycling",
         "preparation_steps": ["Rinse"],
+        "step_sources": [],
     }
     assert content["changed"] is None
 

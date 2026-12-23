@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ItemAnswer, LayerStatement } from "@/lib/api";
+import type { Action, ItemAnswer, LayerStatement } from "@/lib/api";
 
 export const HEADING =
   "text-sm font-semibold uppercase tracking-wide text-gray-500";
@@ -59,5 +59,36 @@ export function LayerBlock({
       </p>
       <p className="text-xs text-gray-500">{`${label} ${s.date}`}</p>
     </div>
+  );
+}
+
+/** The action's steps; one from another page links to that page. */
+export function StepList({ action }: { action: Action }) {
+  return (
+    <ul className="mt-2 list-disc space-y-1 pl-5 text-gray-700">
+      {action.preparationSteps.map((step, i) => {
+        const source = action.stepSources.find((s) => s.step === step)?.source;
+        return (
+          <li key={i}>
+            {step}
+            {source && (
+              <>
+                {" "}
+                (
+                <a
+                  href={source.url}
+                  className="text-blue-700 underline"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {source.title}
+                </a>
+                )
+              </>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

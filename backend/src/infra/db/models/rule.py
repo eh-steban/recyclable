@@ -14,7 +14,7 @@ from sqlalchemy import (
     Text,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.infra.db.models.base import Base
@@ -79,6 +79,10 @@ class RuleORM(Base):
     accepted_status: Mapped[str] = mapped_column(String, nullable=False)
     preparation_steps: Mapped[list[str]] = mapped_column(
         ARRAY(String), nullable=False, server_default=text("ARRAY[]::text[]")
+    )
+    # [{"step", "source_document_id"}]: the steps quoted from another page.
+    step_sources: Mapped[list[dict[str, str]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
     )
     exceptions: Mapped[list[str]] = mapped_column(
         ARRAY(String), nullable=False, server_default=text("ARRAY[]::text[]")

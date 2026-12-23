@@ -27,6 +27,7 @@ from src.api.schemas.item_answer import (
     SourceWire,
     StateRequiresCollectionNote,
     StatusWord,
+    StepSourceWire,
     TiebreakFollowedNote,
     UnverifiedWordNote,
 )
@@ -47,6 +48,7 @@ from src.domain.retrieval.layered_answer import (
     PlaceCandidates,
     PlaceRef,
     Reading,
+    SourceRef,
 )
 
 
@@ -145,7 +147,18 @@ def _action(action: Action | None) -> ActionWire | None:
     return ActionWire(
         disposition=action.disposition,
         preparation_steps=list(action.preparation_steps),
+        step_sources=[
+            StepSourceWire(step=s.step, source=_source(s.source))
+            for s in action.step_sources
+        ],
     )
+
+
+def _source(source: SourceRef | None) -> SourceWire:
+    """Raises ValueError on a source `check_complete` would refuse."""
+    if source is None:
+        raise ValueError("a step with no source never leaves")
+    return SourceWire(title=source.title, url=source.url)
 
 
 def _status(status: AcceptedStatus | None) -> StatusWord | None:
@@ -181,9 +194,7 @@ def _layer(statement: LayerStatement) -> LayerWire:
         ),
         status=_status(statement.status),
         quote=statement.quote,
-        source=SourceWire(
-            title=statement.source.title, url=statement.source.url
-        ),
+        source=_source(statement.source),
         date_label=statement.date_label,
         date=statement.date,
         catch_all=statement.catch_all,

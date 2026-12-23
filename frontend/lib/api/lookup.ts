@@ -36,6 +36,13 @@ interface Material {
 export interface Action {
   disposition: WireAction["disposition"];
   preparationSteps: string[];
+  /** The page of each step quoted from another page than the rule's own. */
+  stepSources: StepSource[];
+}
+
+interface StepSource {
+  step: string;
+  source: { title: string; url: string };
 }
 
 /** One covering layer's statement: its own quote, source and dated label. */
@@ -119,6 +126,7 @@ function translateAction(w: WireAction | null): Action | null {
     w && {
       disposition: w.disposition,
       preparationSteps: w.preparation_steps,
+      stepSources: w.step_sources,
     }
   );
 }

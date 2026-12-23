@@ -60,6 +60,15 @@ class Confidence(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class StepSource:
+    """Another page of the rule's place that one of its steps is quoted
+    from (D66)."""
+
+    step: str
+    source_document_id: SourceId
+
+
+@dataclass(frozen=True, slots=True)
 class Rule:
     """Rule aggregate root.
 
@@ -92,8 +101,12 @@ class Rule:
     superseded_by: RuleId | None = None
     extraction_id: uuid.UUID | None = None
     retired_at: datetime | None = None
+    # Only the steps not quoted from the rule's own source.
+    step_sources: tuple[StepSource, ...] = ()
 
     def __post_init__(self) -> None:
+        if any(s.step not in self.preparation_steps for s in self.step_sources):
+            raise ValueError("a step source names one of the rule's steps")
         if not self.source_quote:
             raise ValueError("source_quote must be non-empty")
 

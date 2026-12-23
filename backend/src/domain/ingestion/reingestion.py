@@ -13,18 +13,27 @@ leave it two current rules on one key (INV-DATA-002): "office paper" and
 """
 
 import dataclasses
-from collections.abc import Sequence
+import logging
+from collections.abc import Iterator, Sequence
 from datetime import date
 
 from src.domain.ingestion.material_match import slug_for, stored_material_for
 from src.domain.ingestion.proposals import (
     BatchProposals,
+    ProposedStep,
     RuleProposal,
     material_links,
 )
 from src.domain.knowledge_base.material import Material, MaterialId
-from src.domain.knowledge_base.rule import Rule, qualifier_key
-from src.domain.quote_normalize import normalize
+from src.domain.knowledge_base.rule import (
+    AcceptedStatus,
+    Rule,
+    qualifier_key,
+)
+from src.domain.knowledge_base.source import SourceDocument
+from src.domain.quote_normalize import normalize, same_words, states
+
+logger = logging.getLogger(__name__)
 
 
 def _current_for(
@@ -56,6 +65,59 @@ def _unchanged(proposal: RuleProposal, rule: Rule) -> bool:
         and proposal.quote is not None
         and normalize(proposal.quote) == normalize(rule.source_quote)
     )
+
+
+def keeping_borrowed_steps(
+    proposals: BatchProposals,
+    current: Sequence[Rule],
+    waiting: Sequence[RuleProposal],
+    pages: Sequence[SourceDocument],
+    url: str,
+) -> BatchProposals:
+    """The proposals of the page at `url`, each with the steps borrowed from
+    the place's other `pages` (D66), which reading this page does not state.
+
+    They come from the live rule a proposal replaces and from the rule of
+    its name still `waiting` for review. A rule now rejected keeps none, nor
+    is a step kept once its page no longer says it.
+    """
+    by_id = {rule.id: rule for rule in current}
+    by_source = {page.id: page for page in pages}
+    by_url = {page.url: page for page in pages if page.url != url}
+
+    def borrowed(proposal: RuleProposal) -> Iterator[ProposedStep]:
+        replaced = proposal.replaces_rule_id
+        rule = None if replaced is None else by_id.get(replaced)
+        for s in rule.step_sources if rule else ():
+            if page := by_source.get(s.source_document_id):
+                yield ProposedStep(s.step, s.step, source_url=page.url)
+        for other in waiting:
+            if _name(other) == _name(proposal):
+                yield from (s for s in other.steps if s.source_url)
+
+    def kept(proposal: RuleProposal) -> RuleProposal:
+        if proposal.accepted_status is AcceptedStatus.REJECTED:
+            return proposal
+        steps = list(proposal.steps)
+        for step in borrowed(proposal):
+            page = by_url.get(step.source_url or "")
+            if page is None or not states(page.source_text, step.words):
+                logger.warning(
+                    "borrowed step not kept: material=%r page=%s",
+                    proposal.material,
+                    step.source_url,
+                )
+            elif not any(same_words(step.words, s.words) for s in steps):
+                steps.append(step)
+        return dataclasses.replace(proposal, steps=tuple(steps))
+
+    return dataclasses.replace(
+        proposals, rules=tuple(kept(rule) for rule in proposals.rules)
+    )
+
+
+def _name(rule: RuleProposal) -> tuple[str, str]:
+    return rule.material.casefold(), (rule.qualifier or "").casefold()
 
 
 def without_shared_links(

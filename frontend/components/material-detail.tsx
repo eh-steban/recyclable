@@ -1,5 +1,5 @@
 import type { MaterialPage } from "@/lib/api";
-import { LayerBlock, StatusBadge } from "./layer-statement";
+import { LayerBlock, StatusBadge, StepList } from "./layer-statement";
 
 interface MaterialDetailProps {
   page: MaterialPage;
@@ -58,11 +58,7 @@ export function MaterialDetail({ page }: MaterialDetailProps) {
           <h2 className="text-lg font-semibold text-gray-800">
             Preparation steps
           </h2>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-gray-700">
-            {action.preparationSteps.map((step, i) => (
-              <li key={i}>{step}</li>
-            ))}
-          </ul>
+          <StepList action={action} />
         </section>
       )}
 

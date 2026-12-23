@@ -6,7 +6,7 @@ import type {
   Note,
   Refusal,
 } from "@/lib/api";
-import { HEADING, LayerBlock, StatusBadge } from "./layer-statement";
+import { HEADING, LayerBlock, StatusBadge, StepList } from "./layer-statement";
 
 interface AnswerCardProps {
   lookup: Lookup;
@@ -76,13 +76,7 @@ function ActionBlock({ action }: { action: Action }) {
   return (
     <section className="mt-4">
       <p className="text-gray-800">What to do: {action.disposition}</p>
-      {action.preparationSteps.length > 0 && (
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-gray-700">
-          {action.preparationSteps.map((step, i) => (
-            <li key={i}>{step}</li>
-          ))}
-        </ul>
-      )}
+      {action.preparationSteps.length > 0 && <StepList action={action} />}
     </section>
   );
 }

@@ -20,6 +20,7 @@ from src.domain.retrieval.layered_answer import (
     MaterialRef,
     PlaceRef,
     SourceRef,
+    StepCitation,
 )
 
 DENVER = PlaceRef(name="Denver", slug="denver-co-us")
@@ -105,3 +106,17 @@ def test_deciding_layer_not_among_its_layers_becomes_refusal() -> None:
     answer = _decided(STATE_ACCEPTS)
 
     assert check_complete(answer, frozenset({Layer.STATE})) == INCOMPLETE
+
+
+def test_a_borrowed_step_with_no_page_is_refused() -> None:
+    page = SourceRef(title="FAQ", url="https://denver.gov/faq")
+
+    def answer(source: SourceRef | None) -> LayeredAnswer:
+        action = Action(
+            "recycling", ("Empty it.",), (StepCitation("Empty it.", source),)
+        )
+        return dataclasses.replace(_decided(LOCAL_ACCEPTS), action=action)
+
+    covering = frozenset({Layer.LOCAL})
+    assert check_complete(answer(page), covering) == answer(page)
+    assert check_complete(answer(None), covering) == INCOMPLETE

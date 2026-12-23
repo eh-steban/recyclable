@@ -30,8 +30,8 @@ from src.domain.retrieval.layered_answer import (
     Note,
     NoteCode,
     PlaceRef,
-    SourceRef,
     action_of,
+    source_ref,
 )
 
 # Before this day the Minimum Recyclables List never decides a city's
@@ -71,8 +71,8 @@ def select_layers(
         _rule_statement(Layer.STATE, state_rules.place, m, sources)
         for m in state
     )
-    local_res = _resolve(local)
-    state_res = _resolve(state)
+    local_res = _resolve(local, sources)
+    state_res = _resolve(state, sources)
     notes = _disagreement_notes(Layer.LOCAL, local_res) + _disagreement_notes(
         Layer.STATE, state_res
     )
@@ -191,8 +191,10 @@ def _stated(rules: Sequence[MatchedRule]) -> tuple[MatchedRule, ...]:
     )
 
 
-def _resolve(rules: Sequence[MatchedRule]) -> LayerResolution | None:
-    return resolve_layer([m.rule for m in rules]) if rules else None
+def _resolve(
+    rules: Sequence[MatchedRule], sources: Mapping[SourceId, SourceDocument]
+) -> LayerResolution | None:
+    return resolve_layer([m.rule for m in rules], sources) if rules else None
 
 
 def _disagreement_notes(
@@ -245,10 +247,6 @@ def _dated(
     return DateLabel.VERIFIED_ON, source.fetched_at.date()
 
 
-def _source_ref(source: SourceDocument | None) -> SourceRef | None:
-    return None if source is None else SourceRef(source.title, source.url)
-
-
 def _rule_statement(
     layer: Layer,
     place: PlaceRef,
@@ -266,11 +264,11 @@ def _rule_statement(
         ),
         status=rule.accepted_status,
         quote=rule.source_quote,
-        source=_source_ref(source),
+        source=source_ref(source),
         date_label=label,
         date=dated,
         catch_all=False,
-        action=action_of(rule),
+        action=action_of(rule, sources),
     )
 
 
@@ -292,7 +290,7 @@ def _place_statement(
         material=None,
         status=status,
         quote=None if catch_all is None else catch_all.quote,
-        source=_source_ref(source),
+        source=source_ref(source),
         date_label=label,
         date=dated,
         catch_all=catch_all is not None,

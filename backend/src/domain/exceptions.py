@@ -123,7 +123,8 @@ class RuleNotCurrentError(DomainError):
 
 
 class ApprovalConflictError(DomainError):
-    """Approval would leave two current rules on one key (INV-DATA-002)."""
+    """Approval would leave two current rules on one key (INV-DATA-002), or
+    a step cited to a page that no longer says it (INV-LLM-002)."""
 
 
 class PlaceParentLoopError(DomainError):

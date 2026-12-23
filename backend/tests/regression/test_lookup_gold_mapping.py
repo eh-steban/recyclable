@@ -72,7 +72,11 @@ def _answer(
 
 def test_answer_response_maps_status_layers_and_action() -> None:
     content = _answer(
-        action={"disposition": "recycling", "preparation_steps": ["Rinse"]}
+        action={
+            "disposition": "recycling",
+            "preparation_steps": ["Rinse"],
+            "step_sources": [],
+        }
     )
 
     answer = map_check_item(content, location="Denver", directory=DIRECTORY)
@@ -116,6 +120,7 @@ def test_negated_step_maps_only_to_do_not_text() -> None:
         action={
             "disposition": "recycling",
             "preparation_steps": ["Rinse the jar", "Do not bag recyclables"],
+            "step_sources": [],
         }
     )
 

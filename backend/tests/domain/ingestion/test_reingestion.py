@@ -8,14 +8,26 @@ meet only their own current rule.
 import dataclasses
 import uuid
 
-from src.domain.ingestion.proposals import BatchProposals, RuleProposal
-from src.domain.ingestion.reingestion import against_current_rules
+from src.domain.ingestion.proposals import (
+    BatchProposals,
+    ProposedStep,
+    RuleProposal,
+)
+from src.domain.ingestion.reingestion import (
+    against_current_rules,
+    keeping_borrowed_steps,
+)
 from src.domain.knowledge_base.rule import (
     AcceptedStatus,
     Disposition,
     Rule,
+    StepSource,
 )
-from tests.utils.builders.knowledge_base import make_material, make_rule
+from tests.utils.builders.knowledge_base import (
+    make_material,
+    make_rule,
+    make_source_document,
+)
 
 _BUCKET = make_material(slug="plastic-buckets", canonical_name="plastic bucket")
 _SMALL = "Plastic buckets up to 5 gallons"
@@ -179,3 +191,70 @@ def test_a_dropped_link_does_not_leave_a_clash_by_name() -> None:
     )
 
     assert [r.material_slug for r in after.rules] == [None, None, None]
+
+
+_FAQ = "https://denver.gov/faq"
+_LIST = "https://denver.gov/list"
+_BORROWED = ProposedStep("Empty it.", "Empty it.", source_url=_FAQ)
+
+
+def _borrowing(
+    status: AcceptedStatus,
+    *own: ProposedStep,
+    says: str = "Empty it.",
+    read: str = _LIST,
+) -> RuleProposal:
+    """The page's line met again, over a live rule with a borrowed step."""
+    faq = make_source_document(url=_FAQ, source_text=says)
+    live = dataclasses.replace(
+        _current(None, "Plastic buckets."),
+        preparation_steps=("Empty it.",),
+        step_sources=(StepSource("Empty it.", faq.id),),
+    )
+    met = dataclasses.replace(
+        _proposal(None, _SMALL),
+        accepted_status=status,
+        replaces_rule_id=live.id,
+        steps=own,
+    )
+    [after] = keeping_borrowed_steps(
+        BatchProposals(rules=(met,)), [live], [], [faq], read
+    ).rules
+    return after
+
+
+def test_a_replacement_keeps_the_step_borrowed_from_another_page() -> None:
+    assert _borrowing(AcceptedStatus.ACCEPTED).steps == (_BORROWED,)
+
+
+def test_a_borrowed_step_the_page_now_says_itself_is_not_repeated() -> None:
+    own = ProposedStep("Empty it", "Empty it.")
+
+    assert _borrowing(AcceptedStatus.ACCEPTED, own).steps == (own,)
+
+
+def test_a_replacement_that_rejects_the_item_keeps_no_borrowed_step() -> None:
+    assert _borrowing(AcceptedStatus.REJECTED).steps == ()
+
+
+def test_a_step_its_page_no_longer_says_is_not_kept() -> None:
+    after = _borrowing(AcceptedStatus.ACCEPTED, says="Rinse it.")
+
+    assert after.steps == ()
+
+
+def test_a_page_does_not_borrow_from_itself() -> None:
+    assert _borrowing(AcceptedStatus.ACCEPTED, read=_FAQ).steps == ()
+
+
+def test_a_step_borrowed_by_a_rule_still_waiting_is_kept() -> None:
+    faq = make_source_document(url=_FAQ, source_text="Empty it.")
+    small = _proposal("up to 5 gallons", _SMALL)
+    large = _proposal("over 5 gallons", _LARGE)
+    waiting = dataclasses.replace(small, steps=(_BORROWED,))
+
+    after = keeping_borrowed_steps(
+        BatchProposals(rules=(small, large)), [], [waiting], [faq], _LIST
+    )
+
+    assert [r.steps for r in after.rules] == [(_BORROWED,), ()]

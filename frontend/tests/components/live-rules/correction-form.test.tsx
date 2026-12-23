@@ -30,7 +30,13 @@ function correctionBatch() {
       makeRuleProposal({
         id: PROPOSAL_ID,
         quote: "Aluminum cans go in the purple cart",
-        steps: [{ statedSupport: "Rinse the can.", quote: "rinse cans" }],
+        steps: [
+          {
+            statedSupport: "Rinse the can.",
+            quote: "rinse cans",
+            sourceUrl: null,
+          },
+        ],
         state: "failed",
         jevRead: {
           model: "jev-1.13.0",
