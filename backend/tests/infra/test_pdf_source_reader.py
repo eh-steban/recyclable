@@ -20,6 +20,7 @@ from tests.utils.pdf import (
     Open,
     Wide,
     grid_page,
+    placed_page,
     table_page,
     text_pdf,
 )
@@ -325,3 +326,131 @@ def test_a_word_on_the_page_but_in_no_line_read_is_missing() -> None:
     assert (
         missing_words(page, ["Metal Steel Containers Curbside Note Note"]) == []
     )
+
+
+# -- a page set in columns ---------------------------------------------------
+
+
+def _column(x: float, *lines: str) -> list[tuple[float, float, str]]:
+    return [(x, 700 - 12 * i, line) for i, line in enumerate(lines)]
+
+
+def _lines(*texts: list[tuple[float, float, str]]) -> list[str]:
+    page = placed_page([text for column in texts for text in column])
+    return _read_page(page)
+
+
+def test_columns_are_read_one_after_another() -> None:
+    lines = _lines(
+        [(40, 730, "What we take at the center")],
+        _column(40, "PAPER", "* newspaper with inserts", "* junk mail"),
+        _column(240, "GLASS", "* glass bottles and jars", "* no ceramics"),
+    )
+
+    assert lines == [
+        "What we take at the center",
+        "PAPER",
+        "* newspaper with inserts",
+        "* junk mail",
+        "GLASS",
+        "* glass bottles and jars",
+        "* no ceramics",
+    ]
+
+
+def test_an_item_wrapped_in_its_column_is_one_line() -> None:
+    lines = _lines(
+        [
+            (40, 700, "* paperboard, such as cereal"),
+            (48, 688, "boxes and shoe boxes"),
+            (40, 676, "* magazines"),
+        ],
+        _column(240, "* glass bottles", "* glass jars", "* no mirrors"),
+    )
+
+    assert lines[:2] == [
+        "* paperboard, such as cereal boxes and shoe boxes",
+        "* magazines",
+    ]
+
+
+def test_a_table_without_borders_keeps_each_answer_with_its_item() -> None:
+    lines = _lines(
+        _column(40, "Glass bottles and jars", "Window glass", "Tin cans"),
+        _column(240, "Yes", "No", "Yes"),
+    )
+
+    assert lines == [
+        "Glass bottles and jars Yes",
+        "Window glass No",
+        "Tin cans Yes",
+    ]
+
+
+def test_a_table_without_borders_beside_columns_keeps_its_rows() -> None:
+    lines = _lines(
+        _column(40, "* newspaper and junk mail", "* cardboard", "* books"),
+        _column(240, "* glass bottles and jars", "* no mirrors", "* no cups"),
+        [(40, 500, "Glass bottles and jars"), (240, 500, "Yes")],
+        [(40, 488, "Window glass from a house"), (240, 488, "No")],
+        [(40, 476, "Tin cans of any size"), (240, 476, "Yes")],
+    )
+
+    assert "Window glass from a house No" in lines
+
+
+def test_a_plain_lists_items_are_not_joined() -> None:
+    lines = _lines(
+        _column(40, "* paper", "* cardboard", "* cartons", "* books"),
+        _column(
+            240, "Rinsed bottles, jars and jugs", "No plastic bags", "Tin cans"
+        ),
+        [(240, 640, "Foil and pie plates")],
+    )
+
+    assert "Rinsed bottles, jars and jugs" in lines
+    assert "No plastic bags" in lines
+
+
+def test_long_answers_stay_with_their_items() -> None:
+    lines = _lines(
+        _column(
+            40,
+            "Empty aerosol cans of any kind",
+            "Plastic bags and shrink wrap",
+            "Paint cans with dried paint",
+        ),
+        _column(
+            320,
+            "Put it in your blue cart",
+            "Take it back to the store",
+            "Bring it to the paint shop",
+        ),
+    )
+
+    assert "Plastic bags and shrink wrap Take it back to the store" in lines
+
+
+def test_an_answer_centred_beside_a_wrapped_item_stays_by_it() -> None:
+    lines = _lines(
+        [(40, 700, "Glass bottles and jars of any"), (40, 688, "color")],
+        [(40, 670, "Window glass, mirrors and"), (40, 658, "dishes")],
+        [(40, 640, "Tin and steel cans, labels"), (40, 628, "left on")],
+        [(320, 694, "Yes"), (320, 664, "No"), (320, 634, "Yes")],
+    )
+
+    text = " ".join(lines)
+    assert text.index("Yes") < text.index("Window glass")
+    assert text.index("No") < text.index("Tin and steel")
+
+
+def test_a_gap_level_across_two_columns_does_not_end_them() -> None:
+    lines = _lines(
+        _column(40, "ACCEPTED", "* paper", "* books"),
+        [(40, 630, "* glass jars"), (40, 618, "* tin cans")],
+        [(40, 606, "* jugs")],
+        _column(320, "NOT ACCEPTED", "* foam", "* film"),
+        [(320, 630, "* diapers"), (320, 618, "* hoses"), (320, 606, "* rope")],
+    )
+
+    assert lines.index("* jugs") < lines.index("NOT ACCEPTED")

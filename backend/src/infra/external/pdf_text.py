@@ -1,7 +1,8 @@
 """A PDF read into lines, in a child process capped in memory and time.
 
 Only the registered pages are read (AC-90), a text line of the page to a
-line. A ruled table's row is one line whatever its cells wrap to, the
+line; a page set in columns is read a column at a time, its wrapped lines
+joined. A ruled table's row is one line whatever its cells wrap to, the
 cells split by tabs, so a row's cells can be named by its table's header
 (Jev reads them so). Ligatures are spelled out, so a quote matches the
 words a person reads.
@@ -169,9 +170,234 @@ def _outside(boxes: list[Box]) -> Callable[[dict[str, object]], bool]:
     return keep
 
 
+@dataclass(frozen=True, slots=True)
+class _Run:
+    """Words side by side on one line, with no gap as wide as a gutter."""
+
+    x0: float
+    x1: float
+    top: float
+    bottom: float
+    text: str
+
+    @property
+    def height(self) -> float:
+        return self.bottom - self.top
+
+
+# A gutter is at least this many times the usual line's height wide.
+_GUTTER: Final = 0.8
+# Text side by side in fewer lines than this is a row, not two columns.
+_COLUMN_LINES: Final = 3
+# A blank band across the page this many lines tall parts two sections.
+_SECTION_BAND: Final = 2.0
+_BULLETS: Final = frozenset("•●○◦▪■–-*·")
+
+
+def _runs(page: Page) -> list[_Run]:
+    """The page's text as runs, each line of it split at its wide gaps. A
+    bullet stays with the words it marks, however wide the gap."""
+    words = cast(list[dict[str, float | str]], page.extract_words())
+    runs: list[_Run] = []
+    for w in words:
+        run = _Run(
+            float(w["x0"]),
+            float(w["x1"]),
+            float(w["top"]),
+            float(w["bottom"]),
+            _clean(str(w["text"])),
+        )
+        last = runs[-1] if runs else None
+        if last is None or not _continues(last, run):
+            runs.append(run)
+            continue
+        runs[-1] = _Run(
+            last.x0,
+            run.x1,
+            min(last.top, run.top),
+            max(last.bottom, run.bottom),
+            f"{last.text} {run.text}",
+        )
+    return runs
+
+
+def _continues(last: _Run, word: _Run) -> bool:
+    height = min(last.height, word.height)
+    gap = word.x0 - last.x1
+    return (
+        _level(last, word)
+        and gap > -height
+        and (gap < height * _GUTTER or last.text in _BULLETS)
+    )
+
+
+def _gap(spans: list[tuple[float, float]]) -> tuple[float, float]:
+    """The widest gap between the spans, and its middle; (0, 0) for none."""
+    widest = (0.0, 0.0)
+    spans = sorted(spans)
+    end = spans[0][1]
+    for start, stop in spans[1:]:
+        widest = max(widest, (start - end, (start + end) / 2))
+        end = max(end, stop)
+    return widest
+
+
+def _usual_height(runs: list[_Run]) -> float:
+    return sorted(r.height for r in runs)[len(runs) // 2]
+
+
+def _sides(runs: list[_Run]) -> tuple[list[_Run], list[_Run]] | None:
+    """The runs left and right of a gutter no run crosses, or None."""
+    width, middle = _gap([(r.x0, r.x1) for r in runs])
+    if width < _usual_height(runs) * _GUTTER:
+        return None
+    return (
+        [r for r in runs if r.x1 <= middle],
+        [r for r in runs if r.x0 >= middle],
+    )
+
+
+def _columns_of(runs: list[_Run]) -> tuple[list[_Run], list[_Run]] | None:
+    """The sides of the gutter when they are two columns, else None."""
+    sides = _sides(runs)
+    if (
+        sides is None
+        or min(len(_lines_of(side)) for side in sides) < _COLUMN_LINES
+        or _is_table(*sides)
+    ):
+        return None
+    return sides
+
+
+def _lines_of(runs: list[_Run]) -> list[_Run]:
+    """The runs level with one another joined, top to bottom."""
+    lines: list[list[_Run]] = []
+    for run in sorted(runs, key=lambda r: r.bottom):
+        if lines and _level(lines[-1][0], run):
+            lines[-1].append(run)
+        else:
+            lines.append([run])
+    return [
+        _Run(
+            min(r.x0 for r in line),
+            max(r.x1 for r in line),
+            min(r.top for r in line),
+            max(r.bottom for r in line),
+            " ".join(r.text for r in sorted(line, key=lambda r: r.x0)),
+        )
+        for line in lines
+    ]
+
+
+def _level(one: _Run, other: _Run) -> bool:
+    return abs(one.bottom - other.bottom) < min(one.height, other.height) / 2
+
+
+def _is_table(left: list[_Run], right: list[_Run]) -> bool:
+    """Whether the sides may be the cells of a table with no borders, whose
+    rows must not be parted: an item and its answer ("Glass jars", "Yes").
+    One side has no bullets and stands level with the other on every line.
+    Two plain lists set so are read as rows too, for no line tells them
+    from a table."""
+    sides = _lines_of(left), _lines_of(right)
+    return any(
+        not any(line.text[0] in _BULLETS for line in side)
+        and all(
+            any(
+                _level(line, other)
+                # An answer centred beside an item of two lines.
+                or (len(side) < len(across) and _overlap(line, other))
+                for other in across
+            )
+            for line in side
+        )
+        for side, across in (sides, sides[::-1])
+    )
+
+
+def _overlap(one: _Run, other: _Run) -> bool:
+    return one.top < other.bottom and other.top < one.bottom
+
+
+def _in_columns(runs: list[_Run]) -> list[list[_Run]]:
+    """The runs parted into the blocks a person reads one after another:
+    cut down a gutter where there is one, else across the widest blank
+    band, and each part cut again. A band tall enough to part sections is
+    cut first, so a table under two columns is not cut with them; one that
+    only spaces out the same two columns is not a section's end."""
+    if len(runs) < 2 * _COLUMN_LINES:
+        return [runs]
+    band, middle = _gap([(r.top, r.bottom) for r in runs])
+    above = [r for r in runs if r.bottom <= middle]
+    below = [r for r in runs if r.top >= middle]
+    columns = _columns_of(runs)
+    sections = band >= _SECTION_BAND * _usual_height(runs) and not (
+        columns and _columns_of(above) and _columns_of(below)
+    )
+    if not sections:
+        if columns is not None:
+            left, right = columns
+            return [*_in_columns(left), *_in_columns(right)]
+        sides = _sides(runs)
+        if band <= 0 or (sides is not None and _is_table(*sides)):
+            return [runs]
+    blocks = [*_in_columns(above), *_in_columns(below)]
+    return blocks if len(blocks) > 2 else [runs]
+
+
+def _block_lines(runs: list[_Run]) -> list[str]:
+    """A block's lines, a wrapped one joined to the one it runs on from: it
+    is indented under a bullet, or its first word would not have fitted at
+    the column's edge. A capital there starts an item of its own ("No
+    plastic bags"). Lines of cells side by side are rows, never joined."""
+    rows = _lines_of(runs)
+    if len(rows) < len(runs):
+        return [row.text for row in rows]
+    edge = max(r.x1 for r in runs)
+    lines: list[str] = []
+    last: _Run | None = None
+    bullet: _Run | None = None
+    for run in rows:
+        first = run.text.split(" ", 1)[0]
+        wrapped = (
+            last is not None
+            and first not in _BULLETS
+            and run.top - last.bottom < run.height / 2
+            and abs(run.height - last.height) < 1
+            and (
+                (bullet is not None and run.x0 > bullet.x0 + run.height / 4)
+                or (
+                    not first[0].isupper()
+                    and last.x1 + run.height / 4 + _width(run, first) > edge
+                )
+            )
+        )
+        if wrapped:
+            lines[-1] = f"{lines[-1]} {run.text}"
+        else:
+            lines.append(run.text)
+            bullet = run if first in _BULLETS else None
+        last = run
+    return lines
+
+
+def _width(run: _Run, word: str) -> float:
+    return (run.x1 - run.x0) * len(word) / len(run.text)
+
+
 def _page_lines(page: Page, words: _Words) -> list[str]:
-    """The page's text lines and table rows, top to bottom."""
-    tables = page.find_tables()
+    """The page's text lines and table rows, top to bottom; a page with no
+    table set in columns is read a column at a time."""
+    # Boxes drawn around nothing are decoration, not a table.
+    tables = [
+        table
+        for table in page.find_tables()
+        if words.within(cast(Box, table.bbox))
+    ]
+    if not tables and (runs := _runs(page)):
+        blocks = _in_columns(runs)
+        if len(blocks) > 1:
+            return [line for block in blocks for line in _block_lines(block)]
     rest = page.filter(_outside([cast(Box, table.bbox) for table in tables]))
     text_lines = cast(list[dict[str, float | str]], rest.extract_text_lines())
     placed = [

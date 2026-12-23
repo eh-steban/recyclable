@@ -45,6 +45,13 @@ def _text_at(x: float, y: float, text: str) -> str:
     return f"BT /F1 9 Tf 1 0 0 1 {x} {y} Tm ({_escape(text)}) Tj ET "
 
 
+def placed_page(texts: Sequence[tuple[float, float, str]]) -> bytes:
+    """A page stream showing each text at its (x, y)."""
+    return "".join(_text_at(x, y, text) for x, y, text in texts).encode(
+        "latin-1"
+    )
+
+
 def table_page(
     above: Sequence[str],
     rows: Sequence[Row],
