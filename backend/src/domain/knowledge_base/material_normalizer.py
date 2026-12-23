@@ -28,6 +28,7 @@ from src.domain.knowledge_base.normalization_result import (
     Uncertain,
 )
 from src.domain.knowledge_base.taxonomy import (
+    ALWAYS_MADE_OF,
     kind_of,
     same_substance,
     singular,
@@ -140,6 +141,14 @@ class MaterialNormalizerService:
         by_id = {m.id: m for m in materials}
         names: list[tuple[Material, MaterialAlias | None, tuple[str, ...]]] = [
             (m, None, words_of(m.canonical_name)) for m in materials
+        ]
+        # "Magazine" is the whole name of a paper magazine (D63).
+        names += [
+            (m, None, words_of(m.form))
+            for m in materials
+            if m.form is not None
+            and m.form in ALWAYS_MADE_OF
+            and _ends_an_item(words, words_of(m.form))
         ]
         names += [
             (by_id[a.material_id], a, words_of(a.alias))
@@ -365,14 +374,31 @@ _ASKING = frozenset({"i", "we", "you", "they", "it", "that", "be", "is"})
 _JOINING = frozenset({"and", "for", "from", "in", "of", "on", "or", "with"})
 
 
+def _ends_an_item(words: tuple[str, ...], name: tuple[str, ...]) -> bool:
+    """Whether the name is the item, not what another item is for: a
+    "newspaper bag" is a bag."""
+    start = _span(words, name)
+    if start is None:
+        return False
+    after = words[start + len(name) :]
+    return not after or after[0] in _JOINING | _ASKING | {"recyclable"}
+
+
 def _made_of_another(resolved: Resolved, words: tuple[str, ...]) -> bool:
     """Whether the words right before the matched name say the item is made
     of something else: a rule on plastic straws says nothing of a "paper
     straw" that the alias "straw" matched (D58)."""
     name = words_of(_matched_name(resolved))
     made_of = resolved.material.made_of
+    form = resolved.material.form
+    if form is not None and form in ALWAYS_MADE_OF:
+        # The bare form may be what matched; the full name holds it too.
+        name = words_of(form)
     start = _span(words, name)
-    if made_of is None or start is None or kind_of(" ".join(name)).made_of:
+    if made_of is None or start is None:
+        return False
+    text = " ".join(name)
+    if text not in ALWAYS_MADE_OF and kind_of(text).made_of is not None:
         return False
     before = words[:start]
     ends = [i for i, w in enumerate(before) if w in _JOINING]

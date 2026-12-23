@@ -609,6 +609,30 @@ def test_a_plural_is_the_same_item_as_its_name() -> None:
     assert svc.normalize("paper straws", _PLACE) == Uncertain(closest=(straw,))
 
 
+@pytest.mark.parametrize("query", ["magazine", "old magazines"])
+def test_a_magazine_is_always_paper(query: str) -> None:
+    [magazine] = _placed("paper magazine")
+    svc = _words_service(rows=[], materials=[magazine])
+
+    result = svc.normalize(query, _PLACE)
+
+    assert isinstance(result, Resolved)
+    assert result.material == magazine
+    assert svc.normalize("metal magazine", _PLACE) == Uncertain(
+        closest=(magazine,)
+    )
+
+
+def test_an_item_for_newspapers_is_no_newspaper() -> None:
+    newspaper, bag = _placed("paper newspaper", "plastic bag")
+    svc = _words_service(rows=[], materials=[newspaper, bag])
+
+    result = svc.normalize("newspaper bag", _PLACE)
+
+    assert isinstance(result, Uncertain)
+    assert set(result.closest) == {newspaper, bag}
+
+
 def test_a_substance_is_no_form() -> None:
     """ "Glasses" are worn; the material "glass" is not offered for them."""
     svc = _words_service(rows=[], materials=_placed("glass"))

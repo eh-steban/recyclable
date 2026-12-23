@@ -48,6 +48,13 @@ _SUBSTANCES: Final[Mapping[str, str | None]] = {
     "rubber": None,
 }
 
+# Items made of one thing only, whether or not a name says so. The owner
+# settled that a magazine is paper, never a weapon's (D63).
+ALWAYS_MADE_OF: Final[Mapping[str, str]] = {
+    "magazine": "paper",
+    "newspaper": "paper",
+}
+
 # Read only where a name writes them in capitals, as extraction does: "pet
 # food can" is no PET can.
 _ACRONYMS: Final = frozenset(
@@ -170,7 +177,8 @@ def kind_of(name: str) -> Kind:
         if made_of is not None:
             form = " ".join(words[at + 1 :] or words)
             return Kind(form.casefold(), made_of)
-    return Kind(" ".join(words))
+    form = " ".join(words)
+    return Kind(form, ALWAYS_MADE_OF.get(form))
 
 
 def same_substance(a: str, b: str) -> bool:

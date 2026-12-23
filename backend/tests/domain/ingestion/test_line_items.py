@@ -75,13 +75,15 @@ def test_an_item_is_named_by_its_own_part_of_the_line(
 @pytest.mark.parametrize(
     ("line", "material", "name"),
     [
-        ("Magazines", "paper magazine", "magazine"),
-        ("Newspapers, magazines and mail", "paper magazine", "magazine"),
+        ("Postcards", "paper postcard", "postcard"),
+        # Always paper, so "magazine" already is its whole name.
+        ("Magazines", "paper magazine", None),
+        ("Newspapers, postcards and mail", "paper postcard", "postcard"),
         ("Clean, dry phone books", "paper phone book", "phone book"),
         (
-            "Glossy ads, phone books (remove paper sleeves), magazines",
-            "paper magazine",
-            "magazine",
+            "Glossy ads, phone books (remove paper sleeves), postcards",
+            "paper postcard",
+            "postcard",
         ),
         ("Loose-leaf paper, note pads", "paper note pad", "note pad"),
         ("Scrap metal", "scrap metal", None),
@@ -91,10 +93,10 @@ def test_an_item_is_named_by_its_own_part_of_the_line(
         ("Clean plastic cutlery and gloves", "plastic glove", None),
         ("Gloves (plastic)", "plastic glove", None),
         # Here paper is the heading, or an item of its own.
-        ("Paper: newspapers, magazines", "paper magazine", "magazine"),
-        ("Cardboard, magazines, phone books", "paper magazine", "magazine"),
-        ("Office paper and magazines", "paper magazine", "magazine"),
-        ("Paper bags, magazines", "paper magazine", "magazine"),
+        ("Paper: newspapers, postcards", "paper postcard", "postcard"),
+        ("Cardboard, postcards, phone books", "paper postcard", "postcard"),
+        ("Office paper and postcards", "paper postcard", "postcard"),
+        ("Paper bags, postcards", "paper postcard", "postcard"),
         # A cup or a straw comes in many substances.
         ("Cups", "plastic cup", None),
         ("Straws", "plastic straw", None),
