@@ -93,9 +93,9 @@ function describe(difference: string, previous: PreviousRule): string {
     case "flagged":
       return "Flagged by Jev this time, not last time";
     case "link":
-      return "Linked to a different stored material than last time";
+      return "Its link to a stored material changed since last time";
     case "replaces":
-      return "Replaces a different current rule than last time";
+      return "The current rule it replaces, if any, changed since last time";
     case "approved_before":
       return "You approved this before; its live rule has since been retired or corrected";
     case "rejected_before":

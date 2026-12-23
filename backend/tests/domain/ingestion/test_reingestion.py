@@ -5,6 +5,7 @@ effective date; two lines on one material told apart by qualifier each
 meet only their own current rule.
 """
 
+import dataclasses
 import uuid
 
 from src.domain.ingestion.proposals import BatchProposals, RuleProposal
@@ -88,3 +89,93 @@ def test_qualifier_case_and_spacing_meet_the_same_rule() -> None:
 
     [changed] = after.rules
     assert changed.replaces_rule_id == small.id
+
+
+def test_items_sharing_one_link_each_become_their_own_material() -> None:
+    general = _current(None, "Buckets")
+    pail, tub = (
+        dataclasses.replace(_proposal(None, name), material=name)
+        for name in ("paint pail", "ice cream tub")
+    )
+
+    after = against_current_rules(
+        BatchProposals(rules=(pail, tub)), [general], [_BUCKET]
+    )
+
+    assert [(r.material_slug, r.replaces_rule_id) for r in after.rules] == [
+        (None, None),
+        (None, None),
+    ]
+
+
+def test_the_stored_materials_own_name_still_meets_its_rule() -> None:
+    general = _current(None, "Buckets")
+    own = _proposal(None, "Plastic buckets")
+    pail = dataclasses.replace(own, id=uuid.uuid4(), material="paint pail")
+
+    after = against_current_rules(
+        BatchProposals(rules=(own, pail)), [general], [_BUCKET]
+    )
+
+    assert [r.replaces_rule_id for r in after.rules] == [general.id, None]
+
+
+def test_one_item_with_two_qualifiers_keeps_its_link() -> None:
+    lines = (_proposal("small", _SMALL), _proposal("large", _LARGE))
+
+    after = against_current_rules(BatchProposals(rules=lines), [], [_BUCKET])
+
+    assert [r.material_slug for r in after.rules] == ["plastic-buckets"] * 2
+
+
+def test_items_told_apart_by_qualifier_may_share_a_link() -> None:
+    small = _current("up to 5 gallons", _SMALL)
+    large = _current("over 5 gallons", _LARGE)
+    lines = (
+        dataclasses.replace(
+            _proposal("up to 5 gallons", _SMALL), material="small bucket"
+        ),
+        _proposal("over 5 gallons", _LARGE),
+    )
+
+    after = against_current_rules(
+        BatchProposals(rules=lines), [small, large], [_BUCKET]
+    )
+
+    assert after.rules == ()
+
+
+def test_an_item_does_not_take_the_rule_of_the_materials_own_name() -> None:
+    general = _current(None, "Buckets")
+    own = dataclasses.replace(_proposal(None, "Buckets"), material_slug=None)
+    pail = dataclasses.replace(
+        _proposal(None, "Paint pails"), material="paint pail"
+    )
+
+    after = against_current_rules(
+        BatchProposals(rules=(own, pail)), [general], [_BUCKET]
+    )
+
+    [proposal] = after.rules
+    assert proposal.material == "paint pail"
+    assert (proposal.material_slug, proposal.replaces_rule_id) == (None, None)
+
+
+def test_a_dropped_link_does_not_leave_a_clash_by_name() -> None:
+    pails = make_material(slug="paint-pail", canonical_name="paint pail")
+    lines = [
+        dataclasses.replace(
+            _proposal(None, name), material=name, material_slug=slug
+        )
+        for name, slug in (
+            ("paint pail", "plastic-buckets"),
+            ("ice cream tub", "plastic-buckets"),
+            ("white pail", "paint-pail"),
+        )
+    ]
+
+    after = against_current_rules(
+        BatchProposals(rules=tuple(lines)), [], [_BUCKET, pails]
+    )
+
+    assert [r.material_slug for r in after.rules] == [None, None, None]
