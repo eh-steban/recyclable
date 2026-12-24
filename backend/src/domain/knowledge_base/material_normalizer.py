@@ -134,6 +134,7 @@ class MaterialNormalizerService:
                 if _made_of_another(result, words)
                 or _names_another_item(result, words)
                 or _is_part_of_a_name(result, words)
+                or _is_said_of_another(result, words)
                 else _children_of(result, materials)
             )
         if isinstance(result, Resolved) and _only_shredded(result):
@@ -481,6 +482,26 @@ _AFTER_AN_ITEM = (
     | {"should", "still", "supposed", "taken", "that", "this", "thrown"}
     | {"to", "today", "trash", "under", "used", "waste", "wet", "when"}
     | {"where", "will", "without"}
+    | {"broken", "crushed", "flattened", "folded", "not", "number", "rinsed"}
+    | {"soiled", "torn", "unused", "washed"}
+    | {"because", "but", "cannot", "has", "may", "might", "need", "needs"}
+    | {"was", "were", "which", "actually", "also", "ok", "okay", "really"}
+    | {"burned", "burnt", "dead", "full", "garbage", "landfill"}
+)
+
+# Said of a thing that only looks like the item.
+_IMITATING = frozenset({"artificial", "fake", "faux", "imitation"})
+
+# Yard waste by itself or after a listed word; a tool after any other.
+_ALSO_A_TOOL = frozenset({"brush"})
+_OF_A_YARD = frozenset(
+    {"backyard", "cut", "dead", "dry", "garden", "large", "overgrown"}
+    | {"tree", "trimmed", "yard"}
+)
+
+# After a substance, another item that is not made of it: a "paper clip".
+_NOT_MADE_OF_IT = frozenset(
+    {"cleaner", "clip", "cutter", "glue", "shredder", "stove"}
 )
 
 
@@ -530,8 +551,7 @@ def _made_of_another(resolved: Resolved, words: tuple[str, ...]) -> bool:
 def _names_another_item(resolved: Resolved, words: tuple[str, ...]) -> bool:
     """Whether the words name another item that holds or is made with the
     matched one: a "newspaper bag", an "envelope with bubble wrap". Asked
-    only of the names matched without what they are made of; any other word
-    is noted (D28)."""
+    only of the names matched without what they are made of."""
     matched = _matched_name(resolved)
     bare = kind_of(matched).form
     if bare not in ALWAYS_MADE_OF:
@@ -571,6 +591,54 @@ def _is_part_of_a_name(resolved: Resolved, words: tuple[str, ...]) -> bool:
         return True
     after = words[start + 1 : start + 2]
     return bool(after) and after[0] not in _AFTER_AN_ITEM
+
+
+def _is_said_of_another(resolved: Resolved, words: tuple[str, ...]) -> bool:
+    """Whether the matched name only describes the item: the last noun is
+    what a thing is, so a "plastic bottle opener" is no bottle."""
+    matched = _matched_name(resolved)
+    name = words_of(matched)
+    start = _span(words, name)
+    if start is None:
+        # Matched by likeness: what follows the last word the match covers.
+        rest = tuple(
+            itertools.takewhile(
+                lambda w: w in resolved.leftover, reversed(words)
+            )
+        )
+        return bool(rest) and _starts_a_noun(rest[-1])
+    before, after = words[:start], words[start + len(name) :]
+    if not _IMITATING.isdisjoint(before):
+        return True
+    if matched in _ALSO_A_TOOL and not (
+        _BEFORE_IT | _AFTER_AN_ITEM | _OF_A_YARD
+    ).issuperset(before[-1:]):
+        return True
+    if _is_substance(matched):
+        # "Cardboard box" is an item made of it; a "box cutter" is not.
+        made = list(
+            itertools.takewhile(lambda w: is_item_word(singular(w)), after)
+        )
+        if not made:
+            return bool(after) and singular(after[0]) in _NOT_MADE_OF_IT
+        after = after[len(made) :]
+    if not after:
+        return False
+    if after[0] == "trash" and after[1:2] == ("can",):
+        after = after[1:]
+    if after[0] == "can":
+        # "Paint can be recycled" names no can.
+        return not after[1:] or after[1] not in _ASKING | {"go"}
+    said = kind_of(after[0]).made_of
+    if said is not None:
+        # "Soda can aluminum" says what it is made of, last.
+        made_of = substance_of(resolved.material)
+        return made_of is not None and not same_substance(said, made_of)
+    return _starts_a_noun(after[0])
+
+
+def _starts_a_noun(word: str) -> bool:
+    return word not in _AFTER_AN_ITEM and not word.isdigit()
 
 
 def _children_of(

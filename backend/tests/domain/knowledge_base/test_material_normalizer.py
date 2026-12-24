@@ -459,10 +459,10 @@ def test_leftover_words_are_returned() -> None:
     gift = MaterialAlias(pizza.id, "soiled gift box", analogy=True)
     svc = _words_service(rows=[], materials=[jar, pizza], aliases=(gift,))
 
-    by_name = svc.normalize("Glass jar lid", _PLACE)
+    by_name = svc.normalize("Chipped glass jar", _PLACE)
     by_alias = svc.normalize("my soiled gift box", _PLACE)
 
-    assert by_name == Resolved(material=jar, alias=None, leftover=("lid",))
+    assert by_name == Resolved(material=jar, alias=None, leftover=("chipped",))
     assert by_alias == Resolved(material=pizza, alias=gift, leftover=("my",))
 
 
@@ -908,7 +908,7 @@ def test_misspelling_returns_the_words_its_match_does_not_cover() -> None:
         aliases=(MaterialAlias(can.id, "soda tin"),),
     )
 
-    result = svc.normalize("greasy alumnium cans tin", _PLACE)
+    result = svc.normalize("greasy tin alumnium cans", _PLACE)
 
     assert result == Resolved(material=can, leftover=("greasy", "tin"))
 
@@ -1004,3 +1004,95 @@ def test_words_of_the_question_after_an_item_leave_it_that_item(
 
     assert isinstance(result, Resolved)
     assert result.material == battery
+
+
+@pytest.mark.parametrize(
+    ("name", "query"),
+    [
+        ("plastic bottle", "plastic bottle opener"),
+        ("steel can", "steel can opener"),
+        ("paper towel", "paper towel holder"),
+        ("glass jar", "glass jar lid"),
+        ("pizza box", "Can I recycle a pizza box cutter?"),
+        ("coffee grounds", "coffee grounds container"),
+        ("light bulb", "light bulb box"),
+        ("box", "box fan"),
+        ("cardboard", "cardboard box cutter"),
+        ("plastic bag", "plastic bag paper"),
+        ("paint", "paint can"),
+        ("paint", "can I recycle a paint can"),
+        ("diaper", "diaper trash can"),
+        ("paper", "paper clips"),
+        ("glass", "glass cleaner"),
+        ("brush", "old hair brush"),
+        ("flower", "fake flowers"),
+        ("brush", "hair brush"),
+        ("brush", "wire brush"),
+    ],
+)
+def test_an_item_named_with_another_items_name_is_not_that_item(
+    name: str, query: str
+) -> None:
+    [material] = _placed(name)
+    svc = _words_service(rows=[], materials=[material])
+
+    assert svc.normalize(query, _PLACE) == Uncertain(closest=(material,))
+
+
+@pytest.mark.parametrize(
+    "query", ["plastc botle opener", "is a plastc botle opener recyclable"]
+)
+def test_a_misspelled_item_named_with_another_items_name_is_not_that_item(
+    query: str,
+) -> None:
+    [bottle] = _placed("plastic bottle")
+    svc = _words_service(rows=[(bottle.id, 0.8)], materials=[bottle])
+
+    assert svc.normalize(query, _PLACE) == Uncertain(closest=(bottle,))
+
+
+@pytest.mark.parametrize(
+    ("name", "query"),
+    [
+        ("plastic bottle", "plastic bottle #1"),
+        ("aluminum can", "aluminum can metal"),
+        ("pizza box", "pizza box but it has cheese on it"),
+        ("plastic bottle", "plastic bottles, rinsed"),
+        ("plastic bottle", "Is a plastic bottle recyclable in Denver?"),
+        ("plastic bottle", "plastic bottle with a cap"),
+        ("pizza box", "pizza box greasy"),
+        ("steel can", "steel can can I recycle it"),
+        ("cardboard", "cardboard box"),
+        ("cardboard", "cardboard box from a move"),
+        ("flower", "dead flowers"),
+        ("brush", "brush"),
+        ("brush", "yard brush"),
+        ("brush", "where does brush go"),
+        ("brush", "tree limbs and brush"),
+        ("paint", "paint can be recycled"),
+        ("paint", "paint can I put it in the trash"),
+        ("pizza box", "is a pizza box garbage"),
+        ("light bulb", "do light bulbs need to be recycled"),
+        ("light bulb", "light bulbs burned out"),
+        ("paper", "paper receipts"),
+    ],
+)
+def test_words_on_an_items_state_or_place_leave_it_that_item(
+    name: str, query: str
+) -> None:
+    [material] = _placed(name)
+    svc = _words_service(rows=[], materials=[material])
+
+    result = svc.normalize(query, _PLACE)
+
+    assert isinstance(result, Resolved)
+    assert result.material == material
+
+
+def test_a_word_inside_a_name_met_by_likeness_leaves_it_that_item() -> None:
+    [bottle] = _placed("glass bottle")
+    svc = _words_service(rows=[(bottle.id, 0.8)], materials=[bottle])
+
+    assert svc.normalize("glass beer bottle", _PLACE) == Resolved(
+        material=bottle, leftover=("beer",)
+    )

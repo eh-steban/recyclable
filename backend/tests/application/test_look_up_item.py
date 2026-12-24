@@ -685,19 +685,32 @@ def test_wet_shipping_box_is_refused_as_uncovered_qualifier() -> None:
     assert result.reading.qualifiers == ("wet",)
 
 
-def test_glass_jar_lid_answers_glass_jar_with_note() -> None:
+def test_a_chipped_glass_jar_answers_glass_jar_with_note() -> None:
     world = _world()
     jar = world.material("glass-jar", "glass jar")
     can = world.material("steel-can", "steel can")
     _ = world.denver_rule(jar, AcceptedStatus.ACCEPTED, "Glass jars")
     _ = world.denver_rule(can, AcceptedStatus.ACCEPTED, "Steel cans and lids")
 
-    result = world.look_up().execute("glass jar lid", "Denver")
+    result = world.look_up().execute("chipped glass jar", "Denver")
 
     answer = _answer(result)
     assert [s.quote for s in answer.layers] == ["Glass jars"]
-    assert result.reading.unrecognized == ("lid",)
-    assert Note(NoteCode.UNVERIFIED_WORD, word="lid") in answer.notes
+    assert result.reading.unrecognized == ("chipped",)
+    assert Note(NoteCode.UNVERIFIED_WORD, word="chipped") in answer.notes
+
+
+def test_a_glass_jar_lid_does_not_get_the_jars_answer() -> None:
+    world = _world()
+    jar = world.material("glass-jar", "glass jar")
+    _ = world.denver_rule(jar, AcceptedStatus.ACCEPTED, "Glass jars")
+
+    result = world.look_up().execute("glass jar lid", "Denver")
+
+    assert result.outcome == NoEvaluation(
+        reason=NoEvaluationReason.UNCERTAIN_MATERIAL,
+        closest=("glass jar",),
+    )
 
 
 @pytest.mark.parametrize("marked", [False, True])
@@ -1105,12 +1118,12 @@ def test_misspelled_item_with_an_uncovered_qualifier_is_refused() -> None:
 def test_misspelled_item_notes_its_unknown_word() -> None:
     world = _misspelled_pizza_world()
 
-    result = world.look_up().execute("piza boxs lid", "Denver")
+    result = world.look_up().execute("crumpled piza boxs", "Denver")
 
     answer = _answer(result)
     assert answer.status is AnswerStatus.ACCEPTED
-    assert result.reading.unrecognized == ("lid",)
-    assert Note(NoteCode.UNVERIFIED_WORD, word="lid") in answer.notes
+    assert result.reading.unrecognized == ("crumpled",)
+    assert Note(NoteCode.UNVERIFIED_WORD, word="crumpled") in answer.notes
 
 
 def test_zip_spanning_places_lists_the_candidate_places() -> None:
@@ -1383,10 +1396,10 @@ def test_partly_unserved_request_is_recorded() -> None:
     _ = world.denver_rule(jar, AcceptedStatus.ACCEPTED, "Glass jars")
     _ = world.denver_rule(can, AcceptedStatus.ACCEPTED, "Steel cans and lids")
 
-    _ = world.look_up().execute("glass jar lid", "Denver")
+    _ = world.look_up().execute("chipped glass jar", "Denver")
 
     assert world.unserved.records == _recorded(
-        "glass jar lid", "Denver", UnservedReason.PARTLY_UNSERVED
+        "chipped glass jar", "Denver", UnservedReason.PARTLY_UNSERVED
     )
 
 
