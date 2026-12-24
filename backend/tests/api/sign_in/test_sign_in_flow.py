@@ -31,8 +31,7 @@ from src.api.sign_in.provider import TOKEN_SECONDS
 from src.api.sign_in.setup import SignInConfigError, build_sign_in
 from src.config import Settings
 from src.infra.places.census_places import load_places
-from src.infra.places.drop_off_sites import load_zip_points
-from src.infra.places.place_reviews import load_reviewed_sites
+from src.infra.places.drop_off_sites import load_sites, load_zip_points
 from src.main import create_app
 from tests.utils.fakes.login import GOOD_CODE, FakeLogin
 from tests.utils.mcp_client import mcp_session
@@ -66,7 +65,7 @@ def _app(login: FakeLogin, clock: Callable[[], float]) -> FastAPI:
         sign_in=build_sign_in(
             _settings(),
             mcp_path=MCP_PATH,
-            sites=load_reviewed_sites,
+            sites=load_sites,
             zip_points=load_zip_points,
             places=load_places,
             login=login,
@@ -558,7 +557,7 @@ def test_a_half_configured_sign_in_stops_the_server(
         _ = build_sign_in(
             _settings(**changes),
             mcp_path=MCP_PATH,
-            sites=load_reviewed_sites,
+            sites=load_sites,
             zip_points=load_zip_points,
             places=load_places,
         )
