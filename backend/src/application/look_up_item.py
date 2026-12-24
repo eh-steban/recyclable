@@ -7,6 +7,7 @@ or noted as unrecognized (D28, D71, D72).
 """
 
 import dataclasses
+import itertools
 import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -312,7 +313,54 @@ class LookUpItem:
             )
         if all(isinstance(m.match, Uncertain) for m in matches):
             return _not_found(item, matches)
+        settled = [self._by_its_own_line(m) for m in matches]
+        if any(isinstance(m.match, Ambiguous) for m in settled):
+            # The candidates are kinds, so each keeps its own line.
+            settled = [
+                m if isinstance(m.match, Ambiguous) else s
+                for m, s in zip(matches, settled, strict=True)
+            ]
+        matches = settled
         return _Reader(self, item, place, local, state, matches).read()
+
+    def _by_its_own_line(self, matched: _LayerMatch) -> _LayerMatch:
+        """A class the place has a plain rule on is read as itself, not
+        asked about, when the item says no more than its name and no rule
+        on its kinds handles one otherwise (D94)."""
+        match = matched.match
+        kinds: tuple[Material, ...]
+        if isinstance(match, Ambiguous) and match.named is not None:
+            named, kinds = match.named, match.kinds
+        elif isinstance(match, Resolved) and match.only_kind_of is not None:
+            named = Resolved(match.only_kind_of, match.alias, match.leftover)
+            kinds = (match.material,)
+        else:
+            return matched
+        own = [
+            rule
+            for rule in self.rules_on(matched.place, named.material)
+            if rule.qualifier is None
+        ]
+        if not own:
+            return matched
+        handled = {
+            (
+                AcceptedStatus.ACCEPTED
+                if rule.accepted_status is AcceptedStatus.CONDITIONAL
+                else rule.accepted_status,
+                rule.disposition,
+            )
+            for rule in itertools.chain(
+                own, *(self.rules_on(matched.place, kind) for kind in kinds)
+            )
+        }
+        if len(handled) == 1 and QUALIFIER_STOPWORDS.issuperset(named.leftover):
+            return dataclasses.replace(matched, match=named)
+        if isinstance(match, Ambiguous):
+            return matched
+        return dataclasses.replace(
+            matched, match=Ambiguous((named.material, *kinds), named.leftover)
+        )
 
     def rules_on(self, place: Jurisdiction, material: Material) -> list[Rule]:
         return self._rules.find_all_for(place.id, material.id)

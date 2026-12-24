@@ -31,6 +31,8 @@ class Resolved:
     material: Material
     alias: MaterialAlias | None = None
     leftover: tuple[str, ...] = ()
+    # The class the text names, when this is its only kind.
+    only_kind_of: Material | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,12 +40,17 @@ class Ambiguous:
     """Multiple close candidate materials, and the text's words none of
     their names covers.
 
+    When the text names a class of materials, `named` is that class and
+    `kinds` all its materials, which `candidates` may cut short.
+
     Raises ValueError if fewer than two candidates are supplied --
     Ambiguous by definition is plural.
     """
 
     candidates: tuple[Material, ...] = field(default_factory=tuple)
     leftover: tuple[str, ...] = ()
+    named: Resolved | None = None
+    kinds: tuple[Material, ...] = ()
 
     def __post_init__(self) -> None:
         count = len(self.candidates)

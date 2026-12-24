@@ -23,6 +23,7 @@ from src.domain.knowledge_base.material import (
     MaterialId,
 )
 from src.domain.knowledge_base.material_normalizer import (
+    AMBIGUOUS_CAP,
     MaterialNormalizerService,
 )
 from src.domain.knowledge_base.rule import (
@@ -403,6 +404,135 @@ def test_text_matching_two_materials_on_one_layer_gives_candidates() -> None:
         ("glass-jar", None, AnswerStatus.ACCEPTED),
         ("plastic-jar", None, AnswerStatus.REJECTED),
     ]
+
+
+def _containers(
+    tub: AcceptedStatus,
+    disposition: Disposition = Disposition.CURBSIDE_RECYCLE,
+    *,
+    others: int = 1,
+) -> _World:
+    """Denver's line on plastic containers, and on some kinds of them."""
+    world = _world()
+    container = world.material("plastic-container", "plastic container")
+    _ = world.denver_rule(
+        container, AcceptedStatus.CONDITIONAL, "Plastic containers #1-6"
+    )
+    for i in range(others):
+        kind = world.material(f"kind-{i}", f"plastic kind{i}", parent=container)
+        _ = world.denver_rule(kind, AcceptedStatus.ACCEPTED, f"Kind {i}")
+    last = world.material("plastic-tub", "plastic tub", parent=container)
+    _ = world.denver_rule(last, tub, "Plastic tubs", disposition)
+    return world
+
+
+def test_a_class_with_one_kind_keeps_its_own_line() -> None:
+    agreeing = _containers(AcceptedStatus.ACCEPTED, others=0)
+    refused = _containers(AcceptedStatus.REJECTED, others=0)
+
+    answer = _answer(agreeing.look_up().execute("plastic container", "Denver"))
+    asked = refused.look_up().execute("plastic container", "Denver").outcome
+
+    assert [s.quote for s in answer.layers] == ["Plastic containers #1-6"]
+    assert isinstance(asked, Candidates)
+    assert [c.material.slug for c in asked.candidates] == [
+        "plastic-container",
+        "plastic-tub",
+    ]
+
+
+def test_a_class_said_with_another_word_is_still_asked_about() -> None:
+    world = _containers(AcceptedStatus.ACCEPTED)
+    tub = world.materials.find_by_slug("plastic-tub")
+    assert tub is not None
+    _ = _qualified(world, tub, "empty", "Empty tubs")
+
+    outcome = world.look_up().execute("empty plastic container", "Denver")
+
+    assert isinstance(outcome.outcome, Candidates)
+
+
+def test_a_class_another_layer_asks_about_keeps_its_kinds_own_lines() -> None:
+    world = _containers(AcceptedStatus.ACCEPTED)
+    for slug in ("kind-0", "plastic-tub"):
+        kind = world.materials.find_by_slug(slug)
+        assert kind is not None
+        _ = world.state_rule(kind, AcceptedStatus.ACCEPTED, f"State {slug}")
+
+    outcome = world.look_up().execute("plastic container", "Denver").outcome
+
+    assert isinstance(outcome, Candidates)
+    quotes = {
+        s.quote
+        for c in outcome.candidates
+        if isinstance(c.outcome, LayeredAnswer)
+        for s in c.outcome.layers
+    }
+    assert "Plastic tubs" in quotes
+    assert "Plastic containers #1-6" not in quotes
+
+
+def _stamped_world() -> _World:
+    """Denver takes plastic containers, but none without the stamp."""
+    world = _world()
+    container = world.material("plastic-container", "plastic container")
+    _ = world.denver_rule(
+        container, AcceptedStatus.ACCEPTED, "Plastic containers"
+    )
+    unstamped = _qualified(
+        world,
+        container,
+        "without the RIC #1-7 stamp",
+        "Containers without the RIC #1-7 stamp",
+    )
+    world.rules.save(
+        dataclasses.replace(unstamped, accepted_status=AcceptedStatus.REJECTED)
+    )
+    return world
+
+
+def test_a_state_a_line_leaves_out_does_not_pick_that_line() -> None:
+    look_up = _stamped_world().look_up()
+
+    outcome = look_up.execute("#7 plastic container", "Denver").outcome
+
+    assert outcome == NoEvaluation(NoEvaluationReason.UNCOVERED_QUALIFIER)
+
+
+def test_an_item_that_leaves_the_state_out_too_picks_that_line() -> None:
+    look_up = _stamped_world().look_up()
+
+    result = look_up.execute("plastic container without a stamp", "Denver")
+
+    assert _answer(result).status is AnswerStatus.REJECTED
+
+
+def test_a_class_is_answered_by_its_own_line_when_its_kinds_agree() -> None:
+    world = _containers(AcceptedStatus.ACCEPTED)
+
+    result = world.look_up().execute("plastic container", "Denver")
+
+    answer = _answer(result)
+    assert answer.status is AnswerStatus.CONDITIONAL
+    assert [s.quote for s in answer.layers] == ["Plastic containers #1-6"]
+
+
+@pytest.mark.parametrize(
+    "world",
+    [
+        _containers(AcceptedStatus.REJECTED),
+        _containers(AcceptedStatus.UNKNOWN),
+        _containers(AcceptedStatus.ACCEPTED, Disposition.DROPOFF),
+        _containers(AcceptedStatus.REJECTED, others=AMBIGUOUS_CAP),
+    ],
+    ids=["refused", "not stated", "taken elsewhere", "past the listed ones"],
+)
+def test_a_class_with_a_kind_handled_otherwise_is_asked_about(
+    world: _World,
+) -> None:
+    outcome = world.look_up().execute("plastic container", "Denver").outcome
+
+    assert isinstance(outcome, Candidates)
 
 
 def test_parent_material_gives_its_children_as_candidates() -> None:

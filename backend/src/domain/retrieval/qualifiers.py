@@ -45,9 +45,17 @@ class WordReading:
     unrecognized: tuple[str, ...] = ()
 
 
-def names_word(rule: Rule, word: str) -> bool:
+def names_word(rule: Rule, word: str, said: Collection[str] = ()) -> bool:
     """Whether the rule names `word`, as a whole word, in its qualifier,
-    quote or preparation steps."""
+    quote or preparation steps. A line "without the #1-7 stamp" is not
+    about a #7, unless the item's words `said` leave something out too."""
+    qualifier = rule.qualifier or ""
+    if (
+        _EXCLUDING.isdisjoint(said)
+        and word in words_of(qualifier)
+        and word not in _states(qualifier)
+    ):
+        return False
     texts = (rule.qualifier or "", rule.source_quote, *rule.preparation_steps)
     return any(word in words_of(text) for text in texts)
 
@@ -103,7 +111,7 @@ def read_words(
             unrecognized.append(word)
             continue
         qualifiers.append(word)
-        if not any(names_word(rule, word) for rule in rules):
+        if not any(names_word(rule, word, checked) for rule in rules):
             uncovered.append(word)
     return WordReading(tuple(qualifiers), tuple(uncovered), tuple(unrecognized))
 
@@ -194,7 +202,9 @@ def pick_rules(
     one that names no other of `words` and that one only in passing
     ("discard the greasy portion"). A layer holding only qualified rules,
     none named, gives one line per qualifier instead (TR-16)."""
-    named = tuple(r for r in rules if any(names_word(r, w) for w in words))
+    named = tuple(
+        r for r in rules if any(names_word(r, w, words) for w in words)
+    )
     if named:
         on_it = {
             w for r in named for w in _states(r.qualifier or "") if w in words
@@ -204,7 +214,7 @@ def pick_rules(
                 r
                 for r in named
                 if not on_it.isdisjoint(_states(r.qualifier or ""))
-                or any(names_word(r, w) for w in words if w not in on_it)
+                or any(names_word(r, w, words) for w in words if w not in on_it)
             )
             or named
         )

@@ -651,10 +651,18 @@ def _children_of(
     )
     if len(children) > 1:
         return Ambiguous(
-            candidates=children[:AMBIGUOUS_CAP], leftover=resolved.leftover
+            candidates=children[:AMBIGUOUS_CAP],
+            leftover=resolved.leftover,
+            named=resolved,
+            kinds=children,
         )
     if children:
-        return Resolved(children[0], resolved.alias, resolved.leftover)
+        return Resolved(
+            children[0],
+            resolved.alias,
+            resolved.leftover,
+            only_kind_of=resolved.material,
+        )
     return resolved
 
 

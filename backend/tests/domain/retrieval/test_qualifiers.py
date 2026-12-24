@@ -96,7 +96,7 @@ def test_a_rule_for_the_opposite_state_does_not_outweigh_a_refusal() -> None:
     clean = make_rule(qualifier="non-greasy")
     refusal = make_rule(source_quote="No greasy boxes")
 
-    assert pick_rules([clean, refusal], ["greasy"]) == (clean, refusal)
+    assert pick_rules([clean, refusal], ["greasy"]) == (refusal,)
 
 
 def test_a_refusal_on_another_of_the_words_is_kept() -> None:
