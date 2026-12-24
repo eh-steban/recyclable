@@ -260,9 +260,15 @@ class IngestSource:
     ) -> BatchProposals:
         place = registered.jurisdiction_id
         current = self._rule_repo.find_for_jurisdiction(place)
+        pages = self._source_repo.find_for_jurisdiction(place)
         met = keeping_borrowed_steps(
             against_current_rules(
-                proposals, current, stored, drop_off=registered.drop_off
+                proposals,
+                current,
+                stored,
+                drop_off=registered.drop_off,
+                pages=pages,
+                url=registered.url,
             ),
             current,
             [
@@ -273,7 +279,7 @@ class IngestSource:
                 if batch.origin is BatchOrigin.SOURCE
                 for rule in batch.rules
             ],
-            self._source_repo.find_for_jurisdiction(place),
+            pages,
             registered.url,
         )
         logger.info(

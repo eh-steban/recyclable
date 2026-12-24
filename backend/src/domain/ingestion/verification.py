@@ -318,7 +318,7 @@ def _rule_passage(
 
 def _words(text: str) -> set[str]:
     found: list[str] = _WORD.findall(text.casefold())
-    return {word.removesuffix("s") for word in found}
+    return {singular(word) for word in found}
 
 
 def _names_material(text: str, material: str) -> bool:
@@ -570,10 +570,14 @@ def verify_correction(
     rule: RuleProposal,
     *,
     source_title: str | None = None,
+    quoted: Iterable[tuple[str, str]] = (),
     threshold: float = JEV_THRESHOLD,
     anchor_min_ratio: float = ANCHOR_MIN_RATIO,
 ) -> RuleProposal:
     """The owner's corrected rule, anchored and read once by Jev (D22).
+
+    `quoted` holds the material and quote of each live rule of the page, so
+    Jev is told of the other items on the corrected rule's line (D55).
 
     Unlike a run, a rule Jev rejects is not extracted again and Jev is
     not waited on: the owner reads Jev's read before approving, so a
@@ -588,7 +592,20 @@ def verify_correction(
             f"no passage of the source is close to {rule.stated_support!r}"
         )
     rule, passage = anchored
-    state = rule_state(passages, passage, rule, source_title=source_title)
+    near = {m: quote for m, quote in quoted if quote in passage.text}
+    near[rule.material] = passage.text
+    on_line = [
+        m
+        for m, quote in near.items()
+        if quote in (passage.text, own_part(passage.text, m, tuple(near)))
+    ]
+    state = rule_state(
+        passages,
+        passage,
+        rule,
+        source_title=source_title,
+        materials=on_line,
+    )
     answers = judge.ask(state, rule_questions(rule))
     read = JevRead(model=judge.model, answers=dict(answers))
     if not read.rejects(threshold):

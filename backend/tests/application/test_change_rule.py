@@ -45,6 +45,7 @@ from src.domain.knowledge_base.rule import (
     Confidence,
     Disposition,
     Rule,
+    RuleId,
     StepSource,
 )
 from src.domain.knowledge_base.source import SourceDocument
@@ -411,6 +412,64 @@ def test_a_correction_quotes_a_passage_of_its_source() -> None:
     assert [s.quote for s in proposal.steps] == [
         "Rinse the cans before you recycle them."
     ]
+
+
+def test_a_correction_on_one_item_of_a_pair_tells_jev_of_the_other() -> None:
+    place = _place()
+    line = "Branches & Leaves"
+    place.document = dataclasses.replace(
+        place.document, source_text=f"Compost these items\n{line}\nWeeds"
+    )
+    place.sources.save(place.document)
+    ids = dict[str, RuleId]()
+    for name, quote in (
+        ("branch", line),
+        ("leaf", line),
+        ("weed", "Weeds"),
+        ("leaf bag", "Leaves"),
+    ):
+        material = make_material(slug=name, canonical_name=name)
+        place.materials.save(material)
+        rule = make_rule(
+            jurisdiction_id=place.denver.id,
+            material_id=material.id,
+            source_document_id=place.document.id,
+            source_quote=quote,
+            extraction_id=uuid.uuid4(),
+        )
+        place.rules.save(rule)
+        ids[name] = rule.id
+    judge = FakeJevJudge()
+
+    batch = place.change(judge).propose_correction(
+        ids["branch"], dataclasses.replace(_correction(line), steps=())
+    )
+
+    [call] = judge.calls
+    assert call.state["quote"] == "Branches, Leaves"
+    assert 'the one it calls "Branches"' in call.state["item"]
+    assert batch.rules[0].quote == line
+
+
+def test_a_rule_quoting_part_of_an_items_name_is_not_on_its_line() -> None:
+    place = _place()
+    metal = make_material(slug="aluminum", canonical_name="aluminum")
+    place.materials.save(metal)
+    place.rules.save(
+        make_rule(
+            jurisdiction_id=place.denver.id,
+            material_id=metal.id,
+            source_document_id=place.document.id,
+            source_quote="Aluminum",
+            extraction_id=uuid.uuid4(),
+        )
+    )
+    judge = FakeJevJudge()
+
+    _ = place.change(judge).propose_correction(place.live.id, _correction())
+
+    [call] = judge.calls
+    assert "item" not in call.state
 
 
 def test_a_correction_close_to_no_passage_is_refused_and_not_stored() -> None:

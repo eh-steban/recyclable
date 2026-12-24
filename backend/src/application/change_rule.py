@@ -154,6 +154,13 @@ class ChangeRule:
                 replaces_rule_id=rule.id,
             ),
             source_title=document.title,
+            quoted=[
+                (self._material(live).canonical_name, live.source_quote)
+                for live in self._rule_repo.find_for_jurisdiction(
+                    rule.jurisdiction_id
+                )
+                if live.source_document_id == document.id
+            ],
         )
         if at_site:
             proposal = dataclasses.replace(

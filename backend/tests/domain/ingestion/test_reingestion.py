@@ -8,10 +8,13 @@ meet only their own current rule.
 import dataclasses
 import uuid
 
+import pytest
+
 from src.domain.ingestion.proposals import (
     BatchProposals,
     ProposedStep,
     RuleProposal,
+    RuleProposalState,
 )
 from src.domain.ingestion.reingestion import (
     against_current_rules,
@@ -258,3 +261,109 @@ def test_a_step_borrowed_by_a_rule_still_waiting_is_kept() -> None:
     )
 
     assert [r.steps for r in after.rules] == [(_BORROWED,), ()]
+
+
+_EMPTY = ProposedStep("Empty it.", "Empty it.")
+_RINSE = ProposedStep("Rinse it.", "Rinse it.")
+
+
+def _met_on_another_page(
+    *own: ProposedStep,
+    disposition: Disposition = Disposition.CURBSIDE_RECYCLE,
+    read: str = _LIST,
+    extracted: bool = True,
+    says: str = "Plastic buckets. Empty it.",
+    status: AcceptedStatus = AcceptedStatus.ACCEPTED,
+    state: RuleProposalState = RuleProposalState.PENDING,
+    goes_to: Disposition = Disposition.CURBSIDE_RECYCLE,
+) -> tuple[RuleProposal, ...]:
+    """A line of the page at `read`, over the FAQ's live rule on the item."""
+    faq = make_source_document(url=_FAQ, source_text=says)
+    live = dataclasses.replace(
+        _current(None, "Plastic buckets."),
+        accepted_status=status,
+        disposition=goes_to,
+        source_document_id=faq.id,
+        preparation_steps=("Empty it.",),
+        extraction_id=uuid.uuid4() if extracted else None,
+    )
+    line = dataclasses.replace(
+        _proposal(None, "Buckets"),
+        accepted_status=status,
+        disposition=disposition,
+        steps=own,
+        state=state,
+    )
+    met = against_current_rules(
+        BatchProposals(rules=(line,)), [live], [_BUCKET], pages=[faq], url=read
+    )
+    return keeping_borrowed_steps(met, [live], [], [faq], read).rules
+
+
+@pytest.mark.parametrize("own", [(), (_EMPTY,)])
+def test_a_line_that_adds_nothing_leaves_another_pages_rule_alone(
+    own: tuple[ProposedStep, ...],
+) -> None:
+    assert _met_on_another_page(*own) == ()
+
+
+def test_a_line_that_does_not_say_where_an_item_goes_adds_nothing() -> None:
+    assert _met_on_another_page(disposition=Disposition.UNKNOWN) == ()
+
+
+def test_a_line_with_a_new_step_keeps_those_of_the_rule_it_replaces() -> None:
+    [after] = _met_on_another_page(_RINSE)
+
+    assert after.replaces_rule_id is not None
+    assert after.steps == (_RINSE, _BORROWED)
+
+
+def test_a_line_that_sends_the_item_elsewhere_takes_no_steps_along() -> None:
+    [after] = _met_on_another_page(disposition=Disposition.COMPOST)
+
+    assert after.replaces_rule_id is not None
+    assert after.steps == ()
+
+
+def test_the_rules_own_page_read_again_still_replaces_it() -> None:
+    [after] = _met_on_another_page(read=_FAQ)
+
+    assert after.replaces_rule_id is not None
+    assert after.steps == ()
+
+
+def test_a_rule_its_own_page_no_longer_states_gives_way() -> None:
+    [after] = _met_on_another_page(says="This page has moved. Empty it.")
+
+    assert after.replaces_rule_id is not None
+
+
+def test_a_line_jev_failed_is_still_shown_to_the_owner() -> None:
+    [after] = _met_on_another_page(state=RuleProposalState.FAILED)
+
+    assert after.replaces_rule_id is not None
+
+
+def test_two_conditions_may_differ_so_the_owner_settles_them() -> None:
+    [after] = _met_on_another_page(status=AcceptedStatus.CONDITIONAL)
+
+    assert after.replaces_rule_id is not None
+
+
+def test_a_line_with_no_destination_keeps_that_of_the_rule_it_replaces() -> (
+    None
+):
+    [after] = _met_on_another_page(
+        _RINSE,
+        disposition=Disposition.UNKNOWN,
+        status=AcceptedStatus.REJECTED,
+        goes_to=Disposition.DROPOFF,
+    )
+
+    assert after.disposition is Disposition.DROPOFF
+
+
+def test_a_hand_seeded_rule_of_another_page_is_still_replaced() -> None:
+    [after] = _met_on_another_page(extracted=False)
+
+    assert after.replaces_rule_id is not None
