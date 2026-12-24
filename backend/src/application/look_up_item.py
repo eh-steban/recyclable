@@ -7,7 +7,6 @@ or noted as unrecognized (D28, D71, D72).
 """
 
 import dataclasses
-import itertools
 import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -37,7 +36,7 @@ from src.domain.knowledge_base.rule import AcceptedStatus, Disposition, Rule
 from src.domain.knowledge_base.rule_repo import RuleRepo
 from src.domain.knowledge_base.source import SourceDocument, SourceId
 from src.domain.knowledge_base.source_repo import SourceRepo
-from src.domain.knowledge_base.taxonomy import substance_of
+from src.domain.knowledge_base.taxonomy import same_substance, substance_of
 from src.domain.knowledge_base.words import words_of
 from src.domain.retrieval.completeness import check_complete
 from src.domain.retrieval.evaluated_answer import (
@@ -72,14 +71,18 @@ from src.domain.retrieval.location_resolver import (
 from src.domain.retrieval.qualifiers import (
     QUALIFIER_STOPWORDS,
     WordReading,
+    agrees_with,
     analogy_words,
     checked_words,
+    is_line_on,
+    lines_of_class,
     negated_words,
     pick_rules,
     picks_line,
     read_words,
     refused_in_any_state,
     says_state,
+    taken_once_clean,
 )
 from src.domain.retrieval.unserved_request import (
     UnservedRequest,
@@ -313,7 +316,7 @@ class LookUpItem:
             )
         if all(isinstance(m.match, Uncertain) for m in matches):
             return _not_found(item, matches)
-        settled = [self._by_its_own_line(m) for m in matches]
+        settled = [self._by_its_own_line(item, m) for m in matches]
         if any(isinstance(m.match, Ambiguous) for m in settled):
             # The candidates are kinds, so each keeps its own line.
             settled = [
@@ -323,10 +326,12 @@ class LookUpItem:
         matches = settled
         return _Reader(self, item, place, local, state, matches).read()
 
-    def _by_its_own_line(self, matched: _LayerMatch) -> _LayerMatch:
+    def _by_its_own_line(self, item: str, matched: _LayerMatch) -> _LayerMatch:
         """A class the place has a plain rule on is read as itself, not
         asked about, when the item says no more than its name and no rule
-        on its kinds handles one otherwise (D94)."""
+        on its kinds handles one otherwise (D94), or when a line of its own
+        is on the very state the item says and agrees with its kinds'
+        rules (D96)."""
         match = matched.match
         kinds: tuple[Material, ...]
         if isinstance(match, Ambiguous) and match.named is not None:
@@ -336,11 +341,19 @@ class LookUpItem:
             kinds = (match.material,)
         else:
             return matched
-        own = [
+        lines = self.rules_on(matched.place, named.material)
+        of_kinds = [
             rule
-            for rule in self.rules_on(matched.place, named.material)
-            if rule.qualifier is None
+            for kind in kinds
+            for rule in self.rules_on(matched.place, kind)
         ]
+        if any(
+            is_line_on(rule, item, named.leftover)
+            and agrees_with(rule, of_kinds)
+            for rule in lines
+        ):
+            return dataclasses.replace(matched, match=named)
+        own = [rule for rule in lines if rule.qualifier is None]
         if not own:
             return matched
         handled = {
@@ -350,9 +363,7 @@ class LookUpItem:
                 else rule.accepted_status,
                 rule.disposition,
             )
-            for rule in itertools.chain(
-                own, *(self.rules_on(matched.place, kind) for kind in kinds)
-            )
+            for rule in (*own, *of_kinds)
         }
         if len(handled) == 1 and QUALIFIER_STOPWORDS.issuperset(named.leftover):
             return dataclasses.replace(matched, match=named)
@@ -364,6 +375,13 @@ class LookUpItem:
 
     def rules_on(self, place: Jurisdiction, material: Material) -> list[Rule]:
         return self._rules.find_all_for(place.id, material.id)
+
+    def rules_on_class(
+        self, place: Jurisdiction, material: Material
+    ) -> list[Rule]:
+        if material.parent_id is None:
+            return []
+        return self._rules.find_all_for(place.id, material.parent_id)
 
     def refusals_of_substance(
         self, item: str, place: Jurisdiction, material: Material
@@ -424,6 +442,9 @@ class _Reader:
             (m, m.match) for m in matches if isinstance(m.match, Ambiguous)
         ]
         self._resolved: dict[Layer, Resolved] = {}
+        # Dirty states the city's rules cover (D95); a state candidate need
+        # not name them too.
+        self._washed: tuple[str, ...] = ()
         self._rules: dict[Layer, list[Rule]] = {}
         for m in matches:
             if isinstance(m.match, Resolved):
@@ -468,6 +489,9 @@ class _Reader:
         words = self._sorted_words(checked)
         if words.uncovered and self._take_refusals_of_substance():
             words = self._sorted_words(checked)
+        if words.uncovered and self._take_lines_of_class(words):
+            words = self._sorted_words(checked)
+        words = self._once_clean(words)
         if words.uncovered and refused_in_any_state(
             self._rules.get(Layer.LOCAL, []), words.uncovered
         ):
@@ -512,7 +536,12 @@ class _Reader:
             for layer, r in self._resolved.items()
         }
         return ItemLookup(
-            reading, self._outcome(picks, notes, words.qualifiers)
+            reading,
+            self._outcome(
+                picks,
+                notes,
+                tuple(w for w in words.qualifiers if w not in self._washed),
+            ),
         )
 
     def _sorted_words(self, checked: tuple[str, ...]) -> WordReading:
@@ -548,6 +577,51 @@ class _Reader:
         )
         self._rules[Layer.LOCAL] = [*own, *more]
         return bool(more)
+
+    def _take_lines_of_class(self, words: WordReading) -> bool:
+        """Add the city's lines on the item's class that are on the state it
+        says to its own rules: "#7" for a plastic tub (D96); whether there
+        were any."""
+        found = self._resolved.get(Layer.LOCAL)
+        if self._local is None or found is None:
+            return False
+        own = self._rules[Layer.LOCAL]
+        more = lines_of_class(
+            own,
+            self._use_case.rules_on_class(self._local, found.material),
+            self._item,
+            words,
+        )
+        self._rules[Layer.LOCAL] = [*own, *more]
+        return bool(more)
+
+    def _once_clean(self, words: WordReading) -> WordReading:
+        """Covers a dirty state the city's rules ask to be washed off, and
+        makes those rules conditional (D95). Paper cannot be washed."""
+        found = self._resolved.get(Layer.LOCAL)
+        if found is None or same_substance(
+            substance_of(found.material) or "", "paper"
+        ):
+            return words
+        negated = negated_words(self._item)
+        said = {*words.uncovered, *words.unrecognized} - negated
+        own = self._rules[Layer.LOCAL]
+        dirty = taken_once_clean(own, sorted(said))
+        # A word more may make it another item: a greasy egg carton.
+        if not dirty or said.difference(dirty):
+            return words
+        self._washed = dirty
+        self._rules[Layer.LOCAL] = [
+            dataclasses.replace(
+                rule, accepted_status=AcceptedStatus.CONDITIONAL
+            )
+            for rule in own
+        ]
+        return WordReading(
+            tuple(dict.fromkeys((*words.qualifiers, *self._washed))),
+            tuple(w for w in words.uncovered if w not in self._washed),
+            tuple(w for w in words.unrecognized if w not in self._washed),
+        )
 
     def _named_line(self, pick: _Pick, material: Material) -> _Pick:
         """The line the item's own words name, when a matched alias took

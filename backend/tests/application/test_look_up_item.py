@@ -897,6 +897,333 @@ def test_no_other_state_borrows_the_plain_answer(
     assert outcome == NoEvaluation(NoEvaluationReason.UNCOVERED_QUALIFIER)
 
 
+_CLEAN_STEP = "Please ensure all containers are empty and free of food."
+
+
+def _jar_world(
+    step: str = _CLEAN_STEP,
+    status: AcceptedStatus = AcceptedStatus.ACCEPTED,
+    disposition: Disposition = Disposition.CURBSIDE_RECYCLE,
+) -> _World:
+    """A jar Denver has one plain rule on, with one step, where "greasy" is
+    a state some rule names."""
+    world = _wet_paper_world("newspaper")
+    jar = world.material("glass-jar", "glass jar")
+    rule = world.denver_rule(jar, status, "Glass jars", disposition)
+    world.rules.save(dataclasses.replace(rule, preparation_steps=(step,)))
+    return world
+
+
+@pytest.mark.parametrize("state", ["greasy", "dirty", "soiled", "moldy"])
+def test_a_dirty_container_is_taken_once_clean(state: str) -> None:
+    result = _jar_world().look_up().execute(f"{state} glass jar", "Denver")
+
+    answer = _answer(result)
+    assert answer.status is AnswerStatus.CONDITIONAL
+    assert answer.action is not None
+    assert answer.action.preparation_steps == (_CLEAN_STEP,)
+    assert result.reading.qualifiers == (state,)
+    assert result.reading.unrecognized == ()
+
+
+@pytest.mark.parametrize(
+    "step",
+    ["Thicker residue may need a quick rinse.", "Containers must be rinsed."],
+)
+def test_a_rinse_step_also_says_a_dirty_item_is_taken_once_clean(
+    step: str,
+) -> None:
+    result = _jar_world(step).look_up().execute("greasy glass jar", "Denver")
+
+    assert _answer(result).status is AnswerStatus.CONDITIONAL
+
+
+def test_a_dirty_item_the_state_is_unclear_on_keeps_its_candidates() -> None:
+    world = _jar_world()
+    for slug in ("clear-glass", "colored-glass"):
+        glass = world.material(slug, slug.replace("-", " "), "glass jar")
+        _ = world.state_rule(glass, AcceptedStatus.ACCEPTED, slug)
+
+    outcome = world.look_up().execute("greasy glass jar", "Denver").outcome
+
+    assert isinstance(outcome, Candidates)
+    for candidate in outcome.candidates:
+        assert isinstance(candidate.outcome, LayeredAnswer)
+        assert candidate.outcome.status is AnswerStatus.CONDITIONAL
+
+
+def test_paper_cannot_be_washed_clean() -> None:
+    world = _wet_paper_world("newspaper")
+    cup = world.material("paper-cup", "paper cup")
+    rule = world.denver_rule(cup, AcceptedStatus.ACCEPTED, "Paper cups")
+    world.rules.save(
+        dataclasses.replace(rule, preparation_steps=(_CLEAN_STEP,))
+    )
+
+    result = world.look_up().execute("soiled paper cup", "Denver")
+
+    assert _answer(result).status is AnswerStatus.ACCEPTED
+    assert result.reading.unrecognized == ("soiled",)
+
+
+@pytest.mark.parametrize(
+    ("world", "item"),
+    [
+        (_jar_world("Remove the lid."), "greasy glass jar"),
+        (_jar_world("No need to rinse."), "greasy glass jar"),
+        (_jar_world("You don't need to rinse."), "greasy glass jar"),
+        (_jar_world(disposition=Disposition.DROPOFF), "greasy glass jar"),
+        (_jar_world(), "wet glass jar"),
+    ],
+    ids=[
+        "no step",
+        "no need to",
+        "do not need to",
+        "not in the cart",
+        "only wet",
+    ],
+)
+def test_a_dirty_item_no_step_covers_gets_no_answer(
+    world: _World, item: str
+) -> None:
+    outcome = world.look_up().execute(item, "Denver").outcome
+
+    assert outcome == NoEvaluation(NoEvaluationReason.UNCOVERED_QUALIFIER)
+
+
+@pytest.mark.parametrize("item", ["glass jar", "non-greasy glass jar"])
+def test_a_clean_container_keeps_its_plain_answer(item: str) -> None:
+    answer = _answer(_jar_world().look_up().execute(item, "Denver"))
+
+    assert answer.status is AnswerStatus.ACCEPTED
+
+
+def test_a_refused_item_with_a_cleaning_step_stays_refused() -> None:
+    world = _jar_world(
+        status=AcceptedStatus.REJECTED, disposition=Disposition.LANDFILL
+    )
+
+    result = world.look_up().execute("greasy glass jar", "Denver")
+
+    assert _answer(result).status is AnswerStatus.REJECTED
+
+
+def _class_world() -> _World:
+    world = _world()
+    container = world.material("plastic-container", "plastic container")
+    tub = world.material("plastic-tub", "plastic tub", parent=container)
+    _ = world.denver_rule(tub, AcceptedStatus.ACCEPTED, "Plastic tubs")
+    plain = world.denver_rule(
+        container, AcceptedStatus.ACCEPTED, "Plastic containers"
+    )
+    world.rules.save(
+        dataclasses.replace(
+            plain, preparation_steps=("We take containers #1-6",)
+        )
+    )
+    unstamped = _qualified(
+        world, container, "without the #1-7 stamp", "Without the #1-7 stamp"
+    )
+    world.rules.save(
+        dataclasses.replace(unstamped, accepted_status=AcceptedStatus.REJECTED)
+    )
+    line = _qualified(world, container, "#7", "We take containers #1-6")
+    world.rules.save(
+        dataclasses.replace(line, accepted_status=AcceptedStatus.REJECTED)
+    )
+    return world
+
+
+def test_a_state_its_class_has_a_line_on_takes_that_line() -> None:
+    result = _class_world().look_up().execute("#7 plastic tub", "Denver")
+
+    answer = _answer(result)
+    assert answer.status is AnswerStatus.REJECTED
+    assert [s.quote for s in answer.layers] == ["We take containers #1-6"]
+
+
+def test_a_class_named_in_a_state_it_has_a_line_on_takes_that_line() -> None:
+    result = _class_world().look_up().execute("#7 plastic container", "Denver")
+
+    answer = _answer(result)
+    assert answer.status is AnswerStatus.REJECTED
+    assert [s.quote for s in answer.layers] == ["We take containers #1-6"]
+
+
+def test_a_class_with_a_word_beyond_its_line_is_still_asked_about() -> None:
+    world = _class_world()
+
+    result = world.look_up().execute("#7 striped plastic container", "Denver")
+
+    assert isinstance(result.outcome, Candidates)
+
+
+def _refused_foam_cup(world: _World) -> None:
+    container = world.materials.find_by_slug("plastic-container")
+    foam = world.material("foam-cup", "foam cup", parent=container)
+    _ = world.denver_rule(
+        foam, AcceptedStatus.REJECTED, "No foam cups", Disposition.LANDFILL
+    )
+    bucket = world.material("bucket", "bucket")
+    _ = _qualified(world, bucket, "6 gallons", "Buckets")
+
+
+def test_a_class_line_never_overrides_the_items_own_refusal() -> None:
+    world = _class_world()
+    _refused_foam_cup(world)
+
+    outcome = world.look_up().execute("#6 foam cup", "Denver").outcome
+
+    assert not (
+        isinstance(outcome, LayeredAnswer)
+        and outcome.status is not AnswerStatus.REJECTED
+    )
+
+
+def test_a_numbered_class_with_a_refused_kind_gets_no_one_answer() -> None:
+    world = _class_world()
+    _refused_foam_cup(world)
+
+    outcome = world.look_up().execute("#6 plastic container", "Denver").outcome
+
+    assert isinstance(outcome, Candidates | NoEvaluation)
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        "plastic tub without a lid",
+        "7 gallon plastic tub",
+        "7 plastic tubs",
+        "7 plastic containers",
+        "striped #7 plastic tub",
+    ],
+)
+def test_a_class_line_needs_the_very_state_it_is_on(item: str) -> None:
+    outcome = _class_world().look_up().execute(item, "Denver").outcome
+
+    assert isinstance(outcome, Candidates | NoEvaluation)
+
+
+def test_a_label_may_be_said_in_words() -> None:
+    result = _class_world().look_up().execute("number 7 plastic tub", "Denver")
+
+    assert _answer(result).status is AnswerStatus.REJECTED
+
+
+def test_a_class_line_does_not_send_an_item_elsewhere() -> None:
+    world = _class_world()
+    container = world.materials.find_by_slug("plastic-container")
+    pail = world.material("plastic-pail", "plastic pail", parent=container)
+    _ = world.denver_rule(
+        pail, AcceptedStatus.ACCEPTED, "Plastic pails", Disposition.DROPOFF
+    )
+
+    outcome = world.look_up().execute("#1 plastic pail", "Denver").outcome
+
+    assert outcome == NoEvaluation(NoEvaluationReason.UNCOVERED_QUALIFIER)
+
+
+@pytest.mark.parametrize("number", ["1", "7"])
+def test_a_class_with_a_kind_taken_elsewhere_gets_no_one_answer(
+    number: str,
+) -> None:
+    world = _class_world()
+    container = world.materials.find_by_slug("plastic-container")
+    pail = world.material("plastic-pail", "plastic pail", parent=container)
+    _ = world.denver_rule(
+        pail, AcceptedStatus.ACCEPTED, "Plastic pails", Disposition.DROPOFF
+    )
+    look_up = world.look_up()
+
+    for item in (f"#{number} plastic pail", f"#{number} plastic container"):
+        outcome = look_up.execute(item, "Denver").outcome
+        assert isinstance(outcome, Candidates | NoEvaluation)
+
+
+def test_a_dirty_item_with_another_unknown_word_is_not_washed() -> None:
+    world = _jar_world()
+    carton = world.material("carton", "carton")
+    rule = world.denver_rule(carton, AcceptedStatus.ACCEPTED, "Milk cartons")
+    world.rules.save(
+        dataclasses.replace(rule, preparation_steps=(_CLEAN_STEP,))
+    )
+
+    outcome = world.look_up().execute("greasy egg carton", "Denver").outcome
+
+    assert outcome == NoEvaluation(NoEvaluationReason.UNCOVERED_QUALIFIER)
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "Containers #1-2. We do not take #3-7.",
+        "Containers #1-2. #3-7 are not accepted.",
+        "Containers #1-2; #3-7 go in the trash",
+        "Containers #1-7 except #3-6",
+    ],
+)
+def test_a_range_the_class_leaves_out_is_not_one_it_takes(quote: str) -> None:
+    world = _world()
+    container = world.material("plastic-container", "plastic container")
+    tub = world.material("plastic-tub", "plastic tub", parent=container)
+    _ = world.denver_rule(tub, AcceptedStatus.ACCEPTED, "Plastic tubs")
+    _ = world.denver_rule(
+        container,
+        AcceptedStatus.ACCEPTED,
+        quote,
+    )
+    bucket = world.material("bucket", "bucket")
+    _ = _qualified(world, bucket, "up to 5 gallons", "Buckets")
+
+    outcome = world.look_up().execute("#5 plastic tub", "Denver").outcome
+
+    assert outcome == NoEvaluation(NoEvaluationReason.UNCOVERED_QUALIFIER)
+
+
+def test_a_dirty_item_in_a_refused_number_gets_no_answer() -> None:
+    world = _class_world()
+    paper = world.material("paper", "paper")
+    _ = _qualified(world, paper, "greasy", "Greasy paper")
+
+    outcome = world.look_up().execute("greasy #7 plastic tub", "Denver").outcome
+
+    assert outcome == NoEvaluation(NoEvaluationReason.UNCOVERED_QUALIFIER)
+
+
+@pytest.mark.parametrize("item", ["plastic tub", "plastic container"])
+@pytest.mark.parametrize("number", ["1", "5", "6"])
+def test_a_number_inside_a_range_is_never_refused_by_the_one_outside(
+    number: str, item: str
+) -> None:
+    world = _class_world()
+    bucket = world.material("bucket", "bucket")
+    _ = _qualified(world, bucket, "1, 5 or 6 gallons", "Buckets")
+
+    result = world.look_up().execute(f"#{number} {item}", "Denver")
+
+    answer = _answer(result)
+    assert answer.status is AnswerStatus.ACCEPTED
+    assert [s.quote for s in answer.layers] == ["Plastic containers"]
+
+
+def test_a_class_line_leaves_the_plain_kind_alone() -> None:
+    answer = _answer(_class_world().look_up().execute("plastic tub", "Denver"))
+
+    assert answer.status is AnswerStatus.ACCEPTED
+    assert [s.quote for s in answer.layers] == ["Plastic tubs"]
+
+
+def test_a_class_line_must_name_every_state_the_item_says() -> None:
+    world = _class_world()
+    paper = world.material("paper", "paper")
+    _ = _qualified(world, paper, "wet", "Wet paper")
+
+    outcome = world.look_up().execute("wet #7 plastic tub", "Denver").outcome
+
+    assert outcome == NoEvaluation(NoEvaluationReason.UNCOVERED_QUALIFIER)
+
+
 def test_the_plain_item_keeps_its_own_answer() -> None:
     world = _wet_paper_world("newspaper")
 

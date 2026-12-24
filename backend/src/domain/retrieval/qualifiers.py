@@ -27,6 +27,10 @@ QUALIFIER_STOPWORDS: Final = frozenset(
 # A qualifier with one of these names what its line leaves out.
 _EXCLUDING: Final = NEGATIONS | {"except", "excluding", "other", "without"}
 
+# Plastics are labeled with one digit: "#5", "number 5".
+_LABEL_RANGE: Final = re.compile(r"#(?P<low>\d)\s*[-\u2013]\s*#?(?P<high>\d)\b")
+_LABEL: Final = re.compile(r"(?:#|\bnumber)\s*(\d)\b", re.IGNORECASE)
+
 # What parts a qualifier's choices, unless words link them all to one
 # thing: "attached to bottle or jar" is not the choice "jar".
 _LISTED: Final = re.compile(r",|\bor\b", re.IGNORECASE)
@@ -48,16 +52,33 @@ class WordReading:
 def names_word(rule: Rule, word: str, said: Collection[str] = ()) -> bool:
     """Whether the rule names `word`, as a whole word, in its qualifier,
     quote or preparation steps. A line "without the #1-7 stamp" is not
-    about a #7, unless the item's words `said` leave something out too."""
+    about a #7, unless the item's words `said` leave something out too, and
+    a line on "#7" is about no other number its quote gives."""
     qualifier = rule.qualifier or ""
+    own = words_of(qualifier)
+    if word.isdigit() and word not in own and any(w.isdigit() for w in own):
+        return False
     if (
         _EXCLUDING.isdisjoint(said)
-        and word in words_of(qualifier)
+        and word in own
         and word not in _states(qualifier)
     ):
         return False
-    texts = (rule.qualifier or "", rule.source_quote, *rule.preparation_steps)
-    return any(word in words_of(text) for text in texts)
+    texts = (qualifier, rule.source_quote, *rule.preparation_steps)
+    return any(
+        word in words_of(text) or word in _labels(text) for text in texts
+    )
+
+
+def _labels(text: str) -> set[str]:
+    """The numbers a range of labels takes in: "#1-6" is also a #5. Empty
+    when the text gives several or leaves something out, as it may then not
+    take them all."""
+    ranges = list(_LABEL_RANGE.finditer(text))
+    if len(ranges) != 1 or _EXCLUDING.intersection(words_of(text)):
+        return set()
+    low, high = int(ranges[0]["low"]), int(ranges[0]["high"])
+    return {str(number) for number in range(low, high + 1)}
 
 
 def checked_words(
@@ -155,6 +176,66 @@ def says_state(qualifier: str, item: str) -> bool:
     return any(choice <= said for choice in _choices(qualifier))
 
 
+def is_line_on(rule: Rule, item: str, leftover: Collection[str]) -> bool:
+    """Whether the rule is on the very state the item says, its words
+    `leftover` saying nothing else: a line on "#7" for a #7 container, or a
+    plain one that gives "#1-6" for a #5. A size or a count is no label."""
+    more = {w for w in leftover if w not in QUALIFIER_STOPWORDS}
+    numbers = {w for w in more if w.isdigit()}
+    if not numbers.issubset(_LABEL.findall(item)):
+        return False
+    if numbers:
+        more.discard("number")
+    if rule.qualifier is None:
+        return (
+            bool(more)
+            and more == numbers
+            and all(names_word(rule, w) for w in numbers)
+        )
+    return says_state(rule.qualifier, item) and more.issubset(
+        words_of(rule.qualifier)
+    )
+
+
+def agrees_with(line: Rule, others: Iterable[Rule]) -> bool:
+    """Whether a line on a class may speak for the items `others` are on
+    (D96): it never lifts a refusal, nor speaks of a cart they are not for."""
+    if line.accepted_status is AcceptedStatus.REJECTED:
+        return all(
+            rule.accepted_status is AcceptedStatus.REJECTED
+            or rule.disposition is Disposition.CURBSIDE_RECYCLE
+            for rule in others
+        )
+    return all(
+        _takes(rule) and rule.disposition is line.disposition for rule in others
+    )
+
+
+def lines_of_class(
+    own: Sequence[Rule],
+    class_rules: Iterable[Rule],
+    item: str,
+    reading: WordReading,
+) -> list[Rule]:
+    # A dirty word no rule names is left to `taken_once_clean` (D95).
+    said = {
+        *reading.uncovered,
+        *(w for w in reading.unrecognized if w not in _WASHED_OFF),
+    }
+    return [
+        rule
+        for rule in class_rules
+        if is_line_on(rule, item, said) and agrees_with(rule, own)
+    ]
+
+
+def _takes(rule: Rule) -> bool:
+    return rule.accepted_status in (
+        AcceptedStatus.ACCEPTED,
+        AcceptedStatus.CONDITIONAL,
+    )
+
+
 # Compost may take a dirty item, so these refuse only what every rule
 # sends to the trash.
 _DIRTYING: Final = frozenset({"dirty", "greasy", "moldy", "soiled", "wet"})
@@ -171,6 +252,35 @@ def refused_in_any_state(rules: Sequence[Rule], words: Collection[str]) -> bool:
             for rule in rules
         )
         and _DIRTYING.issuperset(words)
+    )
+
+
+# Food or grease can be washed off; a wet item is not dirty.
+_WASHED_OFF: Final = _DIRTYING - {"wet"}
+_ASKS_CLEAN: Final = re.compile(r"\bfree of food\b|\brinsed?\b", re.IGNORECASE)
+
+# "Don't" is read as two words.
+_RULED_OUT: Final = NEGATIONS | {"don", "needn", "never", "without"}
+
+
+def taken_once_clean(
+    rules: Sequence[Rule], words: Iterable[str]
+) -> tuple[str, ...]:
+    """Those of `words` that say the item is dirty, when each of the city's
+    `rules` takes it in the recycling cart and asks for it clean (D95)."""
+    if not rules or not all(
+        _takes(rule)
+        and rule.disposition is Disposition.CURBSIDE_RECYCLE
+        and any(_asks_clean(step) for step in rule.preparation_steps)
+        for rule in rules
+    ):
+        return ()
+    return tuple(w for w in words if w in _WASHED_OFF)
+
+
+def _asks_clean(step: str) -> bool:
+    return _ASKS_CLEAN.search(step) is not None and _RULED_OUT.isdisjoint(
+        words_of(step)
     )
 
 

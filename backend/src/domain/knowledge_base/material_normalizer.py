@@ -492,11 +492,14 @@ _AFTER_AN_ITEM = (
 # Said of a thing that only looks like the item.
 _IMITATING = frozenset({"artificial", "fake", "faux", "imitation"})
 
-# Yard waste by itself or after a listed word; a tool after any other.
-_ALSO_A_TOOL = frozenset({"brush"})
+# Yard waste by itself or after a listed word; another thing after any
+# other: a "hair brush", a "hockey stick", a "bank branch".
+_ALSO_ANOTHER_THING = frozenset({"branch", "brush", "stick"})
 _OF_A_YARD = frozenset(
-    {"backyard", "cut", "dead", "dry", "garden", "large", "overgrown"}
-    | {"tree", "trimmed", "yard"}
+    {"backyard", "big", "cut", "dead", "dry", "fallen", "garden", "large"}
+    | {"long", "overgrown", "small", "thick", "thin", "tree", "trimmed"}
+    | {"yard"}
+    | {"apple", "aspen", "cottonwood", "elm", "maple", "oak", "pine", "spruce"}
 )
 
 # After a substance, another item that is not made of it: a "paper clip".
@@ -610,9 +613,13 @@ def _is_said_of_another(resolved: Resolved, words: tuple[str, ...]) -> bool:
     before, after = words[:start], words[start + len(name) :]
     if not _IMITATING.isdisjoint(before):
         return True
-    if matched in _ALSO_A_TOOL and not (
-        _BEFORE_IT | _AFTER_AN_ITEM | _OF_A_YARD
-    ).issuperset(before[-1:]):
+    if singular(matched) in _ALSO_ANOTHER_THING and (
+        # A "stick of butter".
+        after[:1] == ("of",)
+        or not (_BEFORE_IT | _AFTER_AN_ITEM | _OF_A_YARD).issuperset(
+            before[-1:]
+        )
+    ):
         return True
     if _is_substance(matched):
         # "Cardboard box" is an item made of it; a "box cutter" is not.
