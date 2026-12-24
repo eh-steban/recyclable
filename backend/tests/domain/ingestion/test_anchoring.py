@@ -686,6 +686,78 @@ def test_a_refusing_line_ends_the_list_announced_above_it(heading: str) -> None:
     assert passages.list_name(_found(passages, "Diapers")) is None
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "4 feet maximum, no larger than",
+        "No more than 3 gallons",
+        "No longer than 4 feet",
+        "* * *",
+    ],
+)
+def test_a_line_that_refuses_nothing_does_not_end_the_list_above_it(
+    line: str,
+) -> None:
+    passages = SourcePassages(f"Compost these items\nLeaves\n{line}\nBrush")
+
+    name = passages.list_name(_found(passages, "Brush"))
+
+    assert name == "Compost these items"
+
+
+@pytest.mark.parametrize("banner", ["NO TRASH", "NO TRASH • NO BASURA"])
+def test_no_trash_beside_an_announcement_does_not_end_its_list(
+    banner: str,
+) -> None:
+    passages = SourcePassages(
+        f"Compost these items\nCOMPOST\n{banner}\nEggshells"
+    )
+
+    name = passages.list_name(_found(passages, "Eggshells"))
+
+    assert name == "Compost these items"
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ("Eggshells", "Leaves", "NO TRASH"),
+        ("Cans, bottles, paper", "NO TRASH"),
+        ("COMPOST", "No trash or plastic bags"),
+        ("COMPOST", "No garbage, plastic bags,"),
+        ("Cans", "Prohibido | Not allowed"),
+        ("NO TRASH", "Cans"),
+        ("Cans", "Landfill"),
+        ("Cans", "Garbage cart"),
+        ("Cans", "Trash only"),
+        ("Cans", "TRASH | BASURA"),
+    ],
+)
+def test_a_line_that_may_open_a_refused_list_ends_the_one_above(
+    lines: tuple[str, ...],
+) -> None:
+    page = "\n".join(("Recycle these items", *lines, "Garden hoses"))
+    passages = SourcePassages(page)
+
+    assert passages.list_name(_found(passages, "Garden hoses")) is None
+
+
+def test_a_refusing_line_said_in_two_languages_ends_the_list() -> None:
+    refusal = "No plastic bags in the recycling! | ¡No bolsas de plástico!"
+    passages = SourcePassages(f"Recycle these items\nCans\n{refusal}\nToys")
+
+    assert passages.list_name(_found(passages, "Toys")) is None
+
+
+def test_an_item_below_a_flyers_drawings_is_on_the_announced_list() -> None:
+    stray = "\n".join(f"Fact {n}" for n in range(27))
+    passages = SourcePassages(f"Compost these items\n{stray}\nBrush")
+
+    name = passages.list_name(_found(passages, "Brush"))
+
+    assert name == "Compost these items"
+
+
 def test_an_announcement_names_no_list_on_a_page_of_named_sections() -> None:
     page = "Compost these items\nToys\nMetals\nAccepted\nCans"
     passages = SourcePassages(page)

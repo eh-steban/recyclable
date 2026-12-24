@@ -149,9 +149,25 @@ _REFUSES: Final = re.compile(
     r"\b(?:avoid|don't|don’t|except|keep|never|no|non|not|nope|out|without)\b"
 )
 _MAX_HEADING_WORDS: Final = 6
+# A limit on size or number refuses nothing ("4 feet maximum, no larger than").
+_LIMITS: Final = re.compile(r"\bno \w+ than\b")
+
+
+def _only(words: str) -> re.Pattern[str]:
+    """Matches a line that says these words, over and over, and no others."""
+    return re.compile(rf"\W*(?:{words})(?:\W+(?:{words}))*\W*")
+
+
+# What is printed on the cart beside the announcement: its name, and "NO TRASH".
+_CART: Final = _only("compost|composta|organics|recycle|recycling|reciclaje")
+_NO_TRASH: Final = _only("no (?:trash|garbage|basura)")
+# A line that is only where refused things go heads a list of them.
+_DISPOSAL: Final = _only(
+    "(?:landfill|trash|garbage|basura)(?: (?:bin|can|cart|container|only))?"
+)
 # How far below its announcement an item may be: a flyer's drawings leave
 # stray words between the two.
-MAX_ANNOUNCED_LINES: Final = 25
+MAX_ANNOUNCED_LINES: Final = 30
 # What may follow a heading on the line it leads ("Metals. Accepted").
 _LEADS: Final = re.compile(r"[.:,;]|\W+(?:not )?accepted\b")
 # A line further below a list's name than this is not taken as its item.
@@ -198,10 +214,13 @@ def _announces(line: Passage) -> bool:
 
 
 def _may_refuse(line: Passage) -> bool:
-    words = _key(line.text)
-    return (
+    key = _key(line.text)
+    # A flyer says a line again in a second language after a bar.
+    said = [_LIMITS.sub("", part) for part in key.split(" | ")]
+    return _DISPOSAL.fullmatch(key) is not None or any(
         len(words.split()) <= _MAX_HEADING_WORDS
         and _REFUSES.search(words) is not None
+        for words in said
     )
 
 
@@ -457,7 +476,7 @@ class SourcePassages:
         """The named list an item is under ("Not Accepted"), led by its
         section's heading where the page shows one ("Metals, Not
         Accepted"), or the line announcing it ("Compost these items"); None
-        when neither is close above."""
+        when neither is close above, or a line between may refuse."""
         name = self._list_line(passage)
         if name is None:
             return self._announced(passage)
@@ -470,15 +489,21 @@ class SourcePassages:
         )
 
     def _announced(self, passage: Passage) -> str | None:
-        """The nearest announcement above the item, on a page whose lists
-        have no names of the usual kind."""
+        """The nearest announcement above the item with no refusing line
+        between, on a page whose lists have no names of the usual kind."""
         if self._sections:
             return None
         above = [line for line in self._lines if line.end <= passage.start]
+        no_trash = labelled = False
         for line in reversed(above[-MAX_ANNOUNCED_LINES:]):
             if _announces(line):
-                return line.text
-            if _may_refuse(line):
+                return line.text if labelled or not no_trash else None
+            if _NO_TRASH.fullmatch(_key(line.text)):
+                no_trash = True
+            elif no_trash and _CART.fullmatch(_key(line.text)):
+                labelled = True
+            # "No trash" off the cart may head a list of its own.
+            elif no_trash or _may_refuse(line):
                 return None
         return None
 
