@@ -95,8 +95,9 @@ class RegisteredSourceRow(_Row):
     layer: SourceLayer
     region: str
     pages: str | None
-    # Absent from a file written before drop-off sites were marked.
+    # The marks are absent from files written before each was added.
     drop_off: bool = False
+    in_columns: bool = False
 
 
 class JevAnswerRow(_Row):
@@ -281,6 +282,7 @@ def registered_source_row(source: RegisteredSource) -> RegisteredSourceRow:
         region=source.region,
         pages=source.pages,
         drop_off=source.drop_off,
+        in_columns=source.in_columns,
     )
 
 
@@ -487,6 +489,7 @@ def registered_source_of(
         region=row.region,
         pages=row.pages,
         drop_off=row.drop_off,
+        in_columns=row.in_columns,
     )
 
 

@@ -261,13 +261,15 @@ def _sides(runs: list[_Run]) -> tuple[list[_Run], list[_Run]] | None:
     )
 
 
-def _columns_of(runs: list[_Run]) -> tuple[list[_Run], list[_Run]] | None:
+def _columns_of(
+    runs: list[_Run], *, tables: bool
+) -> tuple[list[_Run], list[_Run]] | None:
     """The sides of the gutter when they are two columns, else None."""
     sides = _sides(runs)
     if (
         sides is None
         or min(len(_lines_of(side)) for side in sides) < _COLUMN_LINES
-        or _is_table(*sides)
+        or (tables and _is_table(*sides))
     ):
         return None
     return sides
@@ -313,9 +315,9 @@ def _is_table(left: list[_Run], right: list[_Run]) -> bool:
     """Whether the sides may be the cells of a table with no borders, whose
     rows must not be parted: an item and its answer ("Glass jars", "Yes").
     One side has no bullets and stands level with the other on every line.
-    Two plain lists set so are read as rows too, for no line tells them
-    from a table, unless each side is mostly comma-parted lists, whose lines
-    run on to the line below them, not across."""
+    Two plain lists set so pass for one too (D69), unless each side is
+    mostly comma-parted lists, whose lines run on to the line below them,
+    not across."""
     sides = _lines_of(left), _lines_of(right)
     if all(_is_running_list(side) for side in sides):
         return False
@@ -349,32 +351,42 @@ def _overlap(one: _Run, other: _Run) -> bool:
     return one.top < other.bottom and other.top < one.bottom
 
 
-def _in_columns(runs: list[_Run]) -> list[list[_Run]]:
+def _in_columns(runs: list[_Run], *, tables: bool) -> list[list[_Run]]:
     """The runs parted into the blocks a person reads one after another:
     cut down a gutter where there is one, else across the widest blank
     band, and each part cut again. A band tall enough to part sections is
     cut first, so a table under two columns is not cut with them; one that
-    only spaces out the same two columns is not a section's end."""
+    only spaces out the same two columns is not a section's end. `tables`
+    is off for a page the owner marked as set in columns (D69): nothing on
+    it is taken for a table with no borders."""
     if len(runs) < 2 * _COLUMN_LINES:
         return [runs]
     band, middle = _gap([(r.top, r.bottom) for r in runs])
     above = [r for r in runs if r.bottom <= middle]
     below = [r for r in runs if r.top >= middle]
-    columns = _columns_of(runs)
+    columns = _columns_of(runs, tables=tables)
     sections = band >= _SECTION_BAND * _usual_height(runs) and not (
-        columns and _columns_of(above) and _columns_of(below)
+        columns
+        and _columns_of(above, tables=tables)
+        and _columns_of(below, tables=tables)
     )
     if not sections:
         if (labelled := _side_label(runs)) is not None:
             label, rest = labelled
-            return [[label], *_in_columns(rest)]
+            return [[label], *_in_columns(rest, tables=tables)]
         if columns is not None:
             left, right = columns
-            return [*_in_columns(left), *_in_columns(right)]
+            return [
+                *_in_columns(left, tables=tables),
+                *_in_columns(right, tables=tables),
+            ]
         sides = _sides(runs)
-        if band <= 0 or (sides is not None and _is_table(*sides)):
+        if band <= 0 or (tables and sides is not None and _is_table(*sides)):
             return [runs]
-    blocks = [*_in_columns(above), *_in_columns(below)]
+    blocks = [
+        *_in_columns(above, tables=tables),
+        *_in_columns(below, tables=tables),
+    ]
     return blocks if len(blocks) > 2 else [runs]
 
 
@@ -444,7 +456,7 @@ def _width(run: _Run, word: str) -> float:
     return (run.x1 - run.x0) * len(word) / len(run.text)
 
 
-def _page_lines(page: Page, words: _Words) -> list[str]:
+def _page_lines(page: Page, words: _Words, *, in_columns: bool) -> list[str]:
     """The page's text lines and table rows, top to bottom; a page with no
     table set in columns is read a column at a time."""
     # Boxes drawn around nothing are decoration, not a table.
@@ -456,7 +468,7 @@ def _page_lines(page: Page, words: _Words) -> list[str]:
     # A frame round a label, as on a drawing, has no columns to keep apart.
     ruled = any(len(row.cells) > 1 for table in tables for row in table.rows)
     if not ruled and (runs := _runs(page)):
-        blocks = _in_columns(runs)
+        blocks = _in_columns(runs, tables=not in_columns)
         if len(blocks) > 1:
             return [line for block in blocks for line in _block_lines(block)]
     rest = page.filter(_outside([cast(Box, table.bbox) for table in tables]))
@@ -499,7 +511,9 @@ class PdfText:
     missing: dict[int, list[str]]
 
 
-def read_pdf(body: bytes, wanted: range | None) -> PdfText:
+def read_pdf(
+    body: bytes, wanted: range | None, *, in_columns: bool = False
+) -> PdfText:
     """The PDF's lines, page by page; each page is closed once read, so a
     long document does not hold every page's layout at once."""
     with pdfplumber.open(io.BytesIO(body)) as document:
@@ -513,7 +527,7 @@ def read_pdf(body: bytes, wanted: range | None) -> PdfText:
             page = document.pages[number - 1]
             try:
                 words = _Words(page)
-                found = _page_lines(page, words)
+                found = _page_lines(page, words, in_columns=in_columns)
             finally:
                 page.close()
             lines.extend(found)
@@ -533,6 +547,8 @@ EXIT_UNREADABLE: Final = 2
 EXIT_PAGES_BEYOND: Final = 3
 EXIT_TOO_LARGE: Final = 4
 
+IN_COLUMNS: Final = "in-columns"
+
 
 def _ran_out_of_memory(exc: BaseException) -> bool:
     """pdfplumber wraps a MemoryError from unpacking a stream."""
@@ -547,13 +563,16 @@ def _ran_out_of_memory(exc: BaseException) -> bool:
 def main(argv: list[str]) -> int:
     """Read the PDF on stdin as a capped child process; write its text as
     JSON. argv: first and last page ("" for all), memory cap in bytes, CPU
-    seconds. The caps bound a PDF whose streams unpack far past its size."""
-    first, last, memory_cap, cpu_s = argv
+    seconds, and IN_COLUMNS or "". The caps bound a PDF whose streams unpack
+    far past its size."""
+    first, last, memory_cap, cpu_s, layout = argv
     resource.setrlimit(resource.RLIMIT_AS, (int(memory_cap), int(memory_cap)))
     resource.setrlimit(resource.RLIMIT_CPU, (int(cpu_s), int(cpu_s) + 1))
     wanted = range(int(first), int(last) + 1) if first else None
     try:
-        found = read_pdf(sys.stdin.buffer.read(), wanted)
+        found = read_pdf(
+            sys.stdin.buffer.read(), wanted, in_columns=layout == IN_COLUMNS
+        )
         out = json.dumps(dataclasses.asdict(found))
     except PagesBeyondError as exc:
         _ = sys.stderr.write(str(exc.count))

@@ -36,6 +36,7 @@ class ApproveCandidateCommand:
     region: str
     pages: str | None = None
     drop_off: bool = False
+    in_columns: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,6 +106,7 @@ class ReviewCandidates:
                 region=command.region,
                 pages=command.pages,
                 drop_off=command.drop_off,
+                in_columns=command.in_columns,
             )
         )
         self._candidate_repo.save_candidate(approved)

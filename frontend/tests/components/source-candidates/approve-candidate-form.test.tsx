@@ -32,6 +32,7 @@ describe("ApproveCandidateForm", () => {
         region: "Colorado",
         pages: null,
         dropOff: false,
+        inColumns: false,
       }),
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -45,6 +46,7 @@ describe("ApproveCandidateForm", () => {
         region: "Colorado",
         pages: "102-106",
         dropOff: false,
+        inColumns: false,
       }),
     );
   });
@@ -62,6 +64,25 @@ describe("ApproveCandidateForm", () => {
         region: "Colorado",
         pages: null,
         dropOff: true,
+        inColumns: false,
+      }),
+    );
+  });
+
+  it("marks a PDF set in columns", async () => {
+    render(<ApproveCandidateForm candidateId={CANDIDATE_ID} />);
+    await userEvent.click(screen.getByLabelText("Set in columns (PDF)"));
+    await userEvent.type(screen.getByLabelText("Region"), "Colorado");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Approve candidate" }),
+    );
+
+    await waitFor(() =>
+      expect(approveCandidate).toHaveBeenCalledWith(CANDIDATE_ID, {
+        region: "Colorado",
+        pages: null,
+        dropOff: false,
+        inColumns: true,
       }),
     );
   });

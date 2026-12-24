@@ -387,6 +387,78 @@ def test_a_table_without_borders_keeps_each_answer_with_its_item() -> None:
     ]
 
 
+def _two_short_lists() -> bytes:
+    return placed_page(
+        [
+            *_column(40, "Bagged recyclables", "Clothing", "Foam cups"),
+            *_column(240, "Diapers", "Dryer lint", "Pet waste"),
+        ]
+    )
+
+
+def _read_marked(page: bytes) -> list[str]:
+    fetched = SourceFetchResult(
+        url=_STATE_LIST, body=text_pdf([page]), content_type="application/pdf"
+    )
+    reading = SourceFormatReader().read(fetched, in_columns=True)
+    return reading.text.split("\n")
+
+
+def test_a_page_marked_as_set_in_columns_keeps_level_lists_apart() -> None:
+    assert _read_marked(_two_short_lists()) == [
+        "Bagged recyclables",
+        "Clothing",
+        "Foam cups",
+        "Diapers",
+        "Dryer lint",
+        "Pet waste",
+    ]
+
+
+def test_level_lists_are_read_as_rows_when_the_page_is_not_marked() -> None:
+    assert _read_page(_two_short_lists()) == [
+        "Bagged recyclables Diapers",
+        "Clothing Dryer lint",
+        "Foam cups Pet waste",
+    ]
+
+
+def test_lists_well_below_a_heading_are_kept_apart_on_a_marked_page() -> None:
+    page = placed_page(
+        [
+            (40, 760, "Leave these out of the cart"),
+            (40, 580, "Bagged recyclables"),
+            (40, 568, "Clothing"),
+            (40, 556, "Foam cups"),
+            (240, 580, "Diapers"),
+            (240, 568, "Dryer lint"),
+            (240, 556, "Pet waste"),
+        ]
+    )
+
+    assert _read_marked(page) == [
+        "Leave these out of the cart",
+        "Bagged recyclables",
+        "Clothing",
+        "Foam cups",
+        "Diapers",
+        "Dryer lint",
+        "Pet waste",
+    ]
+
+
+def test_a_ruled_table_keeps_its_rows_on_a_marked_page() -> None:
+    items = ("Cans", "Foil", "Pans", "Lids")
+    page = table_page(
+        ["Minimum Recyclables List"],
+        [_HEADER, *(("Metal", item, "Curbside") for item in items)],
+    )
+
+    assert _read_marked(page)[2:] == [
+        f"Metal\t{item}\tCurbside" for item in items
+    ]
+
+
 def test_a_table_without_borders_beside_columns_keeps_its_rows() -> None:
     lines = _lines(
         _column(40, "* newspaper and junk mail", "* cardboard", "* books"),

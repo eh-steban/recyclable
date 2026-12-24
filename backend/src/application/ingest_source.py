@@ -163,7 +163,9 @@ class IngestSource:
     ) -> IngestionBatch:
         started = time.monotonic()
         reading = self._reader.read(
-            self._fetcher.fetch(registered.url), registered.pages
+            self._fetcher.fetch(registered.url),
+            registered.pages,
+            in_columns=registered.in_columns,
         )
         if not reading.text.strip():
             raise UnreadableSourceError(

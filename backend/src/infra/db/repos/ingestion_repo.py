@@ -141,6 +141,7 @@ class PgIngestionRepo:
             "region": source.region,
             "pages": source.pages,
             "drop_off": source.drop_off,
+            "in_columns": source.in_columns,
         }
         stmt = (
             insert(RegisteredSourceORM)
@@ -177,6 +178,7 @@ class PgIngestionRepo:
             region=row.region,
             pages=row.pages,
             drop_off=row.drop_off,
+            in_columns=row.in_columns,
         )
 
     # -- batches ------------------------------------------------------------

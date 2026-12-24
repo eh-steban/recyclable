@@ -167,6 +167,7 @@ def _seed_by_hand(session: Session) -> _HandSeeded:
         layer=SourceLayer.LOCAL,
         region="Colorado",
         drop_off=True,
+        in_columns=True,
     )
     ingestion.save_registered_source(registered)
     return _HandSeeded(seeded_rule, hand_rule, registered)
@@ -284,6 +285,7 @@ def test_a_load_into_an_empty_database_restores_the_approved_data(
         source = PgIngestionRepo(session).find_registered_source_by_url(_PAGE)
         assert source is not None
         assert source.drop_off
+    assert source.in_columns
 
 
 @pytest.mark.integration

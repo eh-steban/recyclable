@@ -148,3 +148,30 @@ def test_a_drop_off_site_is_registered_as_one(
         source = PgIngestionRepo(session).find_registered_source_by_url(_PAGE)
     assert source is not None
     assert source.drop_off
+
+
+@pytest.mark.integration
+def test_registering_again_marks_a_page_as_set_in_columns(
+    denver_db: Engine, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sources_cli.main(_register_argv())
+    sources_cli.main([*_register_argv(), "--in-columns"])
+
+    assert "in columns" in capsys.readouterr().out
+    with Session(denver_db) as session:
+        source = PgIngestionRepo(session).find_registered_source_by_url(_PAGE)
+    assert source is not None
+    assert source.in_columns
+
+
+@pytest.mark.integration
+def test_registering_again_without_the_mark_clears_it(
+    denver_db: Engine,
+) -> None:
+    sources_cli.main([*_register_argv(), "--in-columns"])
+    sources_cli.main(_register_argv())
+
+    with Session(denver_db) as session:
+        source = PgIngestionRepo(session).find_registered_source_by_url(_PAGE)
+    assert source is not None
+    assert not source.in_columns

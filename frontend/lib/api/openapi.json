@@ -1944,6 +1944,11 @@
             "type": "boolean",
             "title": "Drop Off",
             "default": false
+          },
+          "in_columns": {
+            "type": "boolean",
+            "title": "In Columns",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -1951,8 +1956,7 @@
         "required": [
           "region"
         ],
-        "title": "CandidateApprovalWire",
-        "description": "Registration's region, a PDF's pages, and whether the page is a\ndrop-off site's."
+        "title": "CandidateApprovalWire"
       },
       "CandidateWire": {
         "properties": {

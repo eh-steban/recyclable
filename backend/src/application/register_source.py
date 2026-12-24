@@ -1,8 +1,8 @@
 """RegisterSource: record an address, its place, layer and region (D12).
 
 Registration upserts on the address (INV-OPS-002): registering an
-address again updates its place, layer, region, pages and drop-off mark and
-keeps its id; a different address is a new source. An address whose source
+address again updates its place, layer, region, pages and marks and keeps
+its id; a different address is a new source. An address whose source
 document belongs to another place is refused, so a place's proposals
 never cite another place's document. A state-layer source goes only to
 a state, so its rules are the state's layer and never a city's (TR-20,
@@ -37,6 +37,7 @@ class RegisterSourceCommand:
     region: str
     pages: str | None = None
     drop_off: bool = False
+    in_columns: bool = False
 
 
 class RegisterSource:
@@ -87,6 +88,7 @@ class RegisterSource:
             region=command.region,
             pages=command.pages,
             drop_off=command.drop_off,
+            in_columns=command.in_columns,
         )
         self._ingestion_repo.save_registered_source(source)
         logger.info(

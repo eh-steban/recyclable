@@ -566,11 +566,7 @@ export interface components {
       counts: components["schemas"]["BatchCountsWire"];
       proposed_name: components["schemas"]["ProposedNameWire"] | null;
     };
-    /**
-     * CandidateApprovalWire
-     * @description Registration's region, a PDF's pages, and whether the page is a
-     *     drop-off site's.
-     */
+    /** CandidateApprovalWire */
     CandidateApprovalWire: {
       /** Region */
       region: string;
@@ -581,6 +577,11 @@ export interface components {
        * @default false
        */
       drop_off: boolean;
+      /**
+       * In Columns
+       * @default false
+       */
+      in_columns: boolean;
     };
     /** CandidateWire */
     CandidateWire: {

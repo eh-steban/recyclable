@@ -244,6 +244,8 @@ export interface CandidateApproval {
   pages: string | null;
   /** A site people take their recycling to, not curbside pickup. */
   dropOff: boolean;
+  /** A PDF whose lists stand side by side; not one with an unruled table. */
+  inColumns: boolean;
 }
 
 /** `invalid_input` is a body the backend's own validation refused. */
@@ -737,6 +739,7 @@ export function sendApproveCandidate(
     region: approval.region,
     pages: approval.pages,
     drop_off: approval.dropOff,
+    in_columns: approval.inColumns,
   };
   return review("sendApproveCandidate", () =>
     apiClient.POST("/admin/candidates/{candidate_id}/approve", {

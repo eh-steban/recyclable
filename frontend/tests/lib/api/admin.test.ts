@@ -740,6 +740,7 @@ describe("sendApproveCandidate", () => {
     const result = await sendApproveCandidate(CANDIDATE_ID, {
       region: "Colorado",
       dropOff: true,
+      inColumns: true,
       pages: "102-106",
     });
 
@@ -748,7 +749,12 @@ describe("sendApproveCandidate", () => {
       "/admin/candidates/{candidate_id}/approve",
       {
         params: { path: { candidate_id: CANDIDATE_ID } },
-        body: { region: "Colorado", pages: "102-106", drop_off: true },
+        body: {
+          region: "Colorado",
+          pages: "102-106",
+          drop_off: true,
+          in_columns: true,
+        },
       },
     );
   });
@@ -759,6 +765,7 @@ describe("sendApproveCandidate", () => {
     const result = await sendApproveCandidate(CANDIDATE_ID, {
       region: "Colorado",
       dropOff: true,
+      inColumns: true,
       pages: null,
     });
 
@@ -780,6 +787,7 @@ describe("sendApproveCandidate", () => {
     const result = await sendApproveCandidate(CANDIDATE_ID, {
       region: "Colorado",
       dropOff: true,
+      inColumns: true,
       pages: null,
     });
 
@@ -801,6 +809,7 @@ describe("sendApproveCandidate", () => {
     const result = await sendApproveCandidate(CANDIDATE_ID, {
       region: "Colorado",
       dropOff: true,
+      inColumns: true,
       pages: "abc",
     });
 

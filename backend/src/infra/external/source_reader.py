@@ -26,7 +26,11 @@ from src.domain.ingestion.source_fetcher import (
     SourceReading,
     UnreadableSourceError,
 )
-from src.infra.external.pdf_text import EXIT_PAGES_BEYOND, EXIT_TOO_LARGE
+from src.infra.external.pdf_text import (
+    EXIT_PAGES_BEYOND,
+    EXIT_TOO_LARGE,
+    IN_COLUMNS,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -141,9 +145,13 @@ def _charset(content_type: str) -> str:
 
 class HtmlSourceReader:
     def read(
-        self, fetched: SourceFetchResult, pages: str | None = None
+        self,
+        fetched: SourceFetchResult,
+        pages: str | None = None,
+        *,
+        in_columns: bool = False,
     ) -> SourceReading:
-        _ = pages
+        _ = pages, in_columns
         if "html" not in fetched.content_type.lower():
             raise UnreadableSourceError(
                 f"cannot read {fetched.url!r}: content type"
@@ -186,7 +194,11 @@ class PdfSourceReader:
         self._time_limit_s = time_limit_s
 
     def read(
-        self, fetched: SourceFetchResult, pages: str | None = None
+        self,
+        fetched: SourceFetchResult,
+        pages: str | None = None,
+        *,
+        in_columns: bool = False,
     ) -> SourceReading:
         wanted = page_numbers(pages) if pages else None
         command = [
@@ -197,6 +209,7 @@ class PdfSourceReader:
             "" if wanted is None else str(wanted.stop - 1),
             str(self._memory_cap_bytes),
             str(math.ceil(self._time_limit_s)),
+            IN_COLUMNS if in_columns else "",
         ]
         too_slow = (
             f"cannot read {fetched.url!r}: it took longer than"
@@ -264,8 +277,12 @@ class SourceFormatReader:
         self._pdf = PdfSourceReader()
 
     def read(
-        self, fetched: SourceFetchResult, pages: str | None = None
+        self,
+        fetched: SourceFetchResult,
+        pages: str | None = None,
+        *,
+        in_columns: bool = False,
     ) -> SourceReading:
         if "pdf" in fetched.content_type.lower():
-            return self._pdf.read(fetched, pages)
+            return self._pdf.read(fetched, pages, in_columns=in_columns)
         return self._html.read(fetched, pages)

@@ -1036,6 +1036,22 @@ def test_a_rule_on_another_material_replaces_nothing() -> None:
     assert batch.replaced_rule_ids == ()
 
 
+# -- a page set in columns (D69) ----------------------------------------------
+
+
+@pytest.mark.parametrize("marked", [True, False])
+def test_a_page_is_read_in_columns_only_when_marked(marked: bool) -> None:
+    run = _Run()
+    reader = PlainTextReader()
+    run.ingestion.save_registered_source(
+        dataclasses.replace(run.registered, in_columns=marked)
+    )
+
+    _ = run.ingest(FakeExtractionLLM(denver_page_extraction()), reader=reader)
+
+    assert reader.read_in_columns is marked
+
+
 # -- a drop-off site's page (D67) --------------------------------------------
 
 

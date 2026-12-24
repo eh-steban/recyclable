@@ -49,7 +49,12 @@ class SourceFetcher(Protocol):
 
 class SourceReader(Protocol):
     def read(
-        self, fetched: SourceFetchResult, pages: str | None = None
+        self,
+        fetched: SourceFetchResult,
+        pages: str | None = None,
+        *,
+        in_columns: bool = False,
     ) -> SourceReading:
-        """`pages`, a range like 102-106, limits a PDF to those pages."""
+        """`pages`, a range like 102-106, limits a PDF to those pages;
+        `in_columns` says its lists stand side by side (D69)."""
         ...

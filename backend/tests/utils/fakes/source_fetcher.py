@@ -49,11 +49,17 @@ class PlainTextReader:
     def __init__(self, title: str | None = None) -> None:
         self._title = title
         self.pages_read: str | None = None
+        self.read_in_columns: bool | None = None
 
     def read(
-        self, fetched: SourceFetchResult, pages: str | None = None
+        self,
+        fetched: SourceFetchResult,
+        pages: str | None = None,
+        *,
+        in_columns: bool = False,
     ) -> SourceReading:
         self.pages_read = pages
+        self.read_in_columns = in_columns
         return SourceReading(title=self._title, text=fetched.body.decode())
 
 
@@ -65,7 +71,11 @@ class RefusingReader:
         self._refusal = refusal
 
     def read(
-        self, fetched: SourceFetchResult, pages: str | None = None
+        self,
+        fetched: SourceFetchResult,
+        pages: str | None = None,
+        *,
+        in_columns: bool = False,
     ) -> SourceReading:
-        _ = fetched, pages
+        _ = fetched, pages, in_columns
         raise self._refusal

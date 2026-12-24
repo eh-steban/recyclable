@@ -51,7 +51,8 @@ class RegisteredSource:
     Denver, Colorado"), since a jurisdiction holds no state of its own.
     `pages` limits a PDF to the pages to read. `drop_off` marks a page
     about a site people take their recycling to, not one collected at the
-    curb; a page often does not say which it is (D67).
+    curb; a page often does not say which it is (D67). `in_columns` marks a
+    PDF whose lists stand side by side (D69).
     """
 
     id: RegisteredSourceId
@@ -61,6 +62,7 @@ class RegisteredSource:
     region: str
     pages: str | None = None
     drop_off: bool = False
+    in_columns: bool = False
 
     def __post_init__(self) -> None:
         if not self.url.startswith(("http://", "https://")):
