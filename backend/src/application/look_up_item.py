@@ -77,6 +77,7 @@ from src.domain.retrieval.qualifiers import (
     pick_rules,
     picks_line,
     read_words,
+    refused_in_any_state,
     says_state,
 )
 from src.domain.retrieval.unserved_request import (
@@ -419,6 +420,13 @@ class _Reader:
         words = self._sorted_words(checked)
         if words.uncovered and self._take_refusals_of_substance():
             words = self._sorted_words(checked)
+        if words.uncovered and refused_in_any_state(
+            self._rules.get(Layer.LOCAL, []), words.uncovered
+        ):
+            words = WordReading(
+                tuple(w for w in words.qualifiers if w not in words.uncovered),
+                unrecognized=(*words.unrecognized, *words.uncovered),
+            )
         reading = Reading(
             item=self._item,
             layers=tuple(

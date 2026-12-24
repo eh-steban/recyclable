@@ -724,6 +724,49 @@ def test_a_refusal_needs_its_whole_state_said_of_the_item(
     )
 
 
+def _refused_bag(
+    refused: Disposition = Disposition.LANDFILL,
+    status: AcceptedStatus = AcceptedStatus.REJECTED,
+) -> _World:
+    """A bag Denver has one plain rule on, where "greasy" and "clean" are
+    states some rule names."""
+    world = _wet_paper_world("newspaper")
+    bag = world.material("plastic-bag", "plastic bag")
+    _ = world.denver_rule(bag, status, "No plastic bags", refused)
+    foil = world.material("foil", "foil")
+    _ = _qualified(world, foil, "clean", "Clean foil")
+    return world
+
+
+def test_an_item_the_city_refuses_is_refused_greasy_too() -> None:
+    result = _refused_bag().look_up().execute("greasy plastic bag", "Denver")
+
+    answer = _answer(result)
+    assert answer.status is AnswerStatus.REJECTED
+    assert [s.quote for s in answer.layers] == ["No plastic bags"]
+    assert Note(NoteCode.UNVERIFIED_WORD, word="greasy") in answer.notes
+
+
+@pytest.mark.parametrize(
+    ("world", "item"),
+    [
+        (_refused_bag(), "clean plastic bag"),
+        (_refused_bag(Disposition.DROPOFF), "greasy plastic bag"),
+        (
+            _refused_bag(Disposition.CURBSIDE_RECYCLE, AcceptedStatus.ACCEPTED),
+            "greasy plastic bag",
+        ),
+    ],
+    ids=["cleaner", "taken elsewhere", "accepted"],
+)
+def test_no_other_state_borrows_the_plain_answer(
+    world: _World, item: str
+) -> None:
+    outcome = world.look_up().execute(item, "Denver").outcome
+
+    assert outcome == NoEvaluation(NoEvaluationReason.UNCOVERED_QUALIFIER)
+
+
 def test_the_plain_item_keeps_its_own_answer() -> None:
     world = _wet_paper_world("newspaper")
 

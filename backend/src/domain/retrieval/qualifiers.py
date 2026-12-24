@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from src.domain.knowledge_base.material import Material, MaterialAlias
-from src.domain.knowledge_base.rule import Rule
+from src.domain.knowledge_base.rule import AcceptedStatus, Disposition, Rule
 from src.domain.knowledge_base.taxonomy import singular
 from src.domain.knowledge_base.words import NEGATIONS, words_of
 
@@ -145,6 +145,25 @@ def says_state(qualifier: str, item: str) -> bool:
     negated = negated_words(item)
     said = _stems(w for w in words_of(item) if w not in negated)
     return any(choice <= said for choice in _choices(qualifier))
+
+
+# Compost may take a dirty item, so these refuse only what every rule
+# sends to the trash.
+_DIRTYING: Final = frozenset({"dirty", "greasy", "moldy", "soiled", "wet"})
+
+
+def refused_in_any_state(rules: Sequence[Rule], words: Collection[str]) -> bool:
+    """Whether every one of the city's `rules` sends the item to the trash,
+    and `words` only say that it is dirty (D90)."""
+    return (
+        any(rule.qualifier is None for rule in rules)
+        and all(
+            rule.accepted_status is AcceptedStatus.REJECTED
+            and rule.disposition is Disposition.LANDFILL
+            for rule in rules
+        )
+        and _DIRTYING.issuperset(words)
+    )
 
 
 def _stems(words: Iterable[str]) -> set[str]:
