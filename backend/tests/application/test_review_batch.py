@@ -273,8 +273,9 @@ def test_a_rejected_rule_never_becomes_current() -> None:
     batch = review.store(BatchProposals(rules=(proposal,)))
     use_case = review.use_case()
 
-    _ = use_case.reject_rule(batch.id, proposal.id)
-    _ = use_case.approve(batch.id)
+    after = use_case.reject_rule(batch.id, proposal.id)
+
+    assert after.state is BatchState.APPROVED
 
     assert review.rules.find_for_jurisdiction(
         review.registered.jurisdiction_id
@@ -393,8 +394,9 @@ def test_only_an_alias_jev_rejected_is_approved_alone() -> None:
     soda = AliasProposal("aluminum can", "soda can", "a soda can")
     batch = review.store(BatchProposals(aliases=(soda,)))
     use_case = review.use_case()
-    _ = use_case.reject_alias(batch.id, soda.id)
-    _ = use_case.approve(batch.id)
+    after = use_case.reject_alias(batch.id, soda.id)
+
+    assert after.state is BatchState.APPROVED
 
     with pytest.raises(AliasNotRejectedError):
         _ = use_case.approve_alias(batch.id, soda.id)

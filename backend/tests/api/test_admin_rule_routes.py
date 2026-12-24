@@ -233,9 +233,20 @@ def test_approving_one_rule_makes_it_current_and_keeps_the_batch(
     assert len(admin.rules.find_current()) == 2
 
 
-def test_approving_one_rule_twice_is_a_conflict(admin: _Admin) -> None:
+def test_approving_a_batchs_last_rule_approves_the_batch(admin: _Admin) -> None:
     carton = _rule("carton")
     batch = admin.store(carton)
+
+    response = admin.client.post(
+        f"/admin/batches/{batch.id}/rules/{carton.id}/approve"
+    )
+
+    assert response.json()["state"] == "approved"
+
+
+def test_approving_one_rule_twice_is_a_conflict(admin: _Admin) -> None:
+    carton = _rule("carton")
+    batch = admin.store(carton, _rule("glass bottle"))
     path = f"/admin/batches/{batch.id}/rules/{carton.id}/approve"
     _ = admin.client.post(path)
 
@@ -247,7 +258,7 @@ def test_approving_one_rule_twice_is_a_conflict(admin: _Admin) -> None:
 
 def test_rejecting_a_rule_approved_alone_is_a_conflict(admin: _Admin) -> None:
     carton = _rule("carton")
-    batch = admin.store(carton)
+    batch = admin.store(carton, _rule("glass bottle"))
     path = f"/admin/batches/{batch.id}/rules/{carton.id}"
     _ = admin.client.post(f"{path}/approve")
 

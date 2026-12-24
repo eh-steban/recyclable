@@ -6,6 +6,7 @@ rejected, and an alias Jev rejected stays so until the owner approves it
 by itself (D22, D33, D34).
 """
 
+import dataclasses
 import uuid
 from datetime import UTC, datetime
 
@@ -144,6 +145,60 @@ def test_rejecting_a_rule_marks_only_that_rule() -> None:
         RuleProposalState.PENDING,
         RuleProposalState.REJECTED,
     ]
+
+
+def test_deciding_the_last_item_alone_approves_the_batch() -> None:
+    first, last = _rule("carton"), _rule("steel can", RuleProposalState.FAILED)
+    alias = AliasProposal("steel can", "tin can", "a tin can")
+    batch = _batch(BatchProposals(rules=(first, last), aliases=(alias,)))
+
+    halfway = batch.approve_rule(first.id).reject_alias(alias.id)
+    approved = halfway.approve_rule(last.id)
+    rejected = halfway.reject_rule(last.id)
+
+    assert halfway.state is BatchState.PENDING
+    assert approved.state is BatchState.APPROVED
+    assert rejected.state is BatchState.APPROVED
+
+
+@pytest.mark.parametrize(
+    "waiting",
+    [
+        BatchProposals(aliases=(AliasProposal("carton", "box", "a box"),)),
+        BatchProposals(parents=(ParentMaterialProposal("box", ("carton",)),)),
+        BatchProposals(
+            catch_alls=(CatchAllProposal("rest", quote="The rest"),)
+        ),
+    ],
+    ids=["alias", "parent", "catch-all"],
+)
+def test_a_batch_with_something_undecided_stays_pending(
+    waiting: BatchProposals,
+) -> None:
+    rule = _rule("carton")
+    batch = _batch(dataclasses.replace(waiting, rules=(rule,)))
+
+    assert batch.approve_rule(rule.id).state is BatchState.PENDING
+
+
+def test_what_only_the_owner_can_opt_into_does_not_hold_a_batch_open() -> None:
+    rule = _rule("carton")
+    doubted = AliasProposal(
+        "carton", "box", "a box", AliasProposalState.JEV_REJECTED
+    )
+    unanchored = CatchAllProposal("nothing on the page says so")
+    batch = _batch(
+        BatchProposals(
+            rules=(rule,), aliases=(doubted,), catch_alls=(unanchored,)
+        )
+    )
+
+    after = batch.approve_rule(rule.id)
+
+    assert after.state is BatchState.APPROVED
+    assert after.approve_alias(doubted.id).aliases[0].state is (
+        AliasProposalState.APPROVED
+    )
 
 
 def test_a_dropped_rule_cannot_be_rejected_or_approved() -> None:

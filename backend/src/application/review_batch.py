@@ -343,7 +343,8 @@ class ReviewBatch:
         self, batch_id: IngestionBatchId, rule_id: uuid.UUID
     ) -> IngestionBatch:
         """Make one pending or failed rule current by itself, written as
-        batch approval writes it; the batch stays pending (D22, AC-81)."""
+        batch approval writes it; the last one closes the batch (D22, D74,
+        AC-81)."""
         batch = self._batch(batch_id)
         after = batch.approve_rule(rule_id)
         [proposal] = [r for r in batch.rules if r.id == rule_id]

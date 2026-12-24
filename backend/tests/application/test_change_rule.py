@@ -253,7 +253,7 @@ def test_approving_the_batch_after_one_rule_writes_the_rest() -> None:
 def test_approving_alone_a_rule_already_approved_is_refused() -> None:
     place = _place()
     carton = _rule("carton")
-    batch = place.store(carton)
+    batch = place.store(carton, _rule("glass bottle"))
     _ = place.review().approve_rule(batch.id, carton.id)
 
     with pytest.raises(RuleNotPendingError):
@@ -265,7 +265,7 @@ def test_approving_alone_a_rule_already_approved_is_refused() -> None:
 def test_approving_alone_a_rejected_rule_is_refused() -> None:
     place = _place()
     carton = _rule("carton")
-    batch = place.store(carton)
+    batch = place.store(carton, _rule("glass bottle"))
     _ = place.review().reject_rule(batch.id, carton.id)
 
     with pytest.raises(RuleNotPendingError):
@@ -334,7 +334,7 @@ def test_a_pending_rule_rejected_alone_is_never_current() -> None:
 def test_rejecting_a_rule_approved_alone_is_refused() -> None:
     place = _place()
     carton = _rule("carton")
-    batch = place.store(carton)
+    batch = place.store(carton, _rule("glass bottle"))
     _ = place.review().approve_rule(batch.id, carton.id)
 
     with pytest.raises(RuleNotPendingError):

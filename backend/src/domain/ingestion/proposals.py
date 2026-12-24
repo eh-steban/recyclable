@@ -435,14 +435,18 @@ class IngestionBatch:
         )
 
     def approve_rule(self, rule_id: uuid.UUID) -> Self:
-        """Approve one pending or failed rule; the batch stays pending."""
+        """Approve one pending or failed rule by itself."""
         self._require_review(BatchState.PENDING, to="approve a rule")
         self._require(RunState.FINISHED, to="approve a rule")
-        return self._decide_rule(rule_id, RuleProposalState.APPROVED)
+        return self._decide_rule(
+            rule_id, RuleProposalState.APPROVED
+        ).closed_if_decided()
 
     def reject_rule(self, rule_id: uuid.UUID) -> Self:
         self._require_review(BatchState.PENDING, to="reject a rule")
-        return self._decide_rule(rule_id, RuleProposalState.REJECTED)
+        return self._decide_rule(
+            rule_id, RuleProposalState.REJECTED
+        ).closed_if_decided()
 
     def _decide_rule(
         self, rule_id: uuid.UUID, state: RuleProposalState
@@ -464,7 +468,28 @@ class IngestionBatch:
     def reject_alias(self, alias_id: uuid.UUID) -> Self:
         self._require_review(BatchState.PENDING, to="reject an alias")
         _ = _find(self.aliases, alias_id, "AliasProposal")
-        return self._with_alias_state(alias_id, AliasProposalState.REJECTED)
+        return self._with_alias_state(
+            alias_id, AliasProposalState.REJECTED
+        ).closed_if_decided()
+
+    def closed_if_decided(self) -> Self:
+        """Approved once nothing in it waits for batch approval (D74)."""
+        waiting = (
+            self.state is not BatchState.PENDING
+            or self.run_state is not RunState.FINISHED
+            or any(r.state in _APPROVABLE_RULE_STATES for r in self.rules)
+            or any(a.state is AliasProposalState.PENDING for a in self.aliases)
+            or any(p.state is ProposalState.PENDING for p in self.parents)
+            or any(
+                c.state is ProposalState.PENDING and c.quote is not None
+                for c in self.catch_alls
+            )
+        )
+        return (
+            self
+            if waiting
+            else dataclasses.replace(self, state=BatchState.APPROVED)
+        )
 
     def approve_alias(self, alias_id: uuid.UUID) -> Self:
         """Approve alone an alias Jev rejected, in an approved batch only:
