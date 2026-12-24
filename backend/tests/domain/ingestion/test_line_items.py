@@ -2,7 +2,7 @@
 
 import pytest
 
-from src.domain.ingestion.line_items import bare_name, item_words
+from src.domain.ingestion.line_items import bare_name, item_words, own_part
 
 _CUTLERY = ("plastic cutlery", "plastic straw")
 _SCHOOL = ("loose-leaf paper", "copy paper", "typing paper", "note pad")
@@ -110,3 +110,76 @@ def test_the_bare_name_is_one_the_line_writes(
     line: str, material: str, name: str | None
 ) -> None:
     assert bare_name(line, material) == name
+
+
+_FOOD = "Dairy, Fruits & Vegetables, Prepared Food, Spoiled or Moldy Food"
+_FOODS = ("dairy", "fruit", "vegetable", "prepared food", "food")
+_CANS = "Aluminum & Steel Cans, Glass Bottles, Plastic Bottles, Aerosol Cans"
+_CAN_LINE_ITEMS = ("aerosol can", "glass bottle", "metal can", "plastic bottle")
+_TOWELS = "Paper Towels, Napkins, Paper Tea Bags"
+_TOWEL_ITEMS = ("paper towel", "paper napkin", "paper tea bag")
+_BOTTLES = "Food And Beverage Glass Bottles, Cans"
+_PAPER = "Cardboard (flattened), Un-coated Paper Plates, Napkins, Pizza Boxes"
+_PAPERS = ("cardboard", "paper plate", "paper napkin", "pizza box")
+
+
+@pytest.mark.parametrize(
+    ("line", "material", "materials", "part"),
+    [
+        (_FOOD, "dairy", _FOODS, "Dairy"),
+        (_FOOD, "fruit", _FOODS, "Fruits & Vegetables"),
+        (_FOOD, "prepared food", _FOODS, "Prepared Food"),
+        (_FOOD, "food", _FOODS, "Spoiled or Moldy Food"),
+        (_CANS, "metal can", _CAN_LINE_ITEMS, "Aluminum & Steel Cans"),
+        (_CANS, "plastic bottle", _CAN_LINE_ITEMS, "Plastic Bottles"),
+        (_PAPER, "cardboard", _PAPERS, "Cardboard (flattened)"),
+        (_PAPER, "paper plate", _PAPERS, "Un-coated Paper Plates"),
+        (_PAPER, "paper napkin", _PAPERS, "Napkins"),
+        (_TOWELS, "paper napkin", _TOWEL_ITEMS, "Napkins"),
+        (_BOTTLES, "metal can", ("glass bottle", "metal can"), "Cans"),
+    ],
+)
+def test_a_flyers_list_is_quoted_by_the_items_own_part(
+    line: str, material: str, materials: tuple[str, ...], part: str
+) -> None:
+    assert own_part(line, material, materials) == part
+
+
+_THREE = ("foam cup", "plastic bag", "diaper")
+_CONTAINERS_OF = ("plastic bottle", "metal can", "glass jar")
+
+
+@pytest.mark.parametrize(
+    ("line", "materials"),
+    [
+        ("Prohibited items: Foam Cups, Plastic Bags, Diapers", _THREE),
+        ("Trash: Foam Cups, Plastic Bags, Diapers", _THREE),
+        ("Non-recyclable: Foam Cups, Plastic Bags, Diapers", _THREE),
+        ("No Foam Cups, Plastic Bags, Diapers", _THREE),
+        ("Avoid Foam Cups, Plastic Bags, Diapers", _THREE),
+        ("We Cannot Recycle Foam Cups, Plastic Bags, Diapers", _THREE),
+        ("Foam Cups, Plastic Bags, Diapers (not accepted)", _THREE),
+        ("Foam Cups, Plastic Bags, Diapers Prohibited", _THREE),
+        ("Foam Cups, Plastic Bags, Diapers - to the Depot", _THREE),
+        ("Foam cups, plastic bags, diapers", _THREE),
+        ("Empty Bottles, Cans, Jars", _CONTAINERS_OF),
+        ("Plastic bottles, cans, jars", _CONTAINERS_OF),
+        ("Bottles, Cans, Jars, Rinsed", _CONTAINERS_OF),
+        ("Milk, Juice Cartons", ("milk carton", "juice carton")),
+        (
+            "Aluminum Cans, Aluminum Foil, Steel Cans",
+            ("metal can", "aluminum foil"),
+        ),
+        ("Foam Cups", ("foam cup", "foam")),
+        ("Foam Cups, Plates, Trays", ("foam plate", "foam cup", "foam tray")),
+        ("Aerosol Cans, Glass Jars", ("metal can", "aerosol can", "glass jar")),
+        ("Wax Paper, Newspaper", ("paper", "wax paper", "newspaper")),
+        ("Leaves, Grass, Brush In Paper Bags", ("leaf", "grass", "paper bag")),
+        ("Dairy, Meat, No Food", ("dairy", "meat", "food")),
+        ("Paper: Cups, Plates, Napkins", ("cup", "plate", "napkin", "paper")),
+    ],
+)
+def test_a_line_that_may_say_something_of_all_its_items_is_quoted_whole(
+    line: str, materials: tuple[str, ...]
+) -> None:
+    assert own_part(line, materials[0], materials) is None

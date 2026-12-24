@@ -1017,6 +1017,20 @@ def test_the_item_left_on_a_shared_line_is_still_named_to_jev() -> None:
     assert "item" not in cup.state
 
 
+def test_each_item_of_a_list_is_quoted_alone_after_jev_read_the_line() -> None:
+    judge = FakeJevJudge()
+    line = "Plastic Bottles, Plastic Cups"
+    rules = (
+        _container("plastic bottle", line),
+        _container("plastic cup", line),
+    )
+
+    batch = _Run().verify(judge, _extraction(*rules), f"We take\n{line}")
+
+    assert [r.quote for r in batch.rules] == ["Plastic Bottles", "Plastic Cups"]
+    assert {call.state["quote"] for call in judge.calls} == {line}
+
+
 def test_a_repeat_leaves_its_steps_to_the_rule_kept() -> None:
     general = _container("plastic cup", _GENERAL)
     listed = _container("plastic cup", "Plastic cups (rinse them out)")

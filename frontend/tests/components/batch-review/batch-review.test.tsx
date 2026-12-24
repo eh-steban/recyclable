@@ -358,6 +358,36 @@ describe("BatchReview -- rules", () => {
   });
 });
 
+describe("BatchReview -- a rule from a line of several items", () => {
+  it("shows the item's own words, with the whole line folded away", () => {
+    const rule = makeRuleProposal({
+      material: "eggshell",
+      sourceWording: "Dairy, Eggshells, Fruits",
+      quote: "Eggshells",
+    });
+    render(<BatchReview batch={makeBatchReview({ rules: [rule] })} />);
+
+    expect(screen.getByText("Eggshells")).toBeInTheDocument();
+    expect(screen.getByText("Full line")).toBeVisible();
+    expect(screen.getByText(/Dairy/)).not.toHaveAttribute("open");
+    expect(screen.queryByText(/Source wording/)).not.toBeInTheDocument();
+  });
+
+  it.each(["Egg shells", "No Eggshells"])(
+    "shows the model's wording %s when the page says otherwise",
+    (wording) => {
+      const rule = makeRuleProposal({
+        sourceWording: wording,
+        quote: "Eggshells",
+      });
+      render(<BatchReview batch={makeBatchReview({ rules: [rule] })} />);
+
+      expect(screen.getByText(`Source wording: ${wording}`)).toBeVisible();
+      expect(screen.queryByText("Full line")).not.toBeInTheDocument();
+    },
+  );
+});
+
 describe("BatchReview -- dropped rules", () => {
   it("lists dropped rules in their own section with no controls", () => {
     render(

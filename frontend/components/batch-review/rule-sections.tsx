@@ -77,6 +77,24 @@ export function RuleSections({
   );
 }
 
+/** The model's wording; folded away when it only lists the quote with others. */
+function Wording({ rule }: { rule: RuleProposal }) {
+  const listed = rule.sourceWording.split(",").map((part) => part.trim());
+  if (rule.quote && listed.includes(rule.quote)) {
+    return (
+      <details className="text-sm text-gray-600">
+        <summary>Full line</summary>
+        {rule.sourceWording}
+      </details>
+    );
+  }
+  return (
+    <p className="text-sm text-gray-600">
+      Source wording: {rule.sourceWording}
+    </p>
+  );
+}
+
 export function RuleItem({
   rule,
   control,
@@ -105,9 +123,7 @@ export function RuleItem({
         {control}
       </div>
       {rule.change && <ChangeNote change={rule.change} />}
-      <p className="text-sm text-gray-600">
-        Source wording: {rule.sourceWording}
-      </p>
+      {rule.sourceWording !== rule.quote && <Wording rule={rule} />}
       {rule.quote && (
         <blockquote className="my-1 border-l-2 border-gray-300 pl-2 text-sm">
           {rule.quote}

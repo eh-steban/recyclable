@@ -38,7 +38,7 @@ from src.domain.ingestion.jev import (
     JevRead,
     JevUnavailable,
 )
-from src.domain.ingestion.line_items import bare_name, item_words
+from src.domain.ingestion.line_items import bare_name, item_words, own_part
 from src.domain.ingestion.notes import (
     AnchoredNote,
     anchor_notes,
@@ -473,6 +473,20 @@ def without_repeats(
     return tuple(kept)
 
 
+def with_own_quotes(
+    rules: Iterable[RuleProposal], items: Mapping[str, Sequence[str]]
+) -> tuple[RuleProposal, ...]:
+    """Each rule quoted by its own part of a line that lists several items,
+    so an answer on eggshells does not cite the whole list (D68). `items`
+    holds the materials of each line, by its quote."""
+
+    def own(rule: RuleProposal) -> str | None:
+        line = rule.quote or ""
+        return own_part(line, rule.material, items.get(line, ())) or rule.quote
+
+    return tuple(dataclasses.replace(r, quote=own(r)) for r in rules)
+
+
 def line_aliases(
     rules: Sequence[RuleProposal], proposed: Sequence[AliasProposal]
 ) -> tuple[AliasProposal, ...]:
@@ -706,8 +720,12 @@ class VerificationLoop:
         )
         return dataclasses.replace(
             proposed,
-            rules=without_repeats(
-                passages, sorted(kept, key=lambda r: order[r.id])
+            # Last, so Jev and the checks above read the whole line.
+            rules=with_own_quotes(
+                without_repeats(
+                    passages, sorted(kept, key=lambda r: order[r.id])
+                ),
+                items,
             ),
             dropped=tuple(sorted(dropped, key=lambda r: order[r.id])),
             aliases=(*aliases, *named),

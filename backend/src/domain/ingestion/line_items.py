@@ -3,7 +3,8 @@
 "Plastic cutlery and straws" makes a rule on plastic straws. Read against
 the whole line, that rule looks narrower than its quote, so Jev is given
 the line's own words for its item: "Plastic straws", with what it is made
-of, since a straw can be steel or paper.
+of, since a straw can be steel or paper. A flyer's plain list is also
+split here for the quote each of its rules keeps (D68).
 """
 
 import re
@@ -80,6 +81,70 @@ def item_words(
         if w not in own and (written := _found(w, parts[:at][::-1])) is not None
     ]
     return " ".join([*before, part])
+
+
+_INSIDE: Final = re.compile(r"\([^)]*\)")
+# Words that tell a person what to do or not: a part saying one is no name.
+_SAYS_MORE: Final = frozenset(
+    {"accepted", "all", "allowed", "at", "except", "in", "must", "never"}
+    | {"no", "not", "only", "prohibited", "remove", "to", "unless", "with"}
+    | {"without"}
+)
+# May open a list beside its first item's name without speaking for the rest.
+_PLAIN: Final = frozenset({"and", "beverage", "food", "or"})
+
+
+def own_part(line: str, material: str, materials: Sequence[str]) -> str | None:
+    """The part of a flyer's plain list that names one of its `materials`,
+    as the page writes it: "Eggshells" of "Dairy, Eggshells, Fruits".
+
+    None, so the line is quoted whole, unless every part is a capitalized
+    name ending in some material's last word. A condition or a "no" said once
+    for all ("Prohibited: ...", "Empty bottles, cans", "... (not accepted)")
+    would be lost to every other item (D68).
+    """
+    texts = [t.strip() for t in re.split(r",(?![^()]*\))", line)]
+    if len(texts) < 2 or "(" in texts[-1]:
+        return None
+    if re.search(r"[;:.()]", _INSIDE.sub(" ", line)):
+        return None
+    names = [_words(m) for m in materials]
+    heads = {words[-1] for words in names if words}
+    parts = [(t, _words(_INSIDE.sub(" ", t))) for t in texts]
+    if not all(
+        text[:1].isupper()
+        and words
+        and words[-1] in heads
+        and _SAYS_MORE.isdisjoint(words)
+        for text, words in parts
+    ):
+        return None
+    first, *rest = [words for _, words in parts]
+    known = _PLAIN.union(*names)
+    if not all(w in known or kind_of(w).made_of is not None for w in first):
+        return None
+    wanted = _words(material)
+    if not wanted:
+        return None
+
+    def anothers(words: list[str]) -> bool:
+        """Another item's part: "Aerosol Cans" is not the metal can's."""
+        return any(
+            other[-1:] == wanted[-1:]
+            and set(other) <= set(words)
+            and (set(wanted) < set(other) or not set(wanted) <= set(words))
+            for other in names
+            if other != wanted
+        )
+
+    held = [p for p in parts if wanted[-1] in p[1] and not anothers(p[1])]
+    whole = [p for p in held if set(wanted) <= set(p[1])]
+    if len(found := whole or held) != 1:
+        return None
+    text, words = found[0]
+    # "Foam Cups, Plates" may say foam once for both.
+    said_once = set(first).difference(words, *rest)
+    return None if said_once & set(wanted) else text
 
 
 _CLAUSE: Final = re.compile(r"[,;:()]")

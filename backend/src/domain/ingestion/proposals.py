@@ -121,7 +121,8 @@ class RuleProposal:
     steps: tuple[ProposedStep, ...] = ()
     effective_from: date | None = None
     qualifier: str | None = None
-    # The source passage anchoring finds for the rule; None until then.
+    # The source passage anchoring finds for the rule, or its item's own part
+    # of a list; None until then.
     quote: str | None = None
     state: RuleProposalState = RuleProposalState.PENDING
     jev_read: JevRead | None = None
