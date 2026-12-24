@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
-from src.domain.knowledge_base.material import MaterialCategory
+from src.domain.knowledge_base.material import Material, MaterialCategory
 
 _WORD: Final = re.compile(r"[^\W_]+(?:-[^\W_]+)*")
 
@@ -182,6 +182,12 @@ def kind_of(name: str) -> Kind:
             return Kind(form.casefold(), made_of)
     form = " ".join(words)
     return Kind(form, ALWAYS_MADE_OF.get(form))
+
+
+def substance_of(material: Material) -> str | None:
+    """What it is made of; one stored before the taxonomy has only its name
+    to go by."""
+    return material.made_of or kind_of(material.canonical_name).made_of
 
 
 def same_substance(a: str, b: str) -> bool:

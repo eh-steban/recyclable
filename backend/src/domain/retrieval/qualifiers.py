@@ -149,15 +149,35 @@ def _choices(qualifier: str) -> list[set[str]]:
     return [_stems(words_of(p)) for p in _LISTED.split(qualifier)]
 
 
+def _states(qualifier: str) -> tuple[str, ...]:
+    """The states a qualifier is for; none it rules out ("non-greasy")."""
+    return tuple(
+        itertools.takewhile(lambda w: w not in _EXCLUDING, words_of(qualifier))
+    )
+
+
 def pick_rules(
     rules: Sequence[Rule], words: Collection[str]
 ) -> tuple[Rule, ...] | Mapping[str, tuple[Rule, ...]]:
     """The rules that decide one layer: those naming one of `words`, else
-    its unqualified rules. A layer holding only qualified rules, none
-    named, gives one line per qualifier instead (TR-16)."""
+    its unqualified rules. A rule on that very state ("greasy") outweighs
+    one that names no other of `words` and that one only in passing
+    ("discard the greasy portion"). A layer holding only qualified rules,
+    none named, gives one line per qualifier instead (TR-16)."""
     named = tuple(r for r in rules if any(names_word(r, w) for w in words))
     if named:
-        return named
+        on_it = {
+            w for r in named for w in _states(r.qualifier or "") if w in words
+        }
+        return (
+            tuple(
+                r
+                for r in named
+                if not on_it.isdisjoint(_states(r.qualifier or ""))
+                or any(names_word(r, w) for w in words if w not in on_it)
+            )
+            or named
+        )
     unqualified = tuple(r for r in rules if r.qualifier is None)
     if unqualified or not rules:
         return unqualified

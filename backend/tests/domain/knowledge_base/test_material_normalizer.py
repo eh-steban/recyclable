@@ -842,6 +842,30 @@ def test_a_question_about_newspaper_names_no_other_item(query: str) -> None:
     assert result.material == newspaper
 
 
+@pytest.mark.parametrize(
+    "query", ["weed killer", "weed barrier fabric", "plastic weed"]
+)
+def test_an_item_only_partly_called_a_weed_is_no_weed(query: str) -> None:
+    [weed] = _placed("weed")
+    svc = _words_service(rows=[], materials=[weed])
+
+    assert svc.normalize(query, _PLACE) == Uncertain(closest=(weed,))
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["weeds", "pulled weeds", "weeds from my yard", "can weeds go in compost"],
+)
+def test_weeds_are_weeds_however_they_are_asked_about(query: str) -> None:
+    [weed] = _placed("weed")
+    svc = _words_service(rows=[], materials=[weed])
+
+    result = svc.normalize(query, _PLACE)
+
+    assert isinstance(result, Resolved)
+    assert result.material == weed
+
+
 def test_a_substance_is_no_form() -> None:
     """ "Glasses" are worn; the material "glass" is not offered for them."""
     svc = _words_service(rows=[], materials=_placed("glass"))
@@ -957,3 +981,26 @@ def test_similar_text_that_spells_no_name_whole_is_a_miss() -> None:
 
     assert isinstance(result, Uncertain)
     assert result.closest == (hdpe,)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "how do I throw batteries away",
+        "batteries near me",
+        "are batteries accepted",
+        "how are batteries recycled",
+        "battery disposal",
+        "do batteries belong in compost",
+    ],
+)
+def test_words_of_the_question_after_an_item_leave_it_that_item(
+    query: str,
+) -> None:
+    [battery] = _placed("battery")
+    svc = _words_service(rows=[], materials=[battery])
+
+    result = svc.normalize(query, _PLACE)
+
+    assert isinstance(result, Resolved)
+    assert result.material == battery

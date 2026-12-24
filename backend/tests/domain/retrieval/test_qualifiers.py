@@ -3,7 +3,7 @@
 import pytest
 
 from src.domain.knowledge_base.rule import AcceptedStatus, Disposition, Rule
-from src.domain.retrieval.qualifiers import picks_line
+from src.domain.retrieval.qualifiers import pick_rules, picks_line
 from tests.utils.builders.knowledge_base import make_material, make_rule
 
 
@@ -81,3 +81,26 @@ def test_no_word_picks_between_lines_that_differ_on_what_to_do() -> None:
     lines = _lines("dry", "wet", rejected=("wet",))
 
     assert picks_line(lines, "dry box", make_material()) is None
+
+
+def test_a_rule_on_the_state_outweighs_one_that_only_mentions_it() -> None:
+    clean = make_rule(preparation_steps=("discard the greasy portion",))
+    greasy = make_rule(qualifier="greasy", disposition=Disposition.COMPOST)
+
+    assert pick_rules([clean, greasy], ["greasy"]) == (greasy,)
+    assert pick_rules([clean, greasy], []) == (clean,)
+    assert pick_rules([clean], ["greasy"]) == (clean,)
+
+
+def test_a_rule_for_the_opposite_state_does_not_outweigh_a_refusal() -> None:
+    clean = make_rule(qualifier="non-greasy")
+    refusal = make_rule(source_quote="No greasy boxes")
+
+    assert pick_rules([clean, refusal], ["greasy"]) == (clean, refusal)
+
+
+def test_a_refusal_on_another_of_the_words_is_kept() -> None:
+    shredded = make_rule(qualifier="shredded")
+    wet = make_rule(source_quote="No wet or soiled paper")
+
+    assert pick_rules([shredded, wet], ["wet", "shredded"]) == (shredded, wet)

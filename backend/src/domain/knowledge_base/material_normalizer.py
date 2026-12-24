@@ -35,6 +35,7 @@ from src.domain.knowledge_base.taxonomy import (
     kind_of,
     same_substance,
     singular,
+    substance_of,
 )
 from src.domain.knowledge_base.words import NEGATIONS, uncovered_words, words_of
 
@@ -132,6 +133,7 @@ class MaterialNormalizerService:
                 Uncertain(closest=(result.material,))
                 if _made_of_another(result, words)
                 or _names_another_item(result, words)
+                or _is_part_of_a_name(result, words)
                 else _children_of(result, materials)
             )
         if isinstance(result, Resolved) and _only_shredded(result):
@@ -464,6 +466,23 @@ _BEFORE_IT = _ASKING | frozenset(
 # nothing of what the jar is made of.
 _JOINING = frozenset({"and", "for", "from", "in", "of", "on", "or", "with"})
 
+# What may follow an item in a question, say its state, or say it is waste.
+# Any other word may make the name part of another item's.
+_AFTER_AN_ITEM = (
+    _JOINING
+    | _ASKING
+    | {"accepted", "allowed", "are", "around", "at", "away", "be", "belong"}
+    | {"belongs", "bin", "by", "can", "cart", "clean", "collection"}
+    | {"compost", "compostable", "composted", "curbside", "dirty"}
+    | {"disposal", "disposed", "do", "does", "dropoff", "drop", "empty"}
+    | {"get", "go", "goes", "greasy", "have", "here", "if", "into", "near"}
+    | {"now", "off", "old", "out", "outside", "pickup", "please", "recyclable"}
+    | {"recycle", "recycled", "recycling", "removal", "scrap", "scraps"}
+    | {"should", "still", "supposed", "taken", "that", "this", "thrown"}
+    | {"to", "today", "trash", "under", "used", "waste", "wet", "when"}
+    | {"where", "will", "without"}
+)
+
 
 def _ends_an_item(words: tuple[str, ...], name: tuple[str, ...]) -> bool:
     """Whether the name is the item, not what another item is for: a
@@ -491,11 +510,7 @@ def _made_of_another(resolved: Resolved, words: tuple[str, ...]) -> bool:
     of something else: a rule on plastic straws says nothing of a "paper
     straw" that the alias "straw" matched (D58)."""
     name = words_of(_matched_name(resolved))
-    # A material stored before the taxonomy has only its name to go by.
-    made_of = (
-        resolved.material.made_of
-        or kind_of(resolved.material.canonical_name).made_of
-    )
+    made_of = substance_of(resolved.material)
     form = resolved.material.form
     if form is not None and form in ALWAYS_MADE_OF:
         # The bare form may be what matched; the full name holds it too.
@@ -537,6 +552,25 @@ def _names_another_item(resolved: Resolved, words: tuple[str, ...]) -> bool:
         w in _HOLDING and before != "do"
         for before, w in itertools.pairwise(words[:start])
     )
+
+
+def _is_part_of_a_name(resolved: Resolved, words: tuple[str, ...]) -> bool:
+    """Whether a one-word name is only part of what the item is called: a
+    "weed killer" is no weed, a "plastic leaf" no leaf. Asked only of names
+    the taxonomy knows no form or substance of; of the others it can tell."""
+    name = words_of(_matched_name(resolved))
+    if len(name) != 1 or is_item_word(singular(name[0])):
+        return False
+    if kind_of(name[0]).made_of is not None:
+        return False
+    start = _span(words, name)
+    if start is None:
+        return False
+    said = kind_of(" ".join(words[:start])).made_of
+    if said is not None and substance_of(resolved.material) is None:
+        return True
+    after = words[start + 1 : start + 2]
+    return bool(after) and after[0] not in _AFTER_AN_ITEM
 
 
 def _children_of(
