@@ -191,6 +191,10 @@ _GUTTER: Final = 0.8
 _COLUMN_LINES: Final = 3
 # A blank band across the page this many lines tall parts two sections.
 _SECTION_BAND: Final = 2.0
+# Lines this close in height are set in one size.
+_ONE_SIZE: Final = 0.5
+# Words this many times the height of the list beside them are its label.
+_LABEL: Final = 2.0
 _BULLETS: Final = frozenset("•●○◦▪■–-*·")
 
 
@@ -269,6 +273,18 @@ def _columns_of(runs: list[_Run]) -> tuple[list[_Run], list[_Run]] | None:
     return sides
 
 
+def _side_label(runs: list[_Run]) -> tuple[_Run, list[_Run]] | None:
+    """Large words standing alone beside a list ("NO!"), and that list: the
+    words name it, so they are read before it."""
+    sides = _sides(runs)
+    if sides is None:
+        return None
+    left, right = sides
+    if len(left) == 1 and left[0].height >= _LABEL * _usual_height(right):
+        return left[0], right
+    return None
+
+
 def _lines_of(runs: list[_Run]) -> list[_Run]:
     """The runs level with one another joined, top to bottom."""
     lines: list[list[_Run]] = []
@@ -298,8 +314,11 @@ def _is_table(left: list[_Run], right: list[_Run]) -> bool:
     rows must not be parted: an item and its answer ("Glass jars", "Yes").
     One side has no bullets and stands level with the other on every line.
     Two plain lists set so are read as rows too, for no line tells them
-    from a table."""
+    from a table, unless each side is mostly comma-parted lists, whose lines
+    run on to the line below them, not across."""
     sides = _lines_of(left), _lines_of(right)
+    if all(_is_running_list(side) for side in sides):
+        return False
     return any(
         not any(line.text[0] in _BULLETS for line in side)
         and all(
@@ -313,6 +332,17 @@ def _is_table(left: list[_Run], right: list[_Run]) -> bool:
         )
         for side, across in (sides, sides[::-1])
     )
+
+
+def _is_running_list(side: list[_Run]) -> bool:
+    """Whether a line breaks off and half hold a comma: in a table, one
+    wrapped cell breaks off among cells that do not."""
+    commas = sum("," in line.text for line in side)
+    return any(map(_breaks_off, side[:-1])) and 2 * commas >= len(side)
+
+
+def _breaks_off(line: _Run) -> bool:
+    return line.text.endswith((",", "&"))
 
 
 def _overlap(one: _Run, other: _Run) -> bool:
@@ -335,6 +365,9 @@ def _in_columns(runs: list[_Run]) -> list[list[_Run]]:
         columns and _columns_of(above) and _columns_of(below)
     )
     if not sections:
+        if (labelled := _side_label(runs)) is not None:
+            label, rest = labelled
+            return [[label], *_in_columns(rest)]
         if columns is not None:
             left, right = columns
             return [*_in_columns(left), *_in_columns(right)]
@@ -354,12 +387,13 @@ def _block_lines(runs: list[_Run]) -> list[str]:
     if len(rows) < len(runs):
         return [row.text for row in rows]
     edge = max(r.x1 for r in runs)
+    listed = _run_on_lines(rows)
     lines: list[str] = []
     last: _Run | None = None
     bullet: _Run | None = None
-    for run in rows:
+    for at, run in enumerate(rows):
         first = run.text.split(" ", 1)[0]
-        wrapped = (
+        wrapped = at in listed or (
             last is not None
             and first not in _BULLETS
             and run.top - last.bottom < run.height / 2
@@ -381,6 +415,31 @@ def _block_lines(runs: list[_Run]) -> list[str]:
     return lines
 
 
+def _run_on_lines(rows: list[_Run]) -> set[int]:
+    """The lines that go on with the line above in one list set as a
+    paragraph ("Paper Towels, Napkins, Coffee / Filters, Tea Bags, / Skewers").
+    Its lines are of one size, one of them breaks off, and every line but the
+    last holds a comma, so an item under the list stays its own line."""
+    joined: set[int] = set()
+    start = 0
+    for at in range(1, len(rows) + 1):
+        if at < len(rows) and _same_paragraph(rows[at - 1], rows[at]):
+            continue
+        if any(_breaks_off(row) for row in rows[start : at - 1]):
+            joined.update(range(start + 1, at))
+        start = at
+    return joined
+
+
+def _same_paragraph(above: _Run, below: _Run) -> bool:
+    return (
+        "," in above.text
+        and below.text[0] not in _BULLETS
+        and below.top - above.bottom < below.height / 2
+        and abs(below.height - above.height) < _ONE_SIZE
+    )
+
+
 def _width(run: _Run, word: str) -> float:
     return (run.x1 - run.x0) * len(word) / len(run.text)
 
@@ -394,7 +453,9 @@ def _page_lines(page: Page, words: _Words) -> list[str]:
         for table in page.find_tables()
         if words.within(cast(Box, table.bbox))
     ]
-    if not tables and (runs := _runs(page)):
+    # A frame round a label, as on a drawing, has no columns to keep apart.
+    ruled = any(len(row.cells) > 1 for table in tables for row in table.rows)
+    if not ruled and (runs := _runs(page)):
         blocks = _in_columns(runs)
         if len(blocks) > 1:
             return [line for block in blocks for line in _block_lines(block)]

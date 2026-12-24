@@ -454,3 +454,69 @@ def test_a_gap_level_across_two_columns_does_not_end_them() -> None:
     )
 
     assert lines.index("* jugs") < lines.index("NOT ACCEPTED")
+
+
+def test_lists_that_wrap_in_columns_are_each_read_whole() -> None:
+    lines = _lines(
+        _column(40, "Soup, Stew, Rice,", "Pasta, Beans &", "Stale Crackers"),
+        _column(240, "Paper Napkins, Tea", "Filters, Flour Sacks,", "Twigs"),
+    )
+
+    assert lines == [
+        "Soup, Stew, Rice, Pasta, Beans & Stale Crackers",
+        "Paper Napkins, Tea Filters, Flour Sacks, Twigs",
+    ]
+
+
+def test_an_answer_stays_by_an_item_that_wraps_at_a_comma() -> None:
+    lines = _lines(
+        _column(40, "Glass bottles,", "Window glass", "Tin cans"),
+        _column(240, "Yes", "No", "Yes"),
+    )
+
+    assert "Window glass No" in lines
+
+
+def test_a_line_under_a_wrapped_list_stays_its_own() -> None:
+    lines = _lines(
+        _column(40, "Soup, Stew,", "Rice, Beans", "Fish", "No Plastic Bags"),
+        _column(240, "Napkins, Bags,", "Filters, Tea", "Twigs", "No Foil"),
+    )
+
+    assert "No Plastic Bags" in lines
+    assert "No Foil" in lines
+
+
+def test_large_words_beside_a_list_are_read_before_it() -> None:
+    page = placed_page(
+        _column(140, "Diapers", "Dryer lint", "Pet waste", "Toys", "Hoses"),
+        large=[(40, 676, "NO!")],
+    )
+
+    assert _read_page(page)[:2] == ["NO!", "Diapers"]
+
+
+def test_bulleted_items_that_hold_commas_stay_apart() -> None:
+    lines = _lines(
+        _column(
+            40,
+            "* Bottles, jugs, tubs &",
+            "lids, caps",
+            "* Cans, foil, trays",
+            "* Boxes, bags",
+        ),
+        _column(240, "* Foam, film,", "wrap, bags", "* Diapers", "* Hoses"),
+    )
+
+    assert "* Cans, foil, trays" in lines
+    assert "* Boxes, bags" in lines
+
+
+def test_answers_stay_by_their_items_when_cells_on_both_sides_wrap() -> None:
+    lines = _lines(
+        _column(40, "Bottles, jars,", "jugs", "Window glass", "Tin cans"),
+        _column(240, "Yes, rinsed,", "no lids", "No", "Yes"),
+    )
+
+    assert "Window glass No" in lines
+    assert "Tin cans Yes" in lines

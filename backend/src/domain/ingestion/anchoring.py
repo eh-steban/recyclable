@@ -135,6 +135,23 @@ CLASS_HEADING: Final = "material class"
 
 # A line that is only the name of a list of items.
 _LIST_NAMES: Final = frozenset({"accepted", "not accepted"})
+# A line that announces a list in words of its own, as flyers do: "Compost
+# these items", "NO!".
+_ANNOUNCES: Final = re.compile(
+    r"^(?:no|yes)!$|^(?:please )?(?:do not |don't |never )?"
+    + r"(?:accept|bring|compost|place|put|recycle|take|throw)\b.*"
+    + r"\b(?:these|the following)\b(?: items| materials)?"
+    + r"(?:\W*$| (?:at|in|on)\b)"
+)
+# A short line that may open a list of the opposite kind, in words the page
+# made up ("Not allowed", "Keep these out"), so the list above it ends there.
+_REFUSES: Final = re.compile(
+    r"\b(?:avoid|don't|don’t|except|keep|never|no|non|not|nope|out|without)\b"
+)
+_MAX_HEADING_WORDS: Final = 6
+# How far below its announcement an item may be: a flyer's drawings leave
+# stray words between the two.
+MAX_ANNOUNCED_LINES: Final = 25
 # What may follow a heading on the line it leads ("Metals. Accepted").
 _LEADS: Final = re.compile(r"[.:,;]|\W+(?:not )?accepted\b")
 # A line further below a list's name than this is not taken as its item.
@@ -174,6 +191,18 @@ def _longest_gap(lines: list[str]) -> int:
         run = 0 if "\t" in line else run + 1
         longest = max(longest, run)
     return longest
+
+
+def _announces(line: Passage) -> bool:
+    return _ANNOUNCES.match(_key(line.text)) is not None
+
+
+def _may_refuse(line: Passage) -> bool:
+    words = _key(line.text)
+    return (
+        len(words.split()) <= _MAX_HEADING_WORDS
+        and _REFUSES.search(words) is not None
+    )
 
 
 def _inside(passage: Passage, other: Passage) -> bool:
@@ -427,10 +456,11 @@ class SourcePassages:
     def list_name(self, passage: Passage) -> str | None:
         """The named list an item is under ("Not Accepted"), led by its
         section's heading where the page shows one ("Metals, Not
-        Accepted"); None when none starts within MAX_LIST_LINES above."""
+        Accepted"), or the line announcing it ("Compost these items"); None
+        when neither is close above."""
         name = self._list_line(passage)
         if name is None:
-            return None
+            return self._announced(passage)
         found = self._lines[name].text.strip(_TRIM)
         heading = self._list_heading(name)
         return (
@@ -438,6 +468,19 @@ class SourcePassages:
             if heading is None
             else f"{self._lines[heading].text.strip(_TRIM)}, {found}"
         )
+
+    def _announced(self, passage: Passage) -> str | None:
+        """The nearest announcement above the item, on a page whose lists
+        have no names of the usual kind."""
+        if self._sections:
+            return None
+        above = [line for line in self._lines if line.end <= passage.start]
+        for line in reversed(above[-MAX_ANNOUNCED_LINES:]):
+            if _announces(line):
+                return line.text
+            if _may_refuse(line):
+                return None
+        return None
 
     def _list_line(self, passage: Passage) -> int | None:
         """The line naming the passage's list. The start of another section

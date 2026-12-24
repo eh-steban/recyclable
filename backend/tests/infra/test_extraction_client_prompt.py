@@ -11,6 +11,7 @@ import uuid
 from unittest.mock import MagicMock
 
 import anthropic
+import httpx2
 import pytest
 
 from src.domain.ingestion.extraction_llm import (
@@ -321,6 +322,17 @@ def test_an_api_error_is_an_extraction_error() -> None:
     )
 
     with pytest.raises(ExtractionError, match="the model call failed"):
+        _ = anthropic_complete(sdk)(_call())
+
+
+def test_a_connection_dropped_mid_reply_is_an_extraction_error() -> None:
+    sdk = _streaming_sdk("end_turn", _EMPTY_REPLY)
+    stream = sdk.messages.stream.return_value.__enter__.return_value
+    stream.get_final_message.side_effect = httpx2.RemoteProtocolError(
+        "peer closed connection"
+    )
+
+    with pytest.raises(ExtractionError, match="peer closed connection"):
         _ = anthropic_complete(sdk)(_call())
 
 

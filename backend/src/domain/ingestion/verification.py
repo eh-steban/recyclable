@@ -26,6 +26,7 @@ from src.domain.ingestion.anchoring import (
 from src.domain.ingestion.extraction_llm import (
     DISPOSITION_WORDS,
     Extraction,
+    ExtractionError,
     StepKind,
 )
 from src.domain.ingestion.jev import (
@@ -615,7 +616,8 @@ class VerificationLoop:
         """Raises JevOutageError, or JevUnavailable when it will not clear.
 
         `on_wait` runs before the run first sleeps on a proposal (TR-08);
-        `on_resume` once Jev answers it.
+        `on_resume` once Jev answers it. When the model cannot extract
+        again, the rules Jev turned down fail and the rest are kept.
         """
         self._outage_since = None
         proposed = BatchProposals.from_extraction(extraction)
@@ -674,7 +676,20 @@ class VerificationLoop:
                     )
                 else:
                     rejected.append(judged)
-            queue = self._extracted_again(passages, rejected, reextract)
+            try:
+                queue = self._extracted_again(passages, rejected, reextract)
+            except ExtractionError as exc:
+                logger.warning(
+                    "verification: could not extract again, failing"
+                    + " rules=%d: %s",
+                    len(rejected),
+                    exc,
+                )
+                kept.extend(
+                    dataclasses.replace(rule, state=RuleProposalState.FAILED)
+                    for rule in rejected
+                )
+                queue = []
 
         aliases = tuple(
             self._read_alias(alias, proposed.parents, on_wait, on_resume)

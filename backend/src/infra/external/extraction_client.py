@@ -15,6 +15,7 @@ from datetime import date
 from typing import ClassVar, Final, Literal, Self
 
 import anthropic
+import httpx2
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from src.domain.ingestion.extraction_llm import (
@@ -38,7 +39,8 @@ logger = logging.getLogger(__name__)
 
 EXTRACTION_PROMPT_VERSION: Final = "extract_rules_v10"
 DEMAND_PROMPT_VERSION: Final = "name_materials_v1"
-_DEMAND_MAX_TOKENS: Final = 8_000
+# Room for a list of a few hundred searches, each with its reason.
+_DEMAND_MAX_TOKENS: Final = 32_000
 # The Denver page holds about 90 rules.
 _MAX_TOKENS: Final = 32_000
 _TIMEOUT_S: Final = 600.0
@@ -334,7 +336,8 @@ def anthropic_complete(sdk: anthropic.Anthropic) -> Complete:
                 timeout=_TIMEOUT_S,
             ) as stream:
                 message = stream.get_final_message()
-        except anthropic.APIError as exc:
+        # The SDK lets a drop midway through the reply out unwrapped.
+        except (anthropic.APIError, httpx2.TransportError) as exc:
             raise ExtractionError(f"the model call failed: {exc}") from exc
         if message.stop_reason == "max_tokens":
             raise ExtractionError(

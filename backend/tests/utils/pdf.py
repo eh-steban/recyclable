@@ -41,15 +41,18 @@ COLUMN_X: tuple[float, ...] = (40, 140, 400, 560)
 _LINE_HEIGHT = 12
 
 
-def _text_at(x: float, y: float, text: str) -> str:
-    return f"BT /F1 9 Tf 1 0 0 1 {x} {y} Tm ({_escape(text)}) Tj ET "
+def _text_at(x: float, y: float, text: str, size: int = 9) -> str:
+    return f"BT /F1 {size} Tf 1 0 0 1 {x} {y} Tm ({_escape(text)}) Tj ET "
 
 
-def placed_page(texts: Sequence[tuple[float, float, str]]) -> bytes:
-    """A page stream showing each text at its (x, y)."""
-    return "".join(_text_at(x, y, text) for x, y, text in texts).encode(
-        "latin-1"
-    )
+def placed_page(
+    texts: Sequence[tuple[float, float, str]],
+    large: Sequence[tuple[float, float, str]] = (),
+) -> bytes:
+    """A page stream showing each text at its (x, y), some of it large."""
+    shown = [_text_at(x, y, text) for x, y, text in texts]
+    shown += [_text_at(x, y, text, size=30) for x, y, text in large]
+    return "".join(shown).encode("latin-1")
 
 
 def table_page(

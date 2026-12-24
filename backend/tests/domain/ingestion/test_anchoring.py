@@ -638,3 +638,56 @@ def test_a_sentence_ending_inside_quotation_marks_ends_there() -> None:
 
     assert found is not None
     assert found.passage.text == sentence
+
+
+@pytest.mark.parametrize(
+    ("announcement", "named"),
+    [
+        ("Compost these items", True),
+        ("Please recycle the following:", True),
+        ("Do not put these in your cart", True),
+        ("NO!", True),
+        ("Recycle right", False),
+        ("Take your cart in by dark", False),
+    ],
+)
+def test_a_line_announcing_a_list_names_it(
+    announcement: str, named: bool
+) -> None:
+    passages = SourcePassages(f"{announcement}\nin the green cart\nEggshells")
+
+    name = passages.list_name(_found(passages, "Eggshells"))
+
+    assert name == (announcement if named else None)
+
+
+def test_an_item_is_on_the_nearest_list_announced_above_it() -> None:
+    passages = SourcePassages("Compost these items\nEggshells\nNO!\nDiapers")
+
+    assert passages.list_name(_found(passages, "Diapers")) == "NO!"
+
+
+def test_a_line_far_below_an_announcement_is_not_on_its_list() -> None:
+    stray = "\n".join(f"Fact {n}" for n in range(30))
+    passages = SourcePassages(f"Compost these items\n{stray}\nToys")
+
+    assert passages.list_name(_found(passages, "Toys")) is None
+
+
+@pytest.mark.parametrize(
+    "heading",
+    ["Not allowed", "Keep these out", "Never compost:", "Items not accepted"],
+)
+def test_a_refusing_line_ends_the_list_announced_above_it(heading: str) -> None:
+    passages = SourcePassages(
+        f"Compost these items\nEggshells\n{heading}\nDiapers"
+    )
+
+    assert passages.list_name(_found(passages, "Diapers")) is None
+
+
+def test_an_announcement_names_no_list_on_a_page_of_named_sections() -> None:
+    page = "Compost these items\nToys\nMetals\nAccepted\nCans"
+    passages = SourcePassages(page)
+
+    assert passages.list_name(_found(passages, "Toys")) is None

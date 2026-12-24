@@ -14,6 +14,7 @@ from src.domain.ingestion.extraction_llm import (
     ExtractedParent,
     ExtractedRule,
     Extraction,
+    ExtractionError,
     StepKind,
 )
 from src.domain.ingestion.jev import JEV_THRESHOLD, JevAnswer, JevUnavailable
@@ -110,6 +111,7 @@ class _Run:
     now: datetime = _START
     events: list[str] = field(default_factory=list)
     reextractions: list[Extraction] = field(default_factory=list)
+    reextraction_error: ExtractionError | None = None
 
     def clock(self) -> datetime:
         return self.now
@@ -125,6 +127,8 @@ class _Run:
         self.events.append("resume")
 
     def reextract(self) -> Extraction:
+        if self.reextraction_error is not None:
+            raise self.reextraction_error
         if not self.reextractions:
             raise AssertionError("no re-extraction was expected")
         return self.reextractions.pop(0)
@@ -411,6 +415,25 @@ def test_a_rule_jev_rejects_three_times_is_kept_as_failed_with_its_read() -> (
     assert rule.jev_read.answers["same_meaning"].choice == "no"
     assert len(judge.calls) == 3
     assert run.reextractions == []
+
+
+def test_a_failed_second_extraction_keeps_the_rules_jev_passed() -> None:
+    def passes_glass(state: Mapping[str, str], key: str) -> JevAnswer:
+        glass = "glass jar" in state["rule"]
+        return (yes if glass else no)(state, key)
+
+    run = _Run(reextraction_error=ExtractionError("connection dropped"))
+    glass_jar = dataclasses.replace(
+        _steel_can(support=_GLASS), material="glass jar", source_wording=_GLASS
+    )
+    extraction = _extraction(glass_jar, _steel_can())
+
+    proposals = run.verify(FakeJevJudge(passes_glass), extraction)
+
+    assert [(r.material, r.state) for r in proposals.rules] == [
+        ("glass jar", RuleProposalState.PENDING),
+        ("steel can", RuleProposalState.FAILED),
+    ]
 
 
 def test_an_answer_below_the_threshold_is_a_rejection() -> None:
