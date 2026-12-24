@@ -136,6 +136,17 @@ def picks_line(
     return named[0] if len(named) == 1 else None
 
 
+def says_state(qualifier: str, item: str) -> bool:
+    """Whether the item says one of a qualifier's choices whole: a "wet
+    newspaper" is "wet or greasy", a "food box" not "food-soiled". False
+    for a qualifier that says what its line is not."""
+    if _EXCLUDING.intersection(words_of(qualifier)):
+        return False
+    negated = negated_words(item)
+    said = _stems(w for w in words_of(item) if w not in negated)
+    return any(choice <= said for choice in _choices(qualifier))
+
+
 def _stems(words: Iterable[str]) -> set[str]:
     return {singular(w) for w in words if w not in QUALIFIER_STOPWORDS}
 

@@ -669,6 +669,96 @@ def test_a_qualified_rule_naming_the_qualifier_decides_its_layer() -> None:
     assert greasy.action.disposition == "compost"
 
 
+def _wet_paper_world(
+    name: str,
+    disposition: Disposition = Disposition.CURBSIDE_RECYCLE,
+    refused: AcceptedStatus = AcceptedStatus.REJECTED,
+) -> _World:
+    """An item Denver takes, and Denver's line on wet or greasy paper."""
+    world = _world()
+    item = world.material("item", name)
+    paper = world.material("paper", "paper")
+    _ = world.denver_rule(item, AcceptedStatus.ACCEPTED, name, disposition)
+    line = _qualified(world, paper, "wet or greasy", "Wet or greasy paper")
+    world.rules.save(dataclasses.replace(line, accepted_status=refused))
+    return world
+
+
+@pytest.mark.parametrize("item", ["wet newspaper", "greasy newspaper"])
+def test_a_state_refused_for_a_substance_is_refused_for_things_made_of_it(
+    item: str,
+) -> None:
+    world = _wet_paper_world("newspaper")
+
+    result = world.look_up().execute(item, "Denver")
+
+    answer = _answer(result)
+    assert answer.status is AnswerStatus.REJECTED
+    assert [s.quote for s in answer.layers] == ["Wet or greasy paper"]
+
+
+@pytest.mark.parametrize(
+    ("qualifier", "quote", "item"),
+    [
+        ("not dry", "Paper that is not dry", "dry newspaper"),
+        ("wet or greasy", "Wet or greasy paper", "not wet newspaper"),
+        ("food-soiled", "Food-soiled paper", "food newspaper"),
+    ],
+)
+def test_a_refusal_needs_its_whole_state_said_of_the_item(
+    qualifier: str, quote: str, item: str
+) -> None:
+    world = _wet_paper_world("newspaper")
+    paper = world.materials.find_by_slug("paper")
+    assert paper is not None
+    refusal = _qualified(world, paper, qualifier, quote)
+    world.rules.save(
+        dataclasses.replace(refusal, accepted_status=AcceptedStatus.REJECTED)
+    )
+
+    outcome = world.look_up().execute(item, "Denver").outcome
+
+    assert not (
+        isinstance(outcome, LayeredAnswer)
+        and outcome.status is AnswerStatus.REJECTED
+    )
+
+
+def test_the_plain_item_keeps_its_own_answer() -> None:
+    world = _wet_paper_world("newspaper")
+
+    answer = _answer(world.look_up().execute("newspaper", "Denver"))
+
+    assert [s.quote for s in answer.layers] == ["newspaper"]
+
+
+@pytest.mark.parametrize(
+    "world",
+    [
+        # Compost takes a greasy towel that recycling refuses.
+        _wet_paper_world("paper towel", Disposition.COMPOST),
+        # The line must be on the very substance, not a wider one (D89).
+        _wet_paper_world("paperboard towel"),
+        # Only a refusal carries over.
+        _wet_paper_world("paper towel", refused=AcceptedStatus.ACCEPTED),
+    ],
+)
+def test_a_line_on_a_substance_that_may_not_fit_the_item_is_not_used(
+    world: _World,
+) -> None:
+    name = next(
+        m.canonical_name
+        for m in world.materials.find_on_place(world.denver.id)
+        if "towel" in m.canonical_name
+    )
+
+    result = world.look_up().execute(f"greasy {name}", "Denver")
+
+    assert result.outcome == NoEvaluation(
+        reason=NoEvaluationReason.UNCOVERED_QUALIFIER
+    )
+
+
 def test_wet_shipping_box_is_refused_as_uncovered_qualifier() -> None:
     world = _world()
     cardboard = world.material("cardboard-box", "cardboard box", "shipping box")

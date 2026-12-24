@@ -32,10 +32,11 @@ from src.domain.knowledge_base.normalization_result import (
     Resolved,
     Uncertain,
 )
-from src.domain.knowledge_base.rule import AcceptedStatus, Rule
+from src.domain.knowledge_base.rule import AcceptedStatus, Disposition, Rule
 from src.domain.knowledge_base.rule_repo import RuleRepo
 from src.domain.knowledge_base.source import SourceDocument, SourceId
 from src.domain.knowledge_base.source_repo import SourceRepo
+from src.domain.knowledge_base.taxonomy import substance_of
 from src.domain.knowledge_base.words import words_of
 from src.domain.retrieval.completeness import check_complete
 from src.domain.retrieval.evaluated_answer import (
@@ -69,12 +70,14 @@ from src.domain.retrieval.location_resolver import (
 )
 from src.domain.retrieval.qualifiers import (
     QUALIFIER_STOPWORDS,
+    WordReading,
     analogy_words,
     checked_words,
     negated_words,
     pick_rules,
     picks_line,
     read_words,
+    says_state,
 )
 from src.domain.retrieval.unserved_request import (
     UnservedRequest,
@@ -313,6 +316,28 @@ class LookUpItem:
     def rules_on(self, place: Jurisdiction, material: Material) -> list[Rule]:
         return self._rules.find_all_for(place.id, material.id)
 
+    def refusals_of_substance(
+        self, item: str, place: Jurisdiction, material: Material
+    ) -> list[Rule]:
+        """The place's refusals of what the material is made of in a state
+        the item says: "Wet or greasy paper", for a wet newspaper."""
+        made_of = substance_of(material)
+        if made_of is None:
+            return []
+        match = self._normalizer.normalize(made_of, place.id)
+        if (
+            not isinstance(match, Resolved)
+            or match.material.canonical_name.casefold() != made_of
+        ):
+            return []
+        return [
+            rule
+            for rule in self.rules_on(place, match.material)
+            if rule.accepted_status is AcceptedStatus.REJECTED
+            and rule.qualifier is not None
+            and says_state(rule.qualifier, item)
+        ]
+
     def known_qualifiers(self) -> frozenset[str]:
         return self._rules.qualifier_words()
 
@@ -391,18 +416,9 @@ class _Reader:
             [name for r in resolved for name in _names(r)]
             + [m.canonical_name for v in vague for m in v.candidates],
         )
-        words = read_words(
-            checked,
-            self._use_case.known_qualifiers() if checked else frozenset(),
-            [rule for rules in self._rules.values() for rule in rules]
-            + [
-                rule
-                for _, by_layer in self._candidate_rules
-                for rules in by_layer.values()
-                for rule in rules
-            ],
-            negated_words(self._item),
-        )
+        words = self._sorted_words(checked)
+        if words.uncovered and self._take_refusals_of_substance():
+            words = self._sorted_words(checked)
         reading = Reading(
             item=self._item,
             layers=tuple(
@@ -442,6 +458,40 @@ class _Reader:
         return ItemLookup(
             reading, self._outcome(picks, notes, words.qualifiers)
         )
+
+    def _sorted_words(self, checked: tuple[str, ...]) -> WordReading:
+        return read_words(
+            checked,
+            self._use_case.known_qualifiers() if checked else frozenset(),
+            [rule for rules in self._rules.values() for rule in rules]
+            + [
+                rule
+                for _, by_layer in self._candidate_rules
+                for rules in by_layer.values()
+                for rule in rules
+            ],
+            negated_words(self._item),
+        )
+
+    def _take_refusals_of_substance(self) -> bool:
+        """Add the city's refusals of what the item is made of to its own
+        rules (D89); whether there were any."""
+        own = self._rules.get(Layer.LOCAL, [])
+        if (
+            self._local is None
+            or not own
+            or any(
+                rule.accepted_status is not AcceptedStatus.ACCEPTED
+                or rule.disposition is not Disposition.CURBSIDE_RECYCLE
+                for rule in own
+            )
+        ):
+            return False
+        more = self._use_case.refusals_of_substance(
+            self._item, self._local, self._resolved[Layer.LOCAL].material
+        )
+        self._rules[Layer.LOCAL] = [*own, *more]
+        return bool(more)
 
     def _named_line(self, pick: _Pick, material: Material) -> _Pick:
         """The line the item's own words name, when a matched alias took
