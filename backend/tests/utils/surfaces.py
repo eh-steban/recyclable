@@ -6,7 +6,8 @@ from itertools import batched
 
 import httpx
 
-from src.api.mcp.server import RATE_LIMIT, ItemLookUp
+from src.api.mcp.server import ItemLookUp
+from src.api.rate_limit import RATE_LIMIT
 from src.application.answer_cache import AnswerCache
 from src.main import create_app
 from tests.regression.gold_set import load_gold_set

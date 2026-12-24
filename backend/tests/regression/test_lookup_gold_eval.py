@@ -12,7 +12,7 @@ failure (D65).
 from typing import cast
 
 from src.api.deps import get_place_directory
-from src.api.mcp.server import RATE_LIMIT
+from src.api.rate_limit import RATE_LIMIT
 from src.main import create_app
 from tests.regression.gold_scoring import SystemAnswer, format_report, score_run
 from tests.regression.gold_set import load_gold_set

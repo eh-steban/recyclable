@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from starlette.requests import Request
 
 from src.api.deps import get_place_directory
-from src.api.mcp.server import RateLimit, client_key
+from src.api.rate_limit import RateLimit, client_key
 from src.application.answer_cache import AnswerCache
 from src.application.look_up_item import LookUpItem
 from src.domain.knowledge_base.material_normalizer import (

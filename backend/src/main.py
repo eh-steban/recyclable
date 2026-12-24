@@ -35,13 +35,21 @@ from fastapi import FastAPI
 from mcp.server.fastmcp import FastMCP
 
 from src.api.deps import get_place_directory, open_look_up_item
-from src.api.mcp.server import ItemLookUp, build_mcp_server
+from src.api.mcp.server import (
+    FIND_DROP_OFF,
+    MCP_PATH,
+    DropOffTool,
+    ItemLookUp,
+    build_mcp_server,
+)
 from src.api.routes.admin import AdminRequestError, admin_error_response
 from src.api.routes.admin import router as admin_router
 from src.api.routes.lookup import build_lookup_router
 from src.api.routes.pages import router as pages_router
+from src.api.sign_in.setup import SignIn, build_sign_in
 from src.application.answer_cache import AnswerCache
 from src.config import settings
+from src.infra.places.drop_off_sites import load_sites, load_zip_points
 
 logging.basicConfig(
     level=getattr(logging, settings.log_level.upper(), logging.INFO)
@@ -115,17 +123,23 @@ def create_app(
     admin_enabled: bool,
     look_up: CachedLookUpProvider = open_look_up_item,
     client_ip_header: str = settings.client_ip_header,
+    sign_in: SignIn | None = None,
 ) -> FastAPI:
     """Build the app; the admin routes exist only when `admin_enabled`
     (INV-AUTH-003, INV-AUTH-001, TR-12). The MCP server at /mcp (D57)
     and POST /lookup both answer with `look_up`, given the app's one
-    answer cache."""
+    answer cache. `find_drop_off` exists only with `sign_in` (DO-11)."""
     answer_cache = AnswerCache()
 
     def cached_look_up() -> AbstractContextManager[ItemLookUp]:
         return look_up(answer_cache)
 
-    mcp = build_mcp_server(cached_look_up, client_ip_header)
+    drop_off = (
+        None
+        if sign_in is None
+        else DropOffTool(sign_in.find_drop_off, sign_in.provider.location_of)
+    )
+    mcp = build_mcp_server(cached_look_up, client_ip_header, drop_off)
     mcp_app = mcp.streamable_http_app()
     built = FastAPI(
         title="Recyclable Backend",
@@ -138,6 +152,8 @@ def create_app(
     built.router.routes.extend(mcp_app.routes)
     built.include_router(build_lookup_router(cached_look_up))
     built.include_router(pages_router)
+    if sign_in is not None:
+        sign_in.mount(built, FIND_DROP_OFF, client_ip_header)
     if admin_enabled:
         built.include_router(admin_router)
         built.add_exception_handler(AdminRequestError, admin_error_response)
@@ -150,4 +166,13 @@ def create_app(
     return built
 
 
-app = create_app(admin_enabled=settings.admin_enabled)
+app = create_app(
+    admin_enabled=settings.admin_enabled,
+    sign_in=build_sign_in(
+        settings,
+        mcp_path=MCP_PATH,
+        sites=load_sites,
+        zip_points=load_zip_points,
+        places=get_place_directory,
+    ),
+)

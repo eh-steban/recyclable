@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     # overwrites on every request (Railway: X-Real-IP). Empty keys the
     # MCP rate limit on the socket peer, as in local dev.
     client_ip_header: str = ""
+    # Sign-in for `find_drop_off` (D78): all four, or none to leave the tool
+    # out. `public_url` is this server's own address; the key is a Fernet key.
+    public_url: str = ""
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    sign_in_key: str = ""
 
 
 settings = Settings()

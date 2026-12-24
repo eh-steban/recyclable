@@ -71,6 +71,11 @@ services:
       # Optional: only source discovery searches with Exa.
       EXA_API_KEY: ${EXA_API_KEY:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Optional: all four turn on sign-in and `find_drop_off` (DO-11).
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      SIGN_IN_KEY: ${SIGN_IN_KEY:-}
       # Mounts the /admin routes; local stack only (INV-AUTH-003, D16).
       ADMIN_ENABLED: "true"
     volumes:

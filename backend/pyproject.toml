@@ -14,8 +14,14 @@ dependencies = [
     "uvicorn[standard]>=0.29,<1.0",
     "python-dotenv>=1.0,<2.0",
     "anthropic>=2.16,<3.0",
+    # Google sign-in's client, and the Anthropic SDK's, whose errors reach us
+    # unwrapped.
+    "httpx2>=2.17,<3.0",
     "mcp>=1.20,<2.0",
     "pdfplumber>=0.11,<0.12",
+    # Sign-in: the encrypted tokens, and the location form.
+    "cryptography>=51.0,<52.0",
+    "python-multipart>=0.0.20,<1.0",
 ]
 
 [project.optional-dependencies]
