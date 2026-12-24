@@ -105,7 +105,7 @@ class MaterialNormalizerService:
         place's materials are matched (D56)."""
         logger.debug("MaterialNormalizer.normalize: query=%r", query_text)
         materials = self._material_lookup.find_on_place(place)
-        words = words_of(query_text)
+        words = _paper_if_a_coffee_cup(words_of(query_text))
         length, result = self._contained(words, materials)
         substance = isinstance(result, Resolved) and _is_substance(
             _matched_name(result)
@@ -135,6 +135,7 @@ class MaterialNormalizerService:
                 or _names_another_item(result, words)
                 or _is_part_of_a_name(result, words)
                 or _is_said_of_another(result, words)
+                or _may_be_a_mug(result, words)
                 else _children_of(result, materials)
             )
         if isinstance(result, Resolved) and _only_shredded(result):
@@ -250,7 +251,8 @@ class MaterialNormalizerService:
         # data-integrity anomaly; log at ERROR on both resolution paths so
         # it surfaces in production monitoring.
         candidates: list[Material] = []
-        for mat_id, _ in per_material_scores[:AMBIGUOUS_CAP]:
+        strong: set[MaterialId] = set()
+        for mat_id, sim in per_material_scores[:AMBIGUOUS_CAP]:
             mat = self._material_lookup.find_by_id(mat_id)
             if mat is None:
                 logger.error(
@@ -260,11 +262,15 @@ class MaterialNormalizerService:
                 )
                 continue
             candidates.append(mat)
+            if sim >= TRIGRAM_SIMILARITY_THRESHOLD:
+                strong.add(mat.id)
 
         best = [
             spelled
             for m in candidates
             if (spelled := self._best_name(words, m)) is not None
+            # A weak likeness counts only when it takes every word.
+            and (m.id in strong or not spelled.leftover)
         ]
         if len(best) > 1:
             return Ambiguous(
@@ -489,6 +495,20 @@ _AFTER_AN_ITEM = (
     | {"burned", "burnt", "dead", "full", "garbage", "landfill"}
 )
 
+_COFFEE_CUP = ("coffee", "cup")
+# What may be said around a paper coffee cup. A mug is a coffee cup too, so
+# any other word ("ceramic", "travel", "broken") leaves which one open (D98).
+_BEFORE_A_COFFEE_CUP = (_BEFORE_IT | _AFTER_AN_ITEM | _HOLDING) - {
+    "broken",
+    "compostable",
+    "plastic",
+} | frozenset(
+    {"away", "cardboard", "disposable", "have", "hot", "iced", "large"}
+    | {"medium", "paper", "single", "small", "starbucks", "takeaway"}
+    | {"takeout", "throwing", "use", "which"}
+)
+_AFTER_A_COFFEE_CUP = _BEFORE_A_COFFEE_CUP | {"compostable", "lid", "sleeve"}
+
 # Said of a thing that only looks like the item.
 _IMITATING = frozenset({"artificial", "fake", "faux", "imitation"})
 
@@ -506,6 +526,39 @@ _OF_A_YARD = frozenset(
 _NOT_MADE_OF_IT = frozenset(
     {"cleaner", "clip", "cutter", "glue", "shredder", "stove"}
 )
+
+
+def _paper_if_a_coffee_cup(words: tuple[str, ...]) -> tuple[str, ...]:
+    """A "coffee cup" is read as a "paper coffee cup", unless a word may
+    make it another (D98)."""
+    start = _span(words, _COFFEE_CUP)
+    if start is None or "paper" in words or not _is_thrown_out(words, start):
+        return words
+    return (*words[:start], "paper", *words[start:])
+
+
+def _is_thrown_out(words: tuple[str, ...], start: int) -> bool:
+    before, after = words[:start], words[start + len(_COFFEE_CUP) :]
+    return _BEFORE_A_COFFEE_CUP.issuperset(
+        before
+    ) and _AFTER_A_COFFEE_CUP.issuperset(after)
+
+
+def _may_be_a_mug(resolved: Resolved, words: tuple[str, ...]) -> bool:
+    """Whether the name matched is a coffee cup's without what it is made
+    of, and a word may make the item another (D98)."""
+    name = _matched_name(resolved)
+    cup = " ".join(_COFFEE_CUP)
+    if (
+        not (name.endswith(cup) or resolved.material.form == cup)
+        or kind_of(name).made_of is not None
+        or "paper" in words
+    ):
+        return False
+    start = _span(words, _COFFEE_CUP)
+    if start is None:
+        return not _BEFORE_A_COFFEE_CUP.issuperset(resolved.leftover)
+    return not _is_thrown_out(words, start)
 
 
 def _ends_an_item(words: tuple[str, ...], name: tuple[str, ...]) -> bool:

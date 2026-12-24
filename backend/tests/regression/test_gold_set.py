@@ -766,6 +766,16 @@ def test_real_gold_cases_name_query_and_material(
     assert check_query_and_material(real_gold_set) == []
 
 
+def test_the_owner_verified_every_question_but_the_egg_carton() -> None:
+    unverified = [
+        violation
+        for file in ("colorado-gold-new.yaml", "colorado-gold-held-out.yaml")
+        for violation in check_verified(load_gold_set(CASES_DIR / file))
+    ]
+
+    assert unverified == ["egg-carton-denver: not verified by the owner"]
+
+
 @pytest.mark.parametrize(
     "file",
     [
@@ -774,7 +784,7 @@ def test_real_gold_cases_name_query_and_material(
         "colorado-gold-revised.yaml",
     ],
 )
-def test_questions_awaiting_the_owner_are_sound_apart_from_that(
+def test_the_other_gold_files_are_sound(
     file: str,
 ) -> None:
     gold_set = load_gold_set(CASES_DIR / file)

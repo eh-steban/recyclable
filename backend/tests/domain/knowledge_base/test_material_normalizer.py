@@ -1107,3 +1107,128 @@ def test_a_word_inside_a_name_met_by_likeness_leaves_it_that_item() -> None:
     assert svc.normalize("glass beer bottle", _PLACE) == Resolved(
         material=bottle, leftover=("beer",)
     )
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "coffee cup",
+        "can I recycle coffee cups",
+        "where do coffee cups go",
+        "coffee cups can be recycled",
+        "coffee cup empty",
+        "coffee cup with lid",
+        "to-go coffee cup",
+        "to go coffee cup",
+        "large hot coffee cup",
+        "cardboard coffee cup",
+        "are coffee cups compostable",
+        "single-use coffee cup",
+        "dirty starbucks coffee cup",
+        "wet coffee cup",
+        "paper coffee cup",
+        "16 oz compostable paper coffee cup",
+    ],
+)
+@pytest.mark.parametrize("name", ["paper coffee cup", "paper cup"])
+def test_a_coffee_cup_is_the_paper_one(name: str, query: str) -> None:
+    [cup] = _placed(name)
+    svc = _words_service(
+        rows=[],
+        materials=[cup],
+        aliases=(MaterialAlias(cup.id, "coffee cup"),),
+    )
+
+    result = svc.normalize(query, _PLACE)
+
+    assert isinstance(result, Resolved)
+    assert result.material == cup
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "ceramic coffee cup",
+        "broken coffee cup",
+        "reusable coffee cup",
+        "travel coffee cup",
+        "metal coffee cup",
+        "plastic coffee cup",
+        "coffee cup that is ceramic",
+        "coffee cup of glass",
+        "coffee cup from yeti",
+        "coffee cup broken",
+        "ceramic cofee cup",
+        "coffee cup lid",
+        "lid for coffee cup",
+        "the lid on my coffee cup",
+        "sleeve from coffee cup",
+        "coffee cup holder",
+        "compostable coffee cup",
+        "reusable to-go coffee cup",
+        "starbucks reusable coffee cup",
+    ],
+)
+@pytest.mark.parametrize("name", ["paper coffee cup", "paper cup"])
+def test_another_coffee_cup_is_not_the_paper_one(name: str, query: str) -> None:
+    [cup] = _placed(name)
+    svc = _words_service(
+        rows=[(cup.id, 0.8)],
+        materials=[cup],
+        aliases=(
+            MaterialAlias(cup.id, "coffee cup"),
+            MaterialAlias(cup.id, "to-go coffee cup"),
+            MaterialAlias(cup.id, "starbucks cup"),
+        ),
+    )
+
+    assert isinstance(svc.normalize(query, _PLACE), Uncertain)
+
+
+def test_a_coffee_cup_is_not_the_plastic_one() -> None:
+    [cup] = _placed("plastic coffee cup")
+    svc = _words_service(rows=[], materials=[cup])
+
+    assert isinstance(svc.normalize("coffee cup", _PLACE), Uncertain)
+    assert svc.normalize("plastic coffee cup", _PLACE) == Resolved(cup)
+
+
+def test_a_weak_likeness_is_no_answer_beside_a_strong_one() -> None:
+    cup, bread = _mat(_MAT_A_ID, "coffee cup"), _mat(_MAT_B_ID, "bagel")
+    svc = _words_service(
+        rows=[
+            (_MAT_A_ID, TRIGRAM_SIMILARITY_THRESHOLD),
+            (_MAT_B_ID, TRIGRAM_SIMILARITY_THRESHOLD - 0.1),
+        ],
+        materials=[cup, bread],
+    )
+
+    assert svc.normalize("coffee bag", _PLACE) == Uncertain(
+        closest=(cup, bread)
+    )
+
+
+def test_a_weak_likeness_that_takes_every_word_is_the_answer() -> None:
+    can, foil = _placed("aluminum can", "aluminum foil")
+    svc = _words_service(
+        rows=[
+            (can.id, TRIGRAM_SIMILARITY_THRESHOLD),
+            (foil.id, TRIGRAM_SIMILARITY_THRESHOLD - 0.1),
+        ],
+        materials=[can, foil],
+    )
+
+    assert svc.normalize("aluminum fol", _PLACE) == Resolved(foil)
+
+
+def test_a_strong_likeness_beats_a_weak_one_that_leaves_words() -> None:
+    can, alone = _mat(_MAT_A_ID, "aluminum can"), _mat(_MAT_B_ID, "cann")
+    svc = _words_service(
+        rows=[
+            (_MAT_A_ID, TRIGRAM_SIMILARITY_THRESHOLD),
+            (_MAT_B_ID, TRIGRAM_SIMILARITY_THRESHOLD - 0.1),
+        ],
+        materials=[can, alone],
+    )
+
+    assert svc.normalize("alumnium canm", _PLACE) == Resolved(can)
