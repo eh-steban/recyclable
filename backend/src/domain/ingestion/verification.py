@@ -38,7 +38,12 @@ from src.domain.ingestion.jev import (
     JevRead,
     JevUnavailable,
 )
-from src.domain.ingestion.line_items import bare_name, item_words, own_part
+from src.domain.ingestion.line_items import (
+    bare_name,
+    item_words,
+    own_part,
+    pairs_apart,
+)
 from src.domain.ingestion.notes import (
     AnchoredNote,
     anchor_notes,
@@ -526,10 +531,13 @@ def rule_state(
 
     D13: never the whole page. Notes are the steps' own passages, so Jev
     can judge a note copied from elsewhere on the page (AC-48).
-    `materials` are those of every rule on the quoted line (D55).
+    `materials` are those of every rule on the quoted line (D55); its pairs
+    are split in the window and quote, never in the rule's own quote (D71).
     """
     notes = [step.quote for step in rule.steps if step.quote is not None]
-    state = {"passage": passages.window(passage), "quote": passage.text}
+    line = pairs_apart(passage.text, materials)
+    window = passages.window(passage).replace(passage.text, line)
+    state = {"passage": window, "quote": line}
     table = passages.table_row(passage) or passages.table_title(passage)
     if source_title:
         state["source"] = source_title[:MAX_WINDOW_CHARS]
@@ -540,11 +548,11 @@ def rule_state(
     if (
         rule.accepted_status is AcceptedStatus.REJECTED
         and rule.disposition is Disposition.LANDFILL
-        and (line := passages.throw_out_line()) is not None
+        and (refused := passages.throw_out_line()) is not None
     ):
-        state["not_taken"] = line
+        state["not_taken"] = refused
     if len(materials) > 1:
-        words = item_words(passage.text, rule.material, materials)
+        words = item_words(line, rule.material, materials)
         called = f'the one it calls "{words}"' if words else "one of them"
         state["item"] = (
             "The quote names several items, each with a rule of its own."

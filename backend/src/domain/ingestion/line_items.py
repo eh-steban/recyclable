@@ -46,6 +46,38 @@ def _found(word: str, texts: Sequence[str]) -> str | None:
     )
 
 
+# A line with one of these says more than its items' names.
+_NOT_PLAIN: Final = re.compile(r"[;:.()]|\s[-\u2013\u2014]\s")
+
+
+def pairs_apart(line: str, materials: Sequence[str]) -> str:
+    """The line with each pair of its `materials` written as two items:
+    "Aluminum & Steel Cans" as "Aluminum Cans, Steel Cans". Jev reads a pair
+    as one item, wider than either rule (D71). Only a plain list is
+    rewritten: a condition or a "no" may be said of both halves.
+    """
+    if _NOT_PLAIN.search(line) or not _SAYS_MORE.isdisjoint(_words(line)):
+        return line
+
+    def named(text: str) -> set[str]:
+        said = set(_words(text))
+        whole = {m for m in materials if set(_words(m)) <= said}
+        return whole or {
+            m for m in materials if set(kind_of(m).form.split()) <= said
+        }
+
+    def apart(part: str) -> str:
+        first, _, last = (half.strip() for half in part.partition("&"))
+        if not first or not last or "&" in last:
+            return part
+        if not named(first):
+            first = f"{first} {last.split()[-1]}"
+        both = named(first), named(last)
+        return f"{first}, {last}" if all(both) and both[0] != both[1] else part
+
+    return ", ".join(apart(part) for part in line.split(", "))
+
+
 def item_words(
     line: str, material: str, materials: Sequence[str]
 ) -> str | None:

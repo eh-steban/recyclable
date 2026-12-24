@@ -1245,3 +1245,22 @@ def test_jevs_doubt_does_not_hold_back_a_name_the_page_itself_uses() -> None:
         "mirror": AliasProposalState.PENDING,
     }
     assert all(a.jev_read is not None for a in proposals.aliases)
+
+
+def test_jev_reads_a_pair_as_two_items_and_the_rule_keeps_the_pages_quote() -> (
+    None
+):
+    line = "Dairy, Meat & Bones"
+    passages = SourcePassages(f"Compost these items\n{line}\nCarne y huesos")
+    anchored = anchor_rule(passages, _listed("bone", line))
+    assert anchored is not None
+    rule, passage = anchored
+
+    state = rule_state(
+        passages, passage, rule, materials=("dairy", "meat", "bone")
+    )
+
+    assert state["quote"] == "Dairy, Meat, Bones"
+    assert "Meat & Bones" not in state["passage"]
+    assert 'the one it calls "Bones"' in state["item"]
+    assert rule.quote == line

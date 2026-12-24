@@ -2,7 +2,12 @@
 
 import pytest
 
-from src.domain.ingestion.line_items import bare_name, item_words, own_part
+from src.domain.ingestion.line_items import (
+    bare_name,
+    item_words,
+    own_part,
+    pairs_apart,
+)
 
 _CUTLERY = ("plastic cutlery", "plastic straw")
 _SCHOOL = ("loose-leaf paper", "copy paper", "typing paper", "note pad")
@@ -183,3 +188,54 @@ def test_a_line_that_may_say_something_of_all_its_items_is_quoted_whole(
     line: str, materials: tuple[str, ...]
 ) -> None:
     assert own_part(line, materials[0], materials) is None
+
+
+@pytest.mark.parametrize(
+    ("line", "materials", "apart"),
+    [
+        (
+            "Dairy, Fruits & Vegetables, Meat & Bones",
+            ("dairy", "fruit", "vegetable", "meat", "bone"),
+            "Dairy, Fruits, Vegetables, Meat, Bones",
+        ),
+        # A word the pair shares is written with each.
+        (
+            "Aluminum & Steel Cans, Glass Bottles",
+            ("aluminum can", "steel can", "glass bottle"),
+            "Aluminum Cans, Steel Cans, Glass Bottles",
+        ),
+        # One item with two words on it is not two items.
+        (
+            "Food & Beverage Cartons, Magazines",
+            ("carton", "paper magazine"),
+            "Food & Beverage Cartons, Magazines",
+        ),
+        (
+            "Food & Beverage Cartons, Food Scraps",
+            ("carton", "food scrap"),
+            "Food & Beverage Cartons, Food Scraps",
+        ),
+        ("Fruits & Vegetables", ("fruit",), "Fruits & Vegetables"),
+        ("Tubs & Jugs", ("plastic tub", "plastic jug"), "Tubs, Jugs"),
+    ],
+)
+def test_a_pair_is_written_as_two_items_when_the_line_has_a_rule_on_each(
+    line: str, materials: tuple[str, ...], apart: str
+) -> None:
+    assert pairs_apart(line, materials) == apart
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Aluminum & Steel Cans (empty)",
+        "Aluminum & Steel Cans - no lids",
+        "Aluminum & Steel Cans & Lids",
+        "No Aluminum & Steel Cans",
+        "Accepted: Aluminum & Steel Cans",
+    ],
+)
+def test_a_line_that_says_more_than_names_keeps_its_pair(line: str) -> None:
+    materials = ("aluminum can", "steel can", "aluminum lid")
+
+    assert pairs_apart(line, materials) == line
