@@ -89,6 +89,7 @@ def test_a_broken_reviews_file_is_named(tmp_path: Path) -> None:
         ("dining table", "Dining tables with chairs"),
         ("desk", "Household desks 48″ wide or smaller"),
         ("bookshelf", "Bookcases"),
+        ("patio table", "Outdoor/patio furniture (pickup only)"),
         ("bed frame", None),
         ("recliner", None),
         ("table", None),
