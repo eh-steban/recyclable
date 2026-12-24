@@ -44,6 +44,14 @@ class ItemKind:
 
 
 @dataclass(frozen=True, slots=True)
+class NamedItem:
+    """An item by the listed name it was asked about under."""
+
+    kind: ItemKind
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
 class Evidence:
     quote: str
     source: str
@@ -56,6 +64,13 @@ class Acceptance:
     evidence: Evidence
     # What must be true of the item or the visit ("good condition only").
     limit: str | None = None
+    # The names of the kind it holds for; every one when empty.
+    only: tuple[str, ...] = ()
+
+    def takes(self, item: NamedItem) -> bool:
+        return self.kind == item.kind.name and (
+            not self.only or item.name in self.only
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,8 +84,8 @@ class DropOffSite:
     fee: str | None = None
     hours: str | None = None
 
-    def acceptance_of(self, kind: str) -> Acceptance | None:
-        return next((a for a in self.accepts if a.kind == kind), None)
+    def acceptance_of(self, item: NamedItem) -> Acceptance | None:
+        return next((a for a in self.accepts if a.takes(item)), None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,8 +149,8 @@ _HAZARDS: Final = frozenset(
 )
 
 
-def kind_of_item(item: str, kinds: Iterable[ItemKind]) -> ItemKind | None:
-    """The kind the item is called by, the longest name winning ("car
+def named_item(item: str, kinds: Iterable[ItemKind]) -> NamedItem | None:
+    """The kind and name the item is called by, the longest name winning ("car
     battery" over "battery"); None when its other words may make it
     something else, since a wrong place costs the person a trip."""
     words = tuple(singular(w) for w in words_of(item))
@@ -143,7 +158,7 @@ def kind_of_item(item: str, kinds: Iterable[ItemKind]) -> ItemKind | None:
         return None
     end = next((i for i, w in enumerate(words) if w in _WHERE), len(words))
     called = words[:end]
-    best: tuple[int, ItemKind] | None = None
+    best: tuple[int, NamedItem] | None = None
     for kind in kinds:
         for name in (kind.name, *kind.called):
             named = tuple(singular(w) for w in words_of(name))
@@ -153,18 +168,18 @@ def kind_of_item(item: str, kinds: Iterable[ItemKind]) -> ItemKind | None:
                 and all(w in _DESCRIBES or w.isdigit() for w in before)
                 and (best is None or len(named) > best[0])
             ):
-                best = len(named), kind
+                best = len(named), NamedItem(kind, name)
     return None if best is None else best[1]
 
 
 def nearest(
-    sites: Iterable[DropOffSite], kind: str, person: Point
+    sites: Iterable[DropOffSite], item: NamedItem, person: Point
 ) -> tuple[NearbySite, ...]:
-    """The closest sites known to take the kind, nearest first."""
+    """The closest sites known to take the item, nearest first."""
     taking = [
         NearbySite(site, acceptance, miles)
         for site in sites
-        if (acceptance := site.acceptance_of(kind)) is not None
+        if (acceptance := site.acceptance_of(item)) is not None
         and (miles := person.miles_to(site.point)) <= MAX_MILES
     ]
     return tuple(sorted(taking, key=lambda n: n.miles)[:NEAREST_CAP])

@@ -31,6 +31,7 @@ def _place(place: ReviewedPlace) -> ListedPlaceWire:
         takes=[
             PlaceTakesWire(
                 kind=a.kind,
+                only=list(a.only),
                 limit=a.limit,
                 quote=a.evidence.quote,
                 source_url=a.evidence.source,

@@ -1,5 +1,6 @@
 """Which drop-off sites take an item, and which are nearest."""
 
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -9,12 +10,14 @@ from src.domain.drop_off.site import (
     DropOffSite,
     Evidence,
     ItemKind,
+    NamedItem,
     Point,
-    kind_of_item,
+    named_item,
     nearest,
 )
 
 _DENVER = Point(39.7392, -104.9903)
+_EVIDENCE = Evidence("Old couches", "https://dump.test", date(2026, 12, 23))
 _KINDS = (
     ItemKind("furniture", ("couch", "sofa")),
     ItemKind("battery", ()),
@@ -22,13 +25,15 @@ _KINDS = (
 )
 
 
+_COUCH = NamedItem(_KINDS[0], "couch")
+
+
 def _site(name: str, latitude: float, *kinds: str) -> DropOffSite:
-    evidence = Evidence("Old couches", "https://dump.test", date(2026, 12, 23))
     return DropOffSite(
         name=name,
         address="1 Main St",
         point=Point(latitude, -104.9903),
-        accepts=tuple(Acceptance(kind, evidence) for kind in kinds),
+        accepts=tuple(Acceptance(kind, _EVIDENCE) for kind in kinds),
     )
 
 
@@ -52,9 +57,9 @@ def _site(name: str, latitude: float, *kinds: str) -> DropOffSite:
     ],
 )
 def test_the_items_words_name_its_kind(item: str, kind: str | None) -> None:
-    found = kind_of_item(item, _KINDS)
+    found = named_item(item, _KINDS)
 
-    assert (found and found.name) == kind
+    assert (found and found.kind.name) == kind
 
 
 def test_only_sites_that_take_the_kind_are_offered_nearest_first() -> None:
@@ -64,15 +69,26 @@ def test_only_sites_that_take_the_kind_are_offered_nearest_first() -> None:
         _site("near", 39.76, "furniture"),
     ]
 
-    found = nearest(sites, "furniture", _DENVER)
+    found = nearest(sites, _COUCH, _DENVER)
 
     assert [n.site.name for n in found] == ["near", "far"]
+
+
+def test_a_site_that_takes_some_of_a_kind_is_offered_for_those_alone() -> None:
+    picky = replace(
+        _site("picky", 39.74, "furniture"),
+        accepts=(Acceptance("furniture", _EVIDENCE, only=("sofa",)),),
+    )
+
+    assert nearest([picky], _COUCH, _DENVER) == ()
+    [near] = nearest([picky], NamedItem(_KINDS[0], "sofa"), _DENVER)
+    assert near.site is picky
 
 
 def test_no_more_than_three_sites_are_offered() -> None:
     sites = [_site(str(n), 39.8 + n / 100, "furniture") for n in range(5)]
 
-    found = nearest(sites, "furniture", _DENVER)
+    found = nearest(sites, _COUCH, _DENVER)
 
     assert [n.site.name for n in found] == ["0", "1", "2"]
 
@@ -80,7 +96,7 @@ def test_no_more_than_three_sites_are_offered() -> None:
 def test_a_site_too_far_to_be_near_is_not_offered() -> None:
     durango = Point(37.2753, -107.8801)
 
-    assert nearest([_site("a", 39.74, "furniture")], "furniture", durango) == ()
+    assert nearest([_site("a", 39.74, "furniture")], _COUCH, durango) == ()
 
 
 def test_distance_is_in_miles() -> None:

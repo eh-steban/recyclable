@@ -114,7 +114,9 @@ function byQuote(takes: PlaceTakes[]) {
   for (const one of takes) {
     const key = JSON.stringify([one.sourceUrl, one.quote, one.limit]);
     const group = groups.get(key) ?? { takes: one, kinds: [] };
-    group.kinds.push(one.kind);
+    group.kinds.push(
+      one.only.length ? `${one.kind}: ${one.only.join(", ")}` : one.kind,
+    );
     groups.set(key, group);
   }
   return [...groups.values()];

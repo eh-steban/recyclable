@@ -514,6 +514,8 @@ export type PlaceVerdict = WirePlaceReview["verdict"];
 
 export interface PlaceTakes {
   kind: string;
+  /** The names of the kind it holds for; every one when empty. */
+  only: string[];
   limit: string | null;
   quote: string;
   sourceUrl: string;
@@ -549,6 +551,7 @@ function translatePlace(wire: WirePlace): DropOffPlace {
     hours: wire.hours,
     takes: wire.takes.map((takes) => ({
       kind: takes.kind,
+      only: takes.only,
       limit: takes.limit,
       quote: takes.quote,
       sourceUrl: takes.source_url,

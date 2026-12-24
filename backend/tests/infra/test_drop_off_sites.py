@@ -6,7 +6,7 @@ import pytest
 import yaml
 
 from src.domain.drop_off.review import PlaceReview, PlaceVerdict, mark_of
-from src.domain.drop_off.site import Point, kind_of_item, nearest
+from src.domain.drop_off.site import NamedItem, Point, named_item, nearest
 from src.infra.places.census_places import PlacesFileError
 from src.infra.places.drop_off_sites import (
     DROP_OFF_SITES,
@@ -19,35 +19,39 @@ from src.infra.places.place_reviews import (
 )
 
 
+def _named(item: str) -> NamedItem:
+    named = named_item(item, load_sites().kinds)
+    assert named is not None
+    return named
+
+
 def test_a_couch_downtown_has_three_near_sites_and_a_home_pickup() -> None:
     directory = load_sites()
-    kind = kind_of_item("couch", directory.kinds)
-    assert kind is not None
+    couch = _named("couch")
 
-    found = nearest(directory.sites, kind.name, load_zip_points()["80202"])
+    found = nearest(directory.sites, couch, load_zip_points()["80202"])
 
     assert len(found) == 3
     assert all(n.miles < 10 for n in found)
     assert [
         p.name
         for p in directory.pickups
-        if any(a.kind == kind.name for a in p.accepts)
+        if any(a.takes(couch) for a in p.accepts)
     ] == ["Denver Large Item Pickup"]
 
 
 def test_a_box_spring_goes_only_where_a_page_names_box_springs() -> None:
     directory = load_sites()
-    kind = kind_of_item("box spring", directory.kinds)
-    assert kind is not None
+    box_spring = _named("box spring")
 
     taking = [
         (place.name, a.evidence.quote)
         for place in (*directory.sites, *directory.pickups)
         for a in place.accepts
-        if a.kind == kind.name
+        if a.takes(box_spring)
     ]
 
-    assert kind.name == "box spring"
+    assert box_spring.kind.name == "box spring"
     assert [name for name, _ in taking] == [
         "Spring Back Colorado Mattress Recycling",
         "Denver Large Item Pickup",
@@ -77,6 +81,29 @@ def test_a_broken_reviews_file_is_named(tmp_path: Path) -> None:
         _ = load_reviewed_sites(path)
 
 
+@pytest.mark.parametrize(
+    ("item", "quote"),
+    [
+        ("old couch", "Sofas"),
+        ("wooden dresser", "Dressers/chests"),
+        ("dining table", "Dining tables with chairs"),
+        ("desk", "Household desks 48″ wide or smaller"),
+        ("bookshelf", "Bookcases"),
+        ("bed frame", None),
+        ("recliner", None),
+        ("table", None),
+    ],
+)
+def test_habitat_takes_only_the_furniture_its_page_lists(
+    item: str, quote: str | None
+) -> None:
+    habitat = next(s for s in load_sites().sites if "Habitat" in s.name)
+
+    taken = habitat.acceptance_of(_named(item))
+
+    assert (taken and taken.evidence.quote) == quote
+
+
 def test_a_zip_is_placed_at_its_point() -> None:
     denver = Point(39.7392, -104.9903)
 
@@ -95,6 +122,19 @@ def test_a_zip_is_placed_at_its_point() -> None:
                 ]
             },
             "unknown kinds",
+        ),
+        (
+            {
+                "accepts": [
+                    {
+                        "kind": "furniture",
+                        "only": ["boat"],
+                        "quote": "Boats",
+                        "source": "https://a.b",
+                    }
+                ]
+            },
+            "unknown items",
         ),
     ],
 )
@@ -121,4 +161,4 @@ def test_a_missing_file_is_named(tmp_path: Path) -> None:
     + ["asbestos shingles", "oven cleaner", "paint stripper", "freezer bag"],
 )
 def test_an_item_that_only_shares_a_word_is_sent_nowhere(item: str) -> None:
-    assert kind_of_item(item, load_sites().kinds) is None
+    assert named_item(item, load_sites().kinds) is None

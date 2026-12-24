@@ -1029,6 +1029,8 @@ export interface components {
     PlaceTakesWire: {
       /** Kind */
       kind: string;
+      /** Only */
+      only: string[];
       /** Limit */
       limit: string | null;
       /** Quote */

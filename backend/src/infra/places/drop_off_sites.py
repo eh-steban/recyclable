@@ -37,6 +37,7 @@ class _Accepts(_Entry):
     quote: str = Field(min_length=1)
     source: str = Field(pattern=r"^https://")
     limit: str | None = None
+    only: list[str] = []
 
 
 class _Site(_Entry):
@@ -76,12 +77,19 @@ def load_sites(path: Path = DROP_OFF_SITES) -> SiteDirectory:
     names = [listed.name for listed in (*file.sites, *file.pickups)]
     if len(names) != len(set(names)):
         raise PlacesFileError(f"{path}: two places share a name")
-    known = {kind.name for kind in file.kinds}
+    known = {kind.name: {kind.name, *kind.called} for kind in file.kinds}
     for listed in (*file.sites, *file.pickups):
-        unknown = {a.kind for a in listed.accepts} - known
+        unknown = {a.kind for a in listed.accepts} - known.keys()
         if unknown:
             raise PlacesFileError(
                 f"{path}: {listed.name} takes unknown kinds {sorted(unknown)}"
+            )
+        unnamed = {
+            n for a in listed.accepts for n in a.only if n not in known[a.kind]
+        }
+        if unnamed:
+            raise PlacesFileError(
+                f"{path}: {listed.name} takes unknown items {sorted(unnamed)}"
             )
 
     def acceptances(accepts: list[_Accepts]) -> tuple[Acceptance, ...]:
@@ -90,6 +98,7 @@ def load_sites(path: Path = DROP_OFF_SITES) -> SiteDirectory:
                 kind=a.kind,
                 evidence=Evidence(a.quote, a.source, file.read_on),
                 limit=a.limit,
+                only=tuple(a.only),
             )
             for a in accepts
         )

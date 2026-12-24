@@ -13,7 +13,7 @@ from src.domain.drop_off.site import (
     NearbySite,
     Point,
     SiteDirectory,
-    kind_of_item,
+    named_item,
     nearest,
 )
 
@@ -47,19 +47,19 @@ class FindDropOff:
         self._places_at = places_at
 
     def execute(self, item: str, person: Point) -> DropOffAnswer:
-        kind = kind_of_item(item, self._directory.kinds)
-        if kind is None:
+        named = named_item(item, self._directory.kinds)
+        if named is None:
             return DropOffAnswer(None, (), (), self._directory.reviewed)
         places = self._places_at(person)
         return DropOffAnswer(
-            kind=kind.name,
-            sites=nearest(self._directory.sites, kind.name, person),
+            kind=named.kind.name,
+            sites=nearest(self._directory.sites, named, person),
             pickups=tuple(
                 PickupOffer(pickup, acceptance)
                 for pickup in self._directory.pickups
                 if pickup.place in places
                 for acceptance in pickup.accepts
-                if acceptance.kind == kind.name
+                if acceptance.takes(named)
             ),
             reviewed=self._directory.reviewed,
         )

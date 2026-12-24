@@ -49,6 +49,7 @@ def test_each_place_is_listed_with_what_its_page_says(
     assert isinstance(takes, list)
     assert {
         "kind": "box spring",
+        "only": [],
         "limit": "Not wet or frozen.",
         "quote": "we recycle all mattresses and box springs",
         "source_url": takes[0]["source_url"],

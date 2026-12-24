@@ -278,6 +278,8 @@ class AdminErrorWire(BaseModel):
 
 class PlaceTakesWire(BaseModel):
     kind: str
+    # The names of the kind it holds for; every one when empty.
+    only: list[str]
     limit: str | None
     quote: str
     source_url: str

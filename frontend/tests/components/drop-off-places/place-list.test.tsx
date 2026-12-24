@@ -20,6 +20,7 @@ const DEPOT: DropOffPlace = {
   hours: null,
   takes: ["mattress", "box spring"].map((kind) => ({
     kind,
+    only: [],
     limit: null,
     quote: "drop-off, all beds",
     sourceUrl: URL,
@@ -54,6 +55,17 @@ describe("PlaceList", () => {
 
     expect(screen.getByText("mattress, box spring")).toBeInTheDocument();
     expect(screen.getAllByText("drop-off, all beds")).toHaveLength(1);
+  });
+
+  it("names the items when a place takes only some of a kind", () => {
+    const some = {
+      ...DEPOT.takes[0]!,
+      kind: "furniture",
+      only: ["couch", "sofa"],
+    };
+    render(<PlaceList places={[{ ...DEPOT, takes: [some] }]} />);
+
+    expect(screen.getByText("furniture: couch, sofa")).toBeInTheDocument();
   });
 
   it("links a PDF as it is", () => {

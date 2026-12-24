@@ -50,7 +50,7 @@ def mark_of(listing: Listing) -> str:
     """The same for a listing until what it says changes. The day its pages
     were read is left out: reading them again changes nothing by itself."""
     takes = [
-        (a.kind, a.limit, a.evidence.quote, a.evidence.source)
+        (a.kind, a.limit, a.evidence.quote, a.evidence.source, *a.only)
         for a in listing.accepts
     ]
     about = (
