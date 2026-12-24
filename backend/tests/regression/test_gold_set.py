@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 from tests.regression.gold_set import (
+    CASES_DIR,
     GoldSet,
     GoldSetError,
     check_answer_or_refusal,
@@ -763,3 +764,36 @@ def test_real_gold_cases_name_query_and_material(
     real_gold_set: GoldSet,
 ) -> None:
     assert check_query_and_material(real_gold_set) == []
+
+
+@pytest.mark.parametrize(
+    "file",
+    [
+        "colorado-gold-new.yaml",
+        "colorado-gold-held-out.yaml",
+        "colorado-gold-revised.yaml",
+    ],
+)
+def test_questions_awaiting_the_owner_are_sound_apart_from_that(
+    file: str,
+) -> None:
+    gold_set = load_gold_set(CASES_DIR / file)
+
+    assert [
+        violation
+        for check in (
+            check_answer_or_refusal,
+            check_gold_answers,
+            check_query_and_material,
+            check_quotes_in_sources,
+            check_verified_on_dates,
+        )
+        for violation in check(gold_set)
+    ] == []
+
+
+def test_every_revised_answer_stands_in_for_one_of_the_owners() -> None:
+    owners = {q.id for q in load_gold_set().questions}
+    revised = load_gold_set(CASES_DIR / "colorado-gold-revised.yaml")
+
+    assert {q.id for q in revised.questions} <= owners
