@@ -225,7 +225,8 @@ def ingest_and_report(
     return report
 
 
-def _choose_model() -> str:
+def choose_model() -> str:
+    """The model to extract with, from the last eval's report."""
     if not MODEL_REPORT_PATH.exists():
         return choose_extraction_model(frozenset())
     try:
@@ -258,7 +259,7 @@ def main(argv: list[str] | None = None) -> None:
     if not settings.typesafe_api_key:
         _fail("TYPESAFE_API_KEY is not set; Jev reads every proposal")
 
-    model_id = _choose_model()
+    model_id = choose_model()
     logger.info("ingest: extracting with model=%s", model_id)
     _ = ingest_and_report(
         cast(str, args.source),

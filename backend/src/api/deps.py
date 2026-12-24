@@ -67,12 +67,14 @@ def get_place_directory() -> PlaceDirectory:
 
 
 @contextmanager
-def open_look_up_item(cache: AnswerCache) -> Generator[LookUpItem]:
+def open_look_up_item(
+    cache: AnswerCache, *, record_unserved: bool = True
+) -> Generator[LookUpItem]:
     """A LookUpItem on its own session, which is never committed: the
     lookup reads the knowledge base only (D57, INV-AUTH-001). The requests
     it does not serve are written to the log once that session has closed,
-    so a lookup never holds two pooled connections at once (D66). `cache`
-    is the app's one answer cache, shared by every lookup (TR-20)."""
+    so a lookup never holds two pooled connections at once (D66). A
+    lookup no person asked for passes `record_unserved=False`."""
     pending = _PendingUnserved()
     with Session(get_engine()) as session:
         yield LookUpItem(
@@ -90,7 +92,7 @@ def open_look_up_item(cache: AnswerCache) -> Generator[LookUpItem]:
             unserved_log=pending,
             now=_now,
         )
-    if pending.requests:
+    if record_unserved and pending.requests:
         with Session(get_engine()) as log, log.begin():
             repo = PgUnservedRequestRepo(log, now=_now)
             for request in pending.requests:

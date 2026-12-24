@@ -10,7 +10,7 @@ Supported subcommands:
 - ``discover`` -- find and sort candidate sources for a place
 - ``export-approved`` -- write the approved data to a file
 - ``load-approved``   -- load an approved-data file
-- ``aliases`` -- propose one alias on a stored material
+- ``aliases`` -- propose aliases on stored materials
 - ``steps`` -- add a step one page states to other pages' pending rules
 - ``unserved`` -- list unserved items and places by request count
 """
@@ -55,7 +55,7 @@ def main() -> None:
             "  discover -- find and sort candidate sources for a place\n"
             "  export-approved -- write the approved data to a file\n"
             "  load-approved   -- load an approved-data file\n"
-            "  aliases -- propose one alias on a stored material\n"
+            "  aliases -- propose aliases on stored materials\n"
             "  steps -- add a step one page states to other pages' rules\n"
             "  unserved -- list unserved items and places by request count\n"
         )
