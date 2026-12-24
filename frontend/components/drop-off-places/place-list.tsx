@@ -12,7 +12,9 @@ export function PlaceList({ places }: { places: DropOffPlace[] }) {
       <h1 className="text-xl font-semibold">Drop-off places</h1>
       <p className="mt-2 text-sm text-gray-700">
         {reviewed.length} of {places.length} reviewed. Check that each quote
-        says the place takes the item. Links open in a new tab at the quote.
+        says the place takes the item. Links open in a new tab, at the quote
+        where the page allows it. In a PDF, or behind a picture you have to
+        click, look for the words yourself.
       </p>
       <ol className="mt-4 space-y-4">
         {waiting.map((place) => (
