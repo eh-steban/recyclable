@@ -443,6 +443,52 @@ describe("BatchReview -- aliases", () => {
     );
   });
 
+  it("shows the doubtful aliases and folds a long list of sure ones", () => {
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          aliases: [
+            ...Array.from({ length: 11 }, (_, i) =>
+              makeAliasProposal({ id: `sure-${i}`, alias: `sure name ${i}` }),
+            ),
+            makeAliasProposal({
+              id: "doubt",
+              alias: "hot dog",
+              state: "jev_rejected",
+            }),
+          ],
+        })}
+      />,
+    );
+
+    const aliases = within(section("Aliases"));
+    expect(aliases.getByText("hot dog")).toBeVisible();
+    expect(aliases.getByText("sure name 0")).not.toBeVisible();
+    expect(aliases.getByText(/11 other names/)).toBeVisible();
+  });
+
+  it("keeps an analogy ticked when rejecting a doubtful alias grows the list", async () => {
+    const sure = Array.from({ length: 10 }, (_, i) =>
+      makeAliasProposal({ id: `sure-${i}`, alias: `sure name ${i}` }),
+    );
+    const doubtful = makeAliasProposal({ id: "doubt", state: "jev_rejected" });
+    const review = (state: string) => (
+      <BatchReview
+        batch={makeBatchReview({ aliases: [...sure, { ...doubtful, state }] })}
+      />
+    );
+    const { rerender } = render(review("jev_rejected"));
+    const [first] = within(section("Aliases")).getAllByRole("checkbox", {
+      name: "analogy",
+    });
+    await userEvent.click(first);
+
+    rerender(review("rejected"));
+
+    expect(first).toBeInTheDocument();
+    expect(first).toBeChecked();
+  });
+
   it("approves an alias Jev rejected by itself", async () => {
     const user = userEvent.setup();
     render(

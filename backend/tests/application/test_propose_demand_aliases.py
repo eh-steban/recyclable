@@ -4,6 +4,7 @@ A fake unserved-search log holds the misses, a fake extraction model says
 which material each names and why, and a fake Jev reads each proposal.
 """
 
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import final
 
@@ -16,6 +17,7 @@ from src.domain.ingestion.extraction_llm import (
     MissMaterial,
     StoredMaterial,
 )
+from src.domain.ingestion.jev import JevAnswer
 from src.domain.ingestion.proposals import (
     AliasProposalState,
     BatchOrigin,
@@ -24,6 +26,7 @@ from src.domain.ingestion.proposals import (
 )
 from src.domain.ingestion.unserved_search_log import UnservedSearch
 from src.domain.knowledge_base.material import Material
+from src.domain.knowledge_base.rule import AcceptedStatus
 from tests.utils.builders.knowledge_base import (
     make_jurisdiction,
     make_material,
@@ -47,7 +50,9 @@ class _Demand:
     """A current Colorado rule on PP rigid packaging, and a stored
     material no current rule is about."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self, status: AcceptedStatus = AcceptedStatus.ACCEPTED
+    ) -> None:
         self.rules = MemRuleRepo()
         self.materials = MemMaterialRepo(rules=self.rules)
         self.ingestion = MemIngestionRepo()
@@ -61,7 +66,11 @@ class _Demand:
         self.materials.save(self.unruled)
         colorado = make_jurisdiction(slug="colorado-us", name="Colorado")
         self.rules.save(
-            make_rule(jurisdiction_id=colorado.id, material_id=self.pp_rigid.id)
+            make_rule(
+                jurisdiction_id=colorado.id,
+                material_id=self.pp_rigid.id,
+                accepted_status=status,
+            )
         )
 
     def propose(
@@ -73,6 +82,7 @@ class _Demand:
         return ProposeDemandAliases(
             log=FakeUnservedSearchLog(misses),
             material_repo=self.materials,
+            rule_repo=self.rules,
             ingestion_repo=self.ingestion,
             llm=llm,
             judge=judge or FakeJevJudge(),
@@ -156,6 +166,28 @@ def test_an_alias_jev_rejects_enters_the_batch_marked_rejected() -> None:
     [alias] = batch.aliases
     assert alias.state is AliasProposalState.JEV_REJECTED
     assert alias.jev_read is not None
+
+
+@pytest.mark.parametrize(
+    ("status", "state"),
+    [
+        (AcceptedStatus.ACCEPTED, AliasProposalState.JEV_REJECTED),
+        (AcceptedStatus.CONDITIONAL, AliasProposalState.JEV_REJECTED),
+        (AcceptedStatus.REJECTED, AliasProposalState.PENDING),
+    ],
+)
+def test_a_doubtful_name_waits_for_the_owner_if_its_item_may_be_accepted(
+    status: AcceptedStatus, state: AliasProposalState
+) -> None:
+    def fairly_sure(_state: Mapping[str, str], _question: str) -> JevAnswer:
+        return JevAnswer("yes", 0.85, {"yes": 0.85, "no": 0.15})
+
+    batch = _Demand(status).propose(
+        [_yogurt_miss()], _yogurt_llm(), FakeJevJudge(fairly_sure)
+    )
+
+    assert batch is not None
+    assert [a.state for a in batch.aliases] == [state]
 
 
 def test_an_empty_log_asks_the_model_nothing() -> None:

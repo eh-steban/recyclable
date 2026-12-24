@@ -35,6 +35,7 @@ from src.domain.ingestion.extraction_llm import ExtractionError, ExtractionLLM
 from src.domain.ingestion.jev import JevJudge, JevUnavailable
 from src.infra.db.repos.ingestion_repo import PgIngestionRepo
 from src.infra.db.repos.material_repo import PgMaterialRepo
+from src.infra.db.repos.rule_repo import PgRuleRepo
 from src.infra.db.session import get_engine
 from src.infra.external.extraction_client import AnthropicExtractionClient
 from src.infra.external.jev_client import TypesafeJevClient
@@ -93,6 +94,7 @@ def suggest(
         batch = ProposeDemandAliases(
             log=ListedItems(items, place, look_up.execute),
             material_repo=PgMaterialRepo(session),
+            rule_repo=PgRuleRepo(session),
             ingestion_repo=PgIngestionRepo(session),
             llm=llm,
             judge=judge,
