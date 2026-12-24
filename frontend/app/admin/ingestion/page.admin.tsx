@@ -27,6 +27,12 @@ export default async function AdminIngestionPage() {
       >
         Source candidates for Denver
       </Link>
+      <Link
+        href="/admin/drop-off"
+        className="mb-4 ml-4 inline-block text-sm text-blue-700 hover:underline"
+      >
+        Drop-off places
+      </Link>
       <BatchList batches={batches} />
     </main>
   );

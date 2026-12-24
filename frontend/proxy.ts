@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 import { isLocalHost } from "@/lib/admin/local-host";
 
 // Server Actions can be posted to any route, so each admin action checks
-// the host too (app/admin/ingestion/actions.ts).
+// the host too (lib/admin/require-local.ts).
 export function proxy(request: NextRequest): NextResponse {
   if (!isLocalHost(request.headers.get("host"))) {
     return new NextResponse("Forbidden", { status: 403 });

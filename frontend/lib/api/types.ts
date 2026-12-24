@@ -265,6 +265,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/drop-off-places": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Places */
+    get: operations["list_places_admin_drop_off_places_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/drop-off-places/review": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Review Place */
+    post: operations["review_place_admin_drop_off_places_review_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/health": {
     parameters: {
       query?: never;
@@ -322,6 +356,7 @@ export interface components {
         | "rule_not_current"
         | "approval_conflict"
         | "candidate_not_listed"
+        | "place_changed"
         | "registration_refused"
         | "not_anchored"
         | "invalid_registration"
@@ -739,6 +774,34 @@ export interface components {
        */
       code: "left_to_city";
     };
+    /**
+     * ListedPlaceWire
+     * @description A listed drop-off place, or a home pickup in `place`. `mark` stands
+     *     for what the listing says, and `review` is the owner's last.
+     */
+    ListedPlaceWire: {
+      /** Name */
+      name: string;
+      /** Mark */
+      mark: string;
+      /** Place */
+      place: string | null;
+      /** Address */
+      address: string | null;
+      /** Phone */
+      phone: string | null;
+      /** Who */
+      who: string | null;
+      /** Fee */
+      fee: string | null;
+      /** Hours */
+      hours: string | null;
+      /** Takes */
+      takes: components["schemas"]["PlaceTakesWire"][];
+      review: components["schemas"]["PlaceReviewWire"] | null;
+      /** Changed */
+      changed: boolean;
+    };
     /** LiveRuleWire */
     LiveRuleWire: {
       /** Id */
@@ -938,12 +1001,52 @@ export interface components {
       /** Places */
       places: components["schemas"]["PlaceWire"][];
     };
+    /** PlaceReviewRequestWire */
+    PlaceReviewRequestWire: {
+      /**
+       * Verdict
+       * @enum {string}
+       */
+      verdict: "right" | "wrong";
+      /** Note */
+      note?: string | null;
+      /** Name */
+      name: string;
+      /** Mark */
+      mark: string;
+    };
+    /** PlaceReviewWire */
+    PlaceReviewWire: {
+      /**
+       * Verdict
+       * @enum {string}
+       */
+      verdict: "right" | "wrong";
+      /** Note */
+      note?: string | null;
+    };
+    /** PlaceTakesWire */
+    PlaceTakesWire: {
+      /** Kind */
+      kind: string;
+      /** Limit */
+      limit: string | null;
+      /** Quote */
+      quote: string;
+      /** Source Url */
+      source_url: string;
+    };
     /** PlaceWire */
     PlaceWire: {
       /** Name */
       name: string;
       /** Slug */
       slug: string;
+    };
+    /** PlacesWire */
+    PlacesWire: {
+      /** Places */
+      places: components["schemas"]["ListedPlaceWire"][];
     };
     /**
      * PreviousRuleWire
@@ -1377,7 +1480,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1439,7 +1542,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1498,7 +1601,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1557,7 +1660,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1620,7 +1723,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1679,7 +1782,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1737,7 +1840,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1795,7 +1898,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1857,7 +1960,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1915,7 +2018,7 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1977,7 +2080,87 @@ export interface operations {
           "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
-      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused */
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description invalid_registration */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  list_places_admin_drop_off_places_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlacesWire"];
+        };
+      };
+    };
+  };
+  review_place_admin_drop_off_places_review_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PlaceReviewRequestWire"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlacesWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
       409: {
         headers: {
           [name: string]: unknown;

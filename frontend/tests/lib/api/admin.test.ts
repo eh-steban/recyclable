@@ -21,6 +21,7 @@ import {
   sendRejectAlias,
   sendRejectRule,
   sendRetireRule,
+  sendReviewPlace,
 } from "@/lib/api/admin";
 import {
   BATCH_ID,
@@ -807,6 +808,19 @@ describe("sendApproveCandidate", () => {
       ok: false,
       error: "invalid_registration",
       detail: "pages must be a page or a range",
+    });
+  });
+});
+
+describe("sendReviewPlace", () => {
+  it("posts the review with the mark of what was shown", async () => {
+    mockPOST.mockReset();
+    mockPOST.mockResolvedValue(ok({ places: [] }));
+
+    await sendReviewPlace({ name: "Depot", mark: "m1" }, "right", "");
+
+    expect(mockPOST).toHaveBeenCalledWith("/admin/drop-off-places/review", {
+      body: { name: "Depot", mark: "m1", verdict: "right", note: null },
     });
   });
 });

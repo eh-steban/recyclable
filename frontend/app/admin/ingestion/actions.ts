@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import {
   sendApproveAlias,
   sendApproveBatch,
@@ -16,13 +15,7 @@ import {
   type ReviewResult,
   type RuleCorrection,
 } from "@/lib/api/admin";
-import { isLocalHost } from "@/lib/admin/local-host";
-
-async function requireLocal(): Promise<void> {
-  if (!isLocalHost((await headers()).get("host"))) {
-    throw new Error("admin actions are served to this machine only");
-  }
-}
+import { requireLocal } from "@/lib/admin/require-local";
 
 function reread(batchId: string, result: ReviewResult): ReviewResult {
   if (result.ok) {

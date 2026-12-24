@@ -20,6 +20,7 @@ from src.api.deps import (
     get_read_batches,
     get_review_batch,
     get_review_candidates,
+    get_review_places,
 )
 from src.api.schemas.admin import (
     AdminErrorWire,
@@ -30,6 +31,8 @@ from src.api.schemas.admin import (
     CandidateApprovalWire,
     CandidatesWire,
     LiveRulesWire,
+    PlaceReviewRequestWire,
+    PlacesWire,
     RuleCorrectionWire,
 )
 from src.application.change_rule import ChangeRule
@@ -42,11 +45,19 @@ from src.application.mappers.live_rules_to_wire import (
     correction_from_wire,
     live_rules_to_wire,
 )
+from src.application.mappers.places_to_wire import places_to_wire
 from src.application.read_batches import ReadBatches
 from src.application.review_batch import ReviewBatch
 from src.application.review_candidates import (
     ApproveCandidateCommand,
     ReviewCandidates,
+)
+from src.application.review_places import ReviewPlaces
+from src.domain.drop_off.review import (
+    PlaceChangedError,
+    PlaceNotListedError,
+    PlaceReview,
+    PlaceVerdict,
 )
 from src.domain.exceptions import (
     ApprovalConflictError,
@@ -107,7 +118,7 @@ _ERRORS: dict[int | str, dict[str, object]] = {
         "description": (
             "batch_wrong_state, run_not_finished, alias_not_rejected,"
             + " rule_not_pending, rule_not_current, approval_conflict,"
-            + " candidate_not_listed or registration_refused"
+            + " candidate_not_listed, registration_refused or place_changed"
         ),
     },
     422: {"model": AdminErrorWire, "description": "invalid_registration"},
@@ -362,3 +373,30 @@ def approve_candidate(
                 422, "invalid_registration", str(exc)
             ) from exc
         return candidates_to_wire(review.list_for(approved))
+
+
+@router.get("/drop-off-places", response_model=PlacesWire)
+def list_places(
+    review: ReviewPlaces = Depends(get_review_places),
+) -> PlacesWire:
+    return places_to_wire(review.list())
+
+
+@router.post(
+    "/drop-off-places/review", response_model=PlacesWire, responses=_ERRORS
+)
+def review_place(
+    body: PlaceReviewRequestWire,
+    review: ReviewPlaces = Depends(get_review_places),
+) -> PlacesWire:
+    logger.info("admin: review place=%s verdict=%s", body.name, body.verdict)
+    note = (body.note or "").strip() or None
+    try:
+        review.review(
+            body.name, PlaceReview(PlaceVerdict(body.verdict), body.mark, note)
+        )
+    except PlaceNotListedError as exc:
+        raise AdminRequestError(404, "not_found") from exc
+    except PlaceChangedError as exc:
+        raise AdminRequestError(409, "place_changed") from exc
+    return places_to_wire(review.list())

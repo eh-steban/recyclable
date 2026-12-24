@@ -22,6 +22,7 @@ from src.application.read_batches import ReadBatches
 from src.application.register_source import RegisterSource
 from src.application.review_batch import ReviewBatch
 from src.application.review_candidates import ReviewCandidates
+from src.application.review_places import ReviewPlaces
 from src.config import settings
 from src.domain.knowledge_base.jurisdiction_repo import JurisdictionRepo
 from src.domain.knowledge_base.material_normalizer import (
@@ -44,6 +45,8 @@ from src.infra.db.repos.unserved_request_repo import PgUnservedRequestRepo
 from src.infra.db.session import get_engine, get_session
 from src.infra.external.jev_client import TypesafeJevClient
 from src.infra.places.census_places import load_places
+from src.infra.places.drop_off_sites import load_sites
+from src.infra.places.place_reviews import FilePlaceReviews
 
 # ---------------------------------------------------------------------------
 # Session
@@ -256,3 +259,7 @@ def get_review_candidates(
             source_repo=source_repo,
         ),
     )
+
+
+def get_review_places() -> ReviewPlaces:
+    return ReviewPlaces(load_sites, FilePlaceReviews())

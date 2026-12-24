@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-export default function AdminIngestionError({
+export default function AdminError({
   error,
   retry,
 }: {
@@ -10,7 +10,7 @@ export default function AdminIngestionError({
   retry: () => void;
 }) {
   useEffect(() => {
-    console.error("admin ingestion: render failed", {
+    console.error("admin: render failed", {
       message: error instanceof Error ? error.message : String(error),
     });
   }, [error]);

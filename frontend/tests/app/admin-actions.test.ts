@@ -14,6 +14,7 @@ vi.mock("@/lib/api/admin", () => ({
   sendRetireRule: vi.fn(),
   sendProposeCorrection: vi.fn(),
   sendApproveCandidate: vi.fn(),
+  sendReviewPlace: vi.fn(),
 }));
 
 import { revalidatePath } from "next/cache";
@@ -26,6 +27,7 @@ import {
   sendRejectAlias,
   sendRejectRule,
   sendRetireRule,
+  sendReviewPlace,
 } from "@/lib/api/admin";
 import {
   approveAlias,
@@ -37,6 +39,7 @@ import {
   rejectRule,
   retireRule,
 } from "@/app/admin/ingestion/actions";
+import { reviewPlace } from "@/app/admin/drop-off/actions";
 import { BATCH_ID, makeBatchReview } from "@/tests/fixtures/batches";
 import { LIVE_RULE_ID, PLACE_SLUG } from "@/tests/fixtures/live-rules";
 import { CANDIDATE_ID } from "@/tests/fixtures/candidates";
@@ -266,6 +269,46 @@ describe("source candidate actions", () => {
       error: "registration_refused",
       detail: "the document belongs to Boulder",
     });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("reviewPlace", () => {
+  const place = { name: "Depot", mark: "m1" };
+
+  beforeEach(() => {
+    vi.mocked(revalidatePath).mockReset();
+    vi.mocked(sendReviewPlace).mockReset();
+    host.value = "localhost:3000";
+  });
+
+  it("refuses a review addressed to another host", async () => {
+    host.value = "attacker.example";
+
+    await expect(reviewPlace(place, "right", "")).rejects.toThrow(
+      "this machine only",
+    );
+    expect(sendReviewPlace).not.toHaveBeenCalled();
+  });
+
+  it("re-reads the places after a review", async () => {
+    vi.mocked(sendReviewPlace).mockResolvedValue({ ok: true });
+
+    await reviewPlace(place, "wrong", "Closed");
+
+    expect(sendReviewPlace).toHaveBeenCalledWith(place, "wrong", "Closed");
+    expect(revalidatePath).toHaveBeenCalledWith("/admin/drop-off");
+  });
+
+  it("leaves the page alone when the review is refused", async () => {
+    const refusal = {
+      ok: false,
+      error: "place_changed",
+      detail: null,
+    } as const;
+    vi.mocked(sendReviewPlace).mockResolvedValue(refusal);
+
+    expect(await reviewPlace(place, "right", "")).toEqual(refusal);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

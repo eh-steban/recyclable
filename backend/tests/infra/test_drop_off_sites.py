@@ -5,12 +5,17 @@ from pathlib import Path
 import pytest
 import yaml
 
+from src.domain.drop_off.review import PlaceReview, PlaceVerdict, mark_of
 from src.domain.drop_off.site import Point, kind_of_item, nearest
 from src.infra.places.census_places import PlacesFileError
 from src.infra.places.drop_off_sites import (
     DROP_OFF_SITES,
     load_sites,
     load_zip_points,
+)
+from src.infra.places.place_reviews import (
+    FilePlaceReviews,
+    load_reviewed_sites,
 )
 
 
@@ -28,6 +33,48 @@ def test_a_couch_downtown_has_three_near_sites_and_a_home_pickup() -> None:
         for p in directory.pickups
         if any(a.kind == kind.name for a in p.accepts)
     ] == ["Denver Large Item Pickup"]
+
+
+def test_a_box_spring_goes_only_where_a_page_names_box_springs() -> None:
+    directory = load_sites()
+    kind = kind_of_item("box spring", directory.kinds)
+    assert kind is not None
+
+    taking = [
+        (place.name, a.evidence.quote)
+        for place in (*directory.sites, *directory.pickups)
+        for a in place.accepts
+        if a.kind == kind.name
+    ]
+
+    assert kind.name == "box spring"
+    assert [name for name, _ in taking] == [
+        "Spring Back Colorado Mattress Recycling",
+        "Denver Large Item Pickup",
+    ]
+    assert all("box springs" in quote for _, quote in taking)
+
+
+def test_a_place_the_owner_marked_wrong_is_not_served(tmp_path: Path) -> None:
+    path = tmp_path / "reviews.json"
+    _ = path.write_text("{}", encoding="utf-8")
+    listed = load_sites().sites[0]
+    FilePlaceReviews(path).put(
+        listed.name, PlaceReview(PlaceVerdict.WRONG, mark_of(listed), "Closed")
+    )
+
+    served = load_reviewed_sites(path)
+
+    assert listed not in served.sites
+    assert len(served.sites) == len(load_sites().sites) - 1
+
+
+def test_a_broken_reviews_file_is_named(tmp_path: Path) -> None:
+    path = tmp_path / "reviews.json"
+    _ = path.write_text('{"Depot": {"verdict": "maybe"}}', encoding="utf-8")
+
+    with pytest.raises(PlacesFileError, match="reviews.json"):
+        _ = load_reviewed_sites(path)
 
 
 def test_a_zip_is_placed_at_its_point() -> None:

@@ -23,6 +23,8 @@ type WireLiveRules = components["schemas"]["LiveRulesWire"];
 type WireRuleCorrection = components["schemas"]["RuleCorrectionWire"];
 type WireCandidate = components["schemas"]["CandidateWire"];
 type WireCandidates = components["schemas"]["CandidatesWire"];
+type WirePlace = components["schemas"]["ListedPlaceWire"];
+type WirePlaceReview = components["schemas"]["PlaceReviewRequestWire"];
 type WireCandidateApproval = components["schemas"]["CandidateApprovalWire"];
 
 // -- Presentation-context types -----------------------------------------------
@@ -508,6 +510,67 @@ export async function fetchCandidates(
   return translateCandidates(data);
 }
 
+export type PlaceVerdict = WirePlaceReview["verdict"];
+
+export interface PlaceTakes {
+  kind: string;
+  limit: string | null;
+  quote: string;
+  sourceUrl: string;
+}
+
+export interface DropOffPlace {
+  name: string;
+  /** Stands for what the listing says; a review is sent with it. */
+  mark: string;
+  /** The city a home pickup serves; null for a site. */
+  place: string | null;
+  /** Null for a home pickup. */
+  address: string | null;
+  phone: string | null;
+  who: string | null;
+  fee: string | null;
+  hours: string | null;
+  takes: PlaceTakes[];
+  /** The owner's last; of an older listing when `changed`. */
+  review: { verdict: PlaceVerdict; note: string | null } | null;
+  changed: boolean;
+}
+
+function translatePlace(wire: WirePlace): DropOffPlace {
+  return {
+    name: wire.name,
+    mark: wire.mark,
+    place: wire.place,
+    address: wire.address,
+    phone: wire.phone,
+    who: wire.who,
+    fee: wire.fee,
+    hours: wire.hours,
+    takes: wire.takes.map((takes) => ({
+      kind: takes.kind,
+      limit: takes.limit,
+      quote: takes.quote,
+      sourceUrl: takes.source_url,
+    })),
+    review: wire.review && {
+      verdict: wire.review.verdict,
+      note: wire.review.note ?? null,
+    },
+    changed: wire.changed,
+  };
+}
+
+export async function fetchDropOffPlaces(): Promise<DropOffPlace[]> {
+  const { data, error, response } = await apiClient.GET(
+    "/admin/drop-off-places",
+  );
+  if (!response.ok || error || !data) {
+    throw new Error(`fetchDropOffPlaces: HTTP ${response.status}`);
+  }
+  return data.places.map(translatePlace);
+}
+
 // -- Review steps -------------------------------------------------------------
 
 const ADMIN_ERRORS: ReadonlySet<string> = new Set<WireAdminError["error"]>([
@@ -521,6 +584,7 @@ const ADMIN_ERRORS: ReadonlySet<string> = new Set<WireAdminError["error"]>([
   "not_anchored",
   "jev_unavailable",
   "candidate_not_listed",
+  "place_changed",
   "registration_refused",
   "invalid_registration",
 ]);
@@ -675,6 +739,18 @@ export function sendApproveCandidate(
     apiClient.POST("/admin/candidates/{candidate_id}/approve", {
       params: { path: { candidate_id: candidateId } },
       body,
+    }),
+  );
+}
+
+export function sendReviewPlace(
+  { name, mark }: Pick<DropOffPlace, "name" | "mark">,
+  verdict: PlaceVerdict,
+  note: string,
+): Promise<ReviewResult> {
+  return review("sendReviewPlace", () =>
+    apiClient.POST("/admin/drop-off-places/review", {
+      body: { name, mark, verdict, note: note || null },
     }),
   );
 }

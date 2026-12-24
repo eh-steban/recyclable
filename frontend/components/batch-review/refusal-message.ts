@@ -15,6 +15,7 @@ const MESSAGES: Record<Refusal["error"], string> = {
     "No passage of the source is close to this support. Nothing was stored.",
   jev_unavailable: "Jev did not answer. Nothing was stored. Try again.",
   candidate_not_listed: "This candidate is no longer listed. Reload the page.",
+  place_changed: "This place's details changed. Reload the page.",
   registration_refused: "Registering this candidate was refused.",
   invalid_registration: "The backend refused this region or page range.",
   invalid_input: "The backend refused these fields. Check them and try again.",

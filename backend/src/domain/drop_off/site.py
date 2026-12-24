@@ -87,8 +87,8 @@ class SiteDirectory:
     kinds: tuple[ItemKind, ...]
     sites: tuple[DropOffSite, ...]
     pickups: tuple[HomePickup, ...]
-    # Whether the owner has approved the list (D80).
-    reviewed: bool
+    # Whether the owner has marked every place right (D85).
+    reviewed: bool = False
 
 
 @dataclass(frozen=True, slots=True)

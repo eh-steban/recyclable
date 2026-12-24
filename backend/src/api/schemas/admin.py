@@ -7,7 +7,7 @@ import uuid
 from datetime import date, datetime
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 
 class BatchSourceWire(BaseModel):
@@ -267,9 +267,51 @@ class AdminErrorWire(BaseModel):
         "rule_not_current",
         "approval_conflict",
         "candidate_not_listed",
+        "place_changed",
         "registration_refused",
         "not_anchored",
         "invalid_registration",
         "jev_unavailable",
     ]
     detail: str | None = None
+
+
+class PlaceTakesWire(BaseModel):
+    kind: str
+    limit: str | None
+    quote: str
+    source_url: str
+
+
+class PlaceReviewWire(BaseModel):
+    verdict: Literal["right", "wrong"]
+    note: str | None = None
+
+
+class ListedPlaceWire(BaseModel):
+    """A listed drop-off place, or a home pickup in `place`. `mark` stands
+    for what the listing says, and `review` is the owner's last."""
+
+    name: str
+    mark: str
+    place: str | None
+    address: str | None
+    phone: str | None
+    who: str | None
+    fee: str | None
+    hours: str | None
+    takes: list[PlaceTakesWire]
+    review: PlaceReviewWire | None
+    changed: bool
+
+
+class PlacesWire(BaseModel):
+    places: list[ListedPlaceWire]
+
+
+class PlaceReviewRequestWire(PlaceReviewWire):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+
+    name: str
+    mark: str
+    note: str | None = Field(default=None, max_length=1000)

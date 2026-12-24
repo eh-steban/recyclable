@@ -59,7 +59,6 @@ class _Pickup(_Entry):
 
 
 class _File(_Entry):
-    reviewed: bool
     read_on: date
     kinds: list[_Kind]
     sites: list[_Site]
@@ -74,6 +73,9 @@ def load_sites(path: Path = DROP_OFF_SITES) -> SiteDirectory:
         )
     except (OSError, yaml.YAMLError, ValidationError) as exc:
         raise PlacesFileError(f"cannot read sites file {path}: {exc}") from exc
+    names = [listed.name for listed in (*file.sites, *file.pickups)]
+    if len(names) != len(set(names)):
+        raise PlacesFileError(f"{path}: two places share a name")
     known = {kind.name for kind in file.kinds}
     for listed in (*file.sites, *file.pickups):
         unknown = {a.kind for a in listed.accepts} - known
@@ -111,7 +113,6 @@ def load_sites(path: Path = DROP_OFF_SITES) -> SiteDirectory:
             HomePickup(p.name, p.place, acceptances(p.accepts))
             for p in file.pickups
         ),
-        reviewed=file.reviewed,
     )
 
 

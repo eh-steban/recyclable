@@ -261,7 +261,7 @@
             }
           },
           "409": {
-            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused",
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -351,7 +351,7 @@
             }
           },
           "409": {
-            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused",
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -434,7 +434,7 @@
             }
           },
           "409": {
-            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused",
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -517,7 +517,7 @@
             }
           },
           "409": {
-            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused",
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -617,7 +617,7 @@
             }
           },
           "409": {
-            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused",
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -700,7 +700,7 @@
             }
           },
           "409": {
-            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused",
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -772,7 +772,7 @@
             }
           },
           "409": {
-            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused",
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -845,7 +845,7 @@
             }
           },
           "409": {
-            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused",
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -928,7 +928,7 @@
             }
           },
           "409": {
-            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused",
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -1000,7 +1000,7 @@
             }
           },
           "409": {
-            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused",
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -1083,7 +1083,99 @@
             }
           },
           "409": {
-            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed or registration_refused",
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/drop-off-places": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List Places",
+        "operationId": "list_places_admin_drop_off_places_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacesWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/drop-off-places/review": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Review Place",
+        "operationId": "review_place_admin_drop_off_places_review_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceReviewRequestWire"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacesWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -1191,6 +1283,7 @@
               "rule_not_current",
               "approval_conflict",
               "candidate_not_listed",
+              "place_changed",
               "registration_refused",
               "not_anchored",
               "invalid_registration",
@@ -2390,6 +2483,121 @@
         "type": "object",
         "title": "LeftToCityNote"
       },
+      "ListedPlaceWire": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "mark": {
+            "type": "string",
+            "title": "Mark"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Who"
+          },
+          "fee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "takes": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceTakesWire"
+            },
+            "type": "array",
+            "title": "Takes"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceReviewWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changed": {
+            "type": "boolean",
+            "title": "Changed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "mark",
+          "place",
+          "address",
+          "phone",
+          "who",
+          "fee",
+          "hours",
+          "takes",
+          "review",
+          "changed"
+        ],
+        "title": "ListedPlaceWire",
+        "description": "A listed drop-off place, or a home pickup in `place`. `mark` stands\nfor what the listing says, and `review` is the owner's last."
+      },
       "LiveRuleWire": {
         "properties": {
           "id": {
@@ -2916,6 +3124,109 @@
         "title": "PlaceCandidatesWire",
         "description": "A ZIP spanning several places: none is chosen (AC-35, D22)."
       },
+      "PlaceReviewRequestWire": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "right",
+              "wrong"
+            ],
+            "title": "Verdict"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "mark": {
+            "type": "string",
+            "title": "Mark"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "verdict",
+          "name",
+          "mark"
+        ],
+        "title": "PlaceReviewRequestWire"
+      },
+      "PlaceReviewWire": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "right",
+              "wrong"
+            ],
+            "title": "Verdict"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict"
+        ],
+        "title": "PlaceReviewWire"
+      },
+      "PlaceTakesWire": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "limit",
+          "quote",
+          "source_url"
+        ],
+        "title": "PlaceTakesWire"
+      },
       "PlaceWire": {
         "properties": {
           "name": {
@@ -2934,6 +3245,22 @@
           "slug"
         ],
         "title": "PlaceWire"
+      },
+      "PlacesWire": {
+        "properties": {
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/ListedPlaceWire"
+            },
+            "type": "array",
+            "title": "Places"
+          }
+        },
+        "type": "object",
+        "required": [
+          "places"
+        ],
+        "title": "PlacesWire"
       },
       "PreviousRuleWire": {
         "properties": {
