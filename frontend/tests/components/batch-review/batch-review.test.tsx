@@ -795,6 +795,26 @@ describe("BatchReview -- what changed since the previous batch", () => {
     ).toHaveAttribute("href", `/admin/ingestion/${BATCH_ID}?show=all`);
   });
 
+  it("says how many hidden names Jev rejected", () => {
+    const rejected = makeAliasProposal({
+      id: "00000000-0000-0000-0000-0000000000a9",
+      alias: "yogurt lid",
+      state: "jev_rejected",
+    });
+    render(
+      <BatchReview
+        batch={{ ...batch, aliases: [...batch.aliases, rejected] }}
+      />,
+    );
+
+    expect(screen.queryByText("yogurt lid")).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /1 of them a name Jev rejected.*approves them too, but not the names Jev rejected/,
+      ),
+    ).toBeVisible();
+  });
+
   it.each([
     ["retired", 1],
     ["approved", 0],

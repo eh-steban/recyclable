@@ -7,7 +7,7 @@ import { isLocalHost } from "@/lib/admin/local-host";
 // the host too (lib/admin/require-local.ts).
 export function proxy(request: NextRequest): NextResponse {
   if (!isLocalHost(request.headers.get("host"))) {
-    return new NextResponse("Forbidden", { status: 403 });
+    return new NextResponse("Not found", { status: 404 });
   }
   return NextResponse.next();
 }

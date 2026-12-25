@@ -25,6 +25,9 @@ export function ChangesBanner({
   const hiddenFlagged = batch.rules.filter(
     (r) => r.change === null && r.state === "failed",
   ).length;
+  const hiddenRejected = batch.aliases.filter(
+    (a) => !a.changed && a.state === "jev_rejected",
+  ).length;
   const page = `/admin/ingestion/${batch.id}`;
   return (
     <div className="mt-4 rounded-sm border border-blue-200 bg-blue-50 p-3 text-sm">
@@ -44,9 +47,11 @@ export function ChangesBanner({
           The unchanged ones are hidden
           {hiddenFlagged > 0 &&
             `, ${hiddenFlagged} of them flagged by Jev in both runs`}
+          {hiddenRejected > 0 &&
+            `, ${hiddenRejected} of them ${hiddenRejected === 1 ? "a name" : "names"} Jev rejected`}
           .
           {batch.state === "pending" &&
-            " Approving the batch approves them too."}{" "}
+            ` Approving the batch approves them too${hiddenRejected > 0 ? ", but not the names Jev rejected" : ""}.`}{" "}
           <Link href={`${page}?show=all`} className="text-blue-700 underline">
             Show everything
           </Link>

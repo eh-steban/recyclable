@@ -23,9 +23,9 @@ describe("admin host check", () => {
     "attacker.example:3000",
     "localhost.attacker.example",
     "10.0.0.5:3000",
-  ])("refuses %s", (host) => {
+  ])("finds no page for %s", (host) => {
     expect(isLocalHost(host)).toBe(false);
-    expect(proxy(requestFor(host)).status).toBe(403);
+    expect(proxy(requestFor(host)).status).toBe(404);
   });
 
   it("refuses a request with no host", () => {
