@@ -302,10 +302,7 @@ def _read_row(read: JevRead | None) -> JevReadRow | None:
     )
 
 
-def _rule_proposal_row(
-    rule: RuleProposal, kept_rule_ids: frozenset[uuid.UUID]
-) -> RuleProposalRow:
-    replaces = rule.replaces_rule_id
+def _rule_proposal_row(rule: RuleProposal) -> RuleProposalRow:
     return RuleProposalRow(
         id=rule.id,
         material=rule.material,
@@ -329,19 +326,13 @@ def _rule_proposal_row(
         state=rule.state,
         jev_read=_read_row(rule.jev_read),
         jev_failures=rule.jev_failures,
-        # A replaced rule is no longer current, so it is not in the file;
-        # the proposal's link to it stays behind with it.
-        replaces_rule_id=(
-            replaces.value
-            if replaces is not None and replaces.value in kept_rule_ids
-            else None
-        ),
+        # The rule it replaces is either not in the file or, when the
+        # proposal was turned down, loaded only after it.
+        replaces_rule_id=None,
     )
 
 
-def batch_row(
-    batch: IngestionBatch, kept_rule_ids: frozenset[uuid.UUID]
-) -> BatchRow:
+def batch_row(batch: IngestionBatch) -> BatchRow:
     return BatchRow(
         id=batch.id.value,
         origin=batch.origin,
@@ -356,8 +347,8 @@ def batch_row(
         state=batch.state,
         run_state=batch.run_state,
         finished_at=batch.finished_at,
-        rules=[_rule_proposal_row(r, kept_rule_ids) for r in batch.rules],
-        dropped=[_rule_proposal_row(r, kept_rule_ids) for r in batch.dropped],
+        rules=[_rule_proposal_row(r) for r in batch.rules],
+        dropped=[_rule_proposal_row(r) for r in batch.dropped],
         aliases=[
             AliasProposalRow(
                 id=a.id,

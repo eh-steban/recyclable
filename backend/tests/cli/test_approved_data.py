@@ -27,10 +27,13 @@ from src.application.review_batch import ReviewBatch
 from src.cli import approved_data as cli
 from src.domain.ingestion.proposals import (
     AliasProposal,
+    AliasProposalState,
     BatchProposals,
     CatchAllProposal,
     IngestionBatch,
+    IngestionBatchId,
     RuleProposal,
+    RuleProposalState,
 )
 from src.domain.ingestion.registered_source import (
     RegisteredSource,
@@ -286,6 +289,53 @@ def test_a_load_into_an_empty_database_restores_the_approved_data(
         assert source is not None
         assert source.drop_off
     assert source.in_columns
+
+
+@pytest.mark.integration
+def test_a_turned_down_replacement_of_a_current_rule_still_loads(
+    approved: _Approved,
+    db_engine: Engine,
+    tmp_path: Path,
+    truncate_all: Callable[[], None],
+) -> None:
+    current = _current_rules(db_engine)
+    [rule] = [r for r in current if r.extraction_id is not None]
+    pop = AliasProposal(
+        "aluminum can", "pop can", "a pop can", AliasProposalState.APPROVED
+    )
+    later = IngestionBatch.start_from_source(
+        id=IngestionBatchId(uuid.uuid4()),
+        registered_source_id=approved.hand.registered.id,
+        model_id="claude-opus-5-5",
+        prompt_version="extract_rules_v2",
+        started_at=_AT,
+    ).finish(
+        BatchProposals(
+            rules=(
+                dataclasses.replace(
+                    approved.replacement,
+                    id=uuid.uuid4(),
+                    state=RuleProposalState.REJECTED,
+                    replaces_rule_id=rule.id,
+                ),
+            ),
+            aliases=(pop,),
+        ),
+        _AT,
+    )
+    with Session(db_engine) as session, session.begin():
+        PgIngestionRepo(session).save_batch(later)
+        PgMaterialRepo(session).save_alias(
+            MaterialAlias(rule.material_id, "pop can", proposal_id=pop.id)
+        )
+    out = tmp_path / "kb.json"
+    cli.export_approved(db_engine, out)
+    truncate_all()
+
+    cli.load_approved(db_engine, out)
+
+    assert [r.id for r in _current_rules(db_engine)] == [rule.id]
+    assert ("pop can", pop.id) in _aliases(db_engine)
 
 
 @pytest.mark.integration

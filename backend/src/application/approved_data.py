@@ -139,7 +139,6 @@ class ExportApprovedData:
             [s.jurisdiction_id for s in sources]
             + [s.jurisdiction_id for s in registered]
         )
-        kept = frozenset(r.id.value for r in rules)
         logger.info(
             "export_approved: rules=%d aliases=%d catch_alls=%d batches=%d"
             + " materials=%d",
@@ -153,7 +152,7 @@ class ExportApprovedData:
             places=[place_row(p) for p in places],
             sources=[source_row(s) for s in sources],
             registered_sources=[registered_source_row(s) for s in registered],
-            batches=[batch_row(b, kept) for b in batches],
+            batches=[batch_row(b) for b in batches],
             materials=[material_row(m) for m in materials],
             rules=[rule_row(r) for r in rules],
             aliases=[alias_row(a) for a in aliases],
