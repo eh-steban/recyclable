@@ -13,8 +13,7 @@ from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-# Far above any real call; a longer body reaches the tool, which checks the
-# token itself.
+# McpGate already refuses a body past its smaller cap.
 _MAX_READ: Final = 64 * 1024
 
 

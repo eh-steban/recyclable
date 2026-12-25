@@ -17,7 +17,7 @@ See `recycling-agent-experiment-spec.md` for the full strategy doc, and
 
 ```bash
 cp .env.example .env
-# edit .env -- ANTHROPIC_API_KEY is required
+# edit .env -- API keys are needed only to run ingestion
 docker compose up
 ```
 

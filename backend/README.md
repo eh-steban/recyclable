@@ -31,6 +31,8 @@ alembic downgrade base
 | --- | --- |
 | `DATABASE_URL` | Postgres connection string |
 | `ANTHROPIC_API_KEY` | Anthropic API key (ingestion only) |
+| `WEB_API_ENABLED` | `true` serves the frontend's routes and `/docs` |
+| `HOSTED_COPY` | Hosted server only, see `HOSTING.md` |
 | `LOG_LEVEL` | Log level |
 
 ## Approved data and seed datasets
@@ -39,7 +41,8 @@ Denver's rules come from ingestion: the owner approves a batch on the
 admin page, and `export-approved` writes what approval wrote to
 `approved/knowledge-base.json`, which is committed and never edited by
 hand. `load-approved` reads it into a fresh database and only inserts,
-so it never writes over approved data (D39).
+so it never writes over approved data (D39). The hosted copy uses
+`--replace` instead; [HOSTING.md](HOSTING.md) covers the launch.
 
 Seed datasets under `backend/seeds/<dataset>/` are synthetic test data:
 `test-fixture` and `verify-fixture` (a synthetic place on the

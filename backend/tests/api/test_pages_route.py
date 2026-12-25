@@ -19,7 +19,9 @@ from src.api.schemas.jurisdiction_page import (
     RuleWire,
 )
 from src.domain.retrieval.layered_answer import AnswerStatus, Layer
-from src.main import app
+from src.main import create_app
+
+app = create_app(admin_enabled=False)
 
 
 @final

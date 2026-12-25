@@ -25,15 +25,30 @@ logger = logging.getLogger(__name__)
 
 # The privacy promise to anonymous callers (AC-50).
 UNSERVED_RETENTION = timedelta(days=90)
+# Anonymous callers write this table, so it stops growing before it could
+# fill the database (about 50 MB).
+MAX_UNSERVED = 100_000
 
 
 class PgUnservedRequestRepo:
-    def __init__(self, session: Session, now: Callable[[], datetime]) -> None:
+    def __init__(
+        self,
+        session: Session,
+        now: Callable[[], datetime],
+        max_records: int = MAX_UNSERVED,
+    ) -> None:
         self._session: Session = session
+        self._max_records: int = max_records
         self._now: Callable[[], datetime] = now
 
     def record(self, request: UnservedRequest, /) -> None:
         self._purge()
+        stored = self._session.scalar(
+            select(func.count()).select_from(UnservedRequestORM)
+        )
+        if stored is not None and stored >= self._max_records:
+            logger.warning("unserved_request skipped: the log is full")
+            return
         _ = self._session.execute(
             insert(UnservedRequestORM).values(
                 item=request.item,

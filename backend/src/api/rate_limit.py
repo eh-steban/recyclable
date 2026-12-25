@@ -1,3 +1,4 @@
+import ipaddress
 import threading
 import time
 from collections import deque
@@ -69,5 +70,19 @@ def client_key(request: Request | None, client_ip_header: str) -> str:
     if client_ip_header:
         edge = request.headers.get(client_ip_header, "").strip()
         if edge:
-            return edge
-    return "" if request.client is None else request.client.host
+            return _network(edge)
+    return "" if request.client is None else _network(request.client.host)
+
+
+def _network(address: str) -> str:
+    """One home connection holds a whole IPv6 /64, so a window for each
+    address would be no limit."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if isinstance(ip, ipaddress.IPv4Address):
+        return address
+    if ip.ipv4_mapped is not None:
+        return str(ip.ipv4_mapped)
+    return str(ipaddress.ip_network((ip.packed, 64), strict=False))

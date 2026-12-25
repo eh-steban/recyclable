@@ -5,12 +5,18 @@ from collections.abc import Generator
 
 import pytest
 from sqlalchemy import Engine, create_engine, delete, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import QueuePool
 
 from src.api import deps
 from src.application.answer_cache import AnswerCache
+from src.config import settings
+from src.domain.retrieval.evaluated_answer import NoEvaluation
+from src.domain.retrieval.unserved_request import UnservedRequest
+from src.infra.db import session as db_session
 from src.infra.db.models.unserved_request import UnservedRequestORM
+from src.infra.db.repos.unserved_request_repo import PgUnservedRequestRepo
 
 
 @pytest.fixture()
@@ -39,7 +45,7 @@ def test_a_refused_lookup_is_committed_to_the_log(empty_log: Engine) -> None:
             )
         ).all()
     assert [tuple(row) for row in rows] == [
-        ("tinfoyl", "Austin", "unsupported_location")
+        ("tinfoyl", None, "unsupported_location")
     ]
 
 
@@ -64,3 +70,44 @@ def test_a_refused_lookup_is_logged_on_a_one_connection_pool(
     with Session(empty_log) as session:
         items = session.scalars(select(UnservedRequestORM.item)).all()
     assert items == ["tinfoyl"]
+
+
+@pytest.mark.integration
+def test_a_log_that_cannot_be_written_does_not_lose_the_answer(
+    empty_log: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _ = empty_log
+
+    def fail(_self: PgUnservedRequestRepo, _request: UnservedRequest) -> None:
+        raise OperationalError("insert", {}, Exception("disk full"))
+
+    monkeypatch.setattr(PgUnservedRequestRepo, "record", fail)
+
+    with deps.open_look_up_item(AnswerCache()) as look_up:
+        lookup = look_up.execute("tinfoyl", "Austin, TX")
+
+    assert isinstance(lookup.outcome, NoEvaluation)
+    assert "not recorded" in caplog.text
+
+
+@pytest.mark.integration
+def test_control_characters_are_read_as_spaces(empty_log: Engine) -> None:
+    with deps.open_look_up_item(AnswerCache()) as look_up:
+        _ = look_up.execute("tin\x00foyl\ud800", "Austin\x00, TX")
+
+    with Session(empty_log) as session:
+        items = session.scalars(select(UnservedRequestORM.item)).all()
+    assert items == ["tin foyl "]
+
+
+def test_the_engine_hides_what_a_failing_statement_was_given(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(db_session, "_engine", None)
+    monkeypatch.setattr(settings, "database_url", "postgresql+psycopg://x/x")
+
+    engine = db_session.get_engine()
+
+    assert engine.hide_parameters

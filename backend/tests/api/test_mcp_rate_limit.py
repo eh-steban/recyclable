@@ -183,6 +183,22 @@ def test_forwarded_for_is_never_read_in_place_of_the_edge_header() -> None:
     assert client_key(request, "X-Real-IP") == "10.1.2.3"
 
 
+@pytest.mark.parametrize(
+    ("address", "key"),
+    [
+        ("2001:db8:1:2:aaaa::1", "2001:db8:1:2::/64"),
+        ("2001:db8:1:2:bbbb::9", "2001:db8:1:2::/64"),
+        ("2001:db8:1:3::1", "2001:db8:1:3::/64"),
+        ("::ffff:203.0.113.7", "203.0.113.7"),
+        ("not an address", "not an address"),
+    ],
+)
+def test_one_ipv6_connection_is_one_caller(address: str, key: str) -> None:
+    request = _request({"X-Real-IP": address})
+
+    assert client_key(request, "X-Real-IP") == key
+
+
 def test_global_cap_rejects_new_callers_once_reached() -> None:
     limit = RateLimit(
         limit=2, window_seconds=60, clock=lambda: 0.0, global_limit=3

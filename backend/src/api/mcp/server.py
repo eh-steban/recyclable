@@ -21,6 +21,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from starlette.requests import Request
 
+from src.api.mcp.gate import MAX_BODY_BYTES
 from src.api.rate_limit import RateLimit, client_key
 from src.api.schemas.drop_off import SignInNeededWire
 from src.api.schemas.item_answer import (
@@ -99,6 +100,7 @@ def build_mcp_server(
         stateless_http=True,
         json_response=True,
         streamable_http_path=MCP_PATH,
+        max_request_body_size=MAX_BODY_BYTES,
         # Reached through other host names than localhost, so the SDK's
         # localhost-only host check would refuse real clients.
         transport_security=TransportSecuritySettings(

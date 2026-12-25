@@ -1997,7 +1997,7 @@ def test_location_outside_colorado_is_recorded_as_unsupported_location() -> (
     _ = world.look_up().execute("aluminum can", "1100 Congress Ave, Austin")
 
     assert world.unserved.records == _recorded(
-        "aluminum can", "Austin", UnservedReason.UNSUPPORTED_LOCATION
+        "aluminum can", None, UnservedReason.UNSUPPORTED_LOCATION
     )
 
 

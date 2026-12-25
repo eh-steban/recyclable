@@ -9,6 +9,7 @@ or noted as unrecognized (D28, D71, D72).
 import dataclasses
 import logging
 import time
+import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -207,6 +208,14 @@ class LayerReads:
         return sources
 
 
+def _printable(text: str) -> str:
+    """Control and unpaired surrogate characters as spaces: a NUL or a
+    surrogate cannot be stored in Postgres."""
+    return "".join(
+        " " if unicodedata.category(c) in ("Cc", "Cs") else c for c in text
+    )
+
+
 class LookUpItem:
     def __init__(  # one finder port per stored aggregate the answer reads
         self,
@@ -244,6 +253,7 @@ class LookUpItem:
         reads has changed (TR-20). A request it does not serve is recorded,
         cache hits included (D66)."""
         started = time.perf_counter()
+        item, location = _printable(item), _printable(location)
         # Read before the store, so an answer built from a later store is
         # tagged older and dropped by the next lookup.
         tag = CacheTag(

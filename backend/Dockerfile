@@ -60,7 +60,7 @@ COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 
-COPY --chown=appuser:appuser . .
+COPY . .
 
 USER appuser
 

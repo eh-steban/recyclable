@@ -5,12 +5,14 @@ an application or domain service wired with concrete infrastructure.
 Tests substitute fakes via `app.dependency_overrides`.
 """
 
+import logging
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from functools import cache
 
 from fastapi import Depends
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from src.application.answer_cache import AnswerCache
@@ -51,6 +53,9 @@ from src.infra.places.place_reviews import FilePlaceReviews
 # ---------------------------------------------------------------------------
 # Session
 # ---------------------------------------------------------------------------
+
+
+logger = logging.getLogger(__name__)
 
 
 def get_db() -> Generator[Session]:
@@ -96,10 +101,14 @@ def open_look_up_item(
             now=_now,
         )
     if record_unserved and pending.requests:
-        with Session(get_engine()) as log, log.begin():
-            repo = PgUnservedRequestRepo(log, now=_now)
-            for request in pending.requests:
-                repo.record(request)
+        try:
+            with Session(get_engine()) as log, log.begin():
+                repo = PgUnservedRequestRepo(log, now=_now)
+                for request in pending.requests:
+                    repo.record(request)
+        except SQLAlchemyError:
+            # The answer is ready; a failing log must not lose it.
+            logger.exception("unserved_request not recorded")
 
 
 class _PendingUnserved:

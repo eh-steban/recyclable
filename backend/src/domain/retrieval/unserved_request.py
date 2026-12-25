@@ -23,10 +23,8 @@ from src.domain.retrieval.layered_answer import (
     PlaceCandidates,
 )
 
-_ZIP = re.compile(r"\b(\d{5})\b")
+_ENDING_ZIP = re.compile(r"\s(\d{5})(?:-\d{4})?$")
 _WHOLE_ZIP = re.compile(r"(\d{5})(?:-\d{4})?")
-_STATE = re.compile(r"[A-Za-z]{2}|(?i:colorado)")
-_DIGIT = re.compile(r"\d")
 
 
 class UnservedReason(StrEnum):
@@ -87,29 +85,20 @@ def unserved_reason(
 
 def recorded_location(location: str, city: str | None) -> str | None:
     """TR-23: a five-digit ZIP alone when the location holds one; else the
-    resolved city's name, or the last comma-separated part with no digit
-    that is not a state, or nothing.
+    resolved city's name, or nothing. Text that names no known place may be
+    a street or a person (D105).
 
-    A number opening a comma-separated part is a house number unless it is
-    the whole part, so "14500 W Colfax Ave" never yields a ZIP."""
+    A number anywhere but the end of a comma-separated part may be a house
+    number, so "14500 W Colfax Ave" never yields a ZIP."""
     parts = [part.strip() for part in location.split(",")]
     for part in reversed(parts):
         whole = _WHOLE_ZIP.fullmatch(part)
         if whole is not None:
             return whole.group(1)
-        inner = [m for m in _ZIP.finditer(part) if m.start() > 0]
-        if inner:
-            return inner[-1].group(1)
-    if city is not None:
-        return city
-    return next(
-        (
-            p
-            for p in reversed(parts)
-            if p and not _DIGIT.search(p) and not _STATE.fullmatch(p)
-        ),
-        None,
-    )
+        ending = _ENDING_ZIP.search(part)
+        if ending is not None:
+            return ending.group(1)
+    return city
 
 
 @dataclass(frozen=True, slots=True)

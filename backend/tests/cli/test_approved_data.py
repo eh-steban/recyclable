@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from src.application.review_batch import ReviewBatch
 from src.cli import approved_data as cli
+from src.config import settings
 from src.domain.ingestion.proposals import (
     AliasProposal,
     AliasProposalState,
@@ -676,3 +677,195 @@ def test_a_borrowed_step_s_page_comes_back_from_the_file(
     assert loaded.step_sources == (borrowed,)
     with Session(db_engine) as session:
         assert PgSourceDocumentRepo(session).find_by_id(faq.id) is not None
+
+
+def _hosted(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "hosted_copy", True)
+    monkeypatch.setattr(settings, "admin_enabled", False)
+
+
+@pytest.mark.integration
+def test_a_replacing_load_drops_what_the_file_no_longer_holds(
+    approved: _Approved,
+    db_engine: Engine,
+    tmp_path: Path,
+    truncate_all: Callable[[], None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _hosted(monkeypatch)
+    first, second = tmp_path / "first.json", tmp_path / "second.json"
+    cli.export_approved(db_engine, first)
+    data = cast(dict[str, object], json.loads(first.read_text()))
+    [soda] = cast(list[dict[str, object]], data["aliases"])
+    data["aliases"] = []
+    _ = second.write_text(json.dumps(data))
+    truncate_all()
+    cli.load_main(["--file", str(first), "--replace"], engine=db_engine)
+    assert _aliases(db_engine) == {(soda["alias"], approved.soda.id)}
+    with Session(db_engine) as session, session.begin():
+        _ = session.execute(
+            text(
+                "insert into unserved_requests (item, reason, requested_at)"
+                + " values ('sofa', 'unknown_item', now())"
+            )
+        )
+
+    cli.load_main(["--file", str(second), "--replace"], engine=db_engine)
+
+    assert _aliases(db_engine) == set()
+    [rule] = _current_rules(db_engine)
+    assert rule.extraction_id == approved.replacement.id
+    with Session(db_engine) as session:
+        logged = session.execute(text("select item from unserved_requests"))
+        assert logged.scalars().all() == ["sofa"]
+
+
+@pytest.mark.integration
+def test_a_refused_file_leaves_the_replaced_data_in_place(
+    approved: _Approved,
+    db_engine: Engine,
+    tmp_path: Path,
+    truncate_all: Callable[[], None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _ = approved
+    _hosted(monkeypatch)
+    out = tmp_path / "kb.json"
+    cli.export_approved(db_engine, out)
+    truncate_all()
+    cli.load_main(["--file", str(out), "--replace"], engine=db_engine)
+    before = _counts(db_engine)
+
+    with pytest.raises(SystemExit):
+        cli.load_main(
+            ["--file", str(_broken(out, _drop_sources)), "--replace"],
+            engine=db_engine,
+        )
+
+    assert _counts(db_engine) == before
+
+
+@pytest.mark.integration
+def test_a_file_with_no_rules_never_replaces_the_data(
+    approved: _Approved,
+    db_engine: Engine,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _ = approved
+    _hosted(monkeypatch)
+    out = tmp_path / "kb.json"
+    cli.export_approved(db_engine, out)
+    before = _counts(db_engine)
+    empty = _broken(out, lambda data: data.update(rules=[]))
+
+    with pytest.raises(SystemExit):
+        cli.load_main(["--file", str(empty), "--replace"], engine=db_engine)
+
+    assert "no rules" in capsys.readouterr().err
+    assert _counts(db_engine) == before
+
+
+def test_a_replacing_load_with_no_file_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        cli.load_main(["--file", str(tmp_path / "none.json"), "--replace"])
+
+    assert "no approved-data file" in capsys.readouterr().err
+
+
+@pytest.mark.integration
+def test_a_replacing_load_is_refused_where_the_admin_pages_are_on(
+    approved: _Approved,
+    db_engine: Engine,
+    tmp_path: Path,
+    truncate_all: Callable[[], None],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _ = approved
+    out = tmp_path / "kb.json"
+    cli.export_approved(db_engine, out)
+    truncate_all()
+    _ = cli.load_approved(db_engine, out)
+    before = _counts(db_engine)
+    _hosted(monkeypatch)
+    monkeypatch.setattr(settings, "admin_enabled", True)
+
+    with pytest.raises(SystemExit):
+        cli.load_main(["--file", str(out), "--replace"], engine=db_engine)
+
+    assert "ADMIN_ENABLED" in capsys.readouterr().err
+    assert _counts(db_engine) == before
+
+
+@pytest.mark.integration
+def test_a_replacing_load_is_refused_where_rules_were_reviewed(
+    approved: _Approved,
+    db_engine: Engine,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _ = approved
+    _hosted(monkeypatch)
+    out = tmp_path / "kb.json"
+    cli.export_approved(db_engine, out)
+    before = _counts(db_engine)
+
+    with pytest.raises(SystemExit):
+        cli.load_main(["--file", str(out), "--replace"], engine=db_engine)
+
+    assert "reviewed" in capsys.readouterr().err
+    assert _counts(db_engine) == before
+
+
+@pytest.mark.integration
+def test_a_replacing_load_needs_the_database_marked_as_a_copy(
+    approved: _Approved,
+    db_engine: Engine,
+    tmp_path: Path,
+    truncate_all: Callable[[], None],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _ = approved
+    out = tmp_path / "kb.json"
+    cli.export_approved(db_engine, out)
+    truncate_all()
+    _ = cli.load_approved(db_engine, out)
+    before = _counts(db_engine)
+    _hosted(monkeypatch)
+    monkeypatch.setattr(settings, "hosted_copy", False)
+
+    with pytest.raises(SystemExit):
+        cli.load_main(["--file", str(out), "--replace"], engine=db_engine)
+
+    assert "HOSTED_COPY" in capsys.readouterr().err
+    assert _counts(db_engine) == before
+
+
+@pytest.mark.integration
+def test_a_replacing_load_is_refused_where_a_rule_was_retired(
+    approved: _Approved,
+    db_engine: Engine,
+    tmp_path: Path,
+    truncate_all: Callable[[], None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _ = approved
+    _hosted(monkeypatch)
+    out = tmp_path / "kb.json"
+    cli.export_approved(db_engine, out)
+    truncate_all()
+    _ = cli.load_approved(db_engine, out)
+    with Session(db_engine) as session, session.begin():
+        _ = session.execute(text("update rules set retired_at = now()"))
+    before = _counts(db_engine)
+
+    with pytest.raises(SystemExit):
+        cli.load_main(["--file", str(out), "--replace"], engine=db_engine)
+
+    assert _counts(db_engine) == before

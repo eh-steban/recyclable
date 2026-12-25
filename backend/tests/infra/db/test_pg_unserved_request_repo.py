@@ -127,3 +127,13 @@ def test_ranked_counts_items_and_places_most_requested_first(
 
     assert ranked.items == (("bubble mailer", 3), ("tinfoyl", 1))
     assert ranked.places == (("80202", 1), ("Boulder", 1), ("Denver", 1))
+
+
+@pytest.mark.integration
+def test_a_full_log_takes_no_more_records(db_session: Session) -> None:
+    repo = PgUnservedRequestRepo(db_session, now=lambda: _AT, max_records=2)
+
+    for item in ("tinfoyl", "bubble mailer", "mystery"):
+        repo.record(_request(item))
+
+    assert _stored(db_session) == 2

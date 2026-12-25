@@ -25,7 +25,10 @@ def reviews(tmp_path: Path) -> FilePlaceReviews:
 
 
 @pytest.fixture
-def client(reviews: FilePlaceReviews) -> Generator[TestClient]:
+def client(
+    reviews: FilePlaceReviews, monkeypatch: pytest.MonkeyPatch
+) -> Generator[TestClient]:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://x/x")
     app = create_app(admin_enabled=True)
     app.dependency_overrides[get_review_places] = lambda: ReviewPlaces(
         load_sites, reviews

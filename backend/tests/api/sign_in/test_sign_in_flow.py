@@ -293,7 +293,7 @@ def _content_of(reply: httpx.Response) -> dict[str, object]:
     return cast(dict[str, object], body["result"]["structuredContent"])
 
 
-async def test_a_call_too_big_for_the_gate_still_needs_a_sign_in() -> None:
+async def test_a_call_too_big_to_be_real_is_refused_unread() -> None:
     call = json.dumps(_call("find_drop_off", item="couch")).encode()
 
     async def body() -> AsyncGenerator[bytes]:
@@ -309,7 +309,7 @@ async def test_a_call_too_big_for_the_gate_still_needs_a_sign_in() -> None:
             content=body(),
         )
 
-    assert _content_of(reply)["error"] == "sign_in_needed"
+    assert reply.status_code == 413
 
 
 async def test_an_overlong_item_is_refused() -> None:

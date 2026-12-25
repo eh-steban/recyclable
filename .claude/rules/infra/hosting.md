@@ -22,6 +22,9 @@ Vercel, Railway, or CI config.
 - **Database:** Neon Postgres (serverless, branching for evals). Only the
   backend connects.
 
+For now only the MCP server is hosted: no frontend, no worker, no admin
+pages. `backend/HOSTING.md` has the settings and the steps.
+
 Local Docker Compose is a dev-parity shape, not the deployment topology.
 The `frontend/Dockerfile` exists for parity testing; Vercel builds Next.js
 itself.

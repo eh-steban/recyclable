@@ -60,8 +60,8 @@ keeps its data under `/var/lib/postgresql/18/docker`. The pre-18
 ### Environment
 
 Read from `.env` at repo root (gitignored). Template in `.env.example`.
-`ANTHROPIC_API_KEY` is **required** -- compose will fail loudly if missing
-rather than starting silently broken.
+`ANTHROPIC_API_KEY` is optional: only the ingestion commands use it, and each
+checks it itself.
 
 ## Networking
 
