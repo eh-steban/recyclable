@@ -316,6 +316,7 @@ class LookUpItem:
             )
         if all(isinstance(m.match, Uncertain) for m in matches):
             return _not_found(item, matches)
+        matches = self._less_a_silent_city(matches)
         settled = [self._by_its_own_line(item, m) for m in matches]
         if any(isinstance(m.match, Ambiguous) for m in settled):
             # The candidates are kinds, so each keeps its own line.
@@ -325,6 +326,38 @@ class LookUpItem:
             ]
         matches = settled
         return _Reader(self, item, place, local, state, matches).read()
+
+    def _less_a_silent_city(
+        self, matches: list[_LayerMatch]
+    ) -> list[_LayerMatch]:
+        """The matches less the city's, when it knows only several
+        materials that are each words of an item the state names, and takes
+        each of them at the curb: "cardboard" and "carton" say nothing of a
+        cardboard egg carton (D50, D99)."""
+        by_layer = {m.layer: m for m in matches}
+        city, state = by_layer.get(Layer.LOCAL), by_layer.get(Layer.STATE)
+        if (
+            city is None
+            or state is None
+            or not isinstance(city.match, Ambiguous)
+            or city.match.named is not None
+            or not isinstance(state.match, Resolved)
+        ):
+            return matches
+        rules = [
+            rule
+            for material in city.match.candidates
+            for rule in self.rules_on(city.place, material)
+        ]
+        said = {word for r in rules for word in words_of(r.source_quote)}
+        left = set(city.match.leftover) - QUALIFIER_STOPWORDS - said
+        if not left - set(state.match.leftover) or any(
+            r.accepted_status is AcceptedStatus.REJECTED
+            or r.disposition is not Disposition.CURBSIDE_RECYCLE
+            for r in rules
+        ):
+            return matches
+        return [state]
 
     def _by_its_own_line(self, item: str, matched: _LayerMatch) -> _LayerMatch:
         """A class the place has a plain rule on is read as itself, not

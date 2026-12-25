@@ -421,6 +421,19 @@ def test_misspelling_resolves_to_its_material() -> None:
     assert result == Resolved(material=can)
 
 
+def test_a_question_word_is_no_misspelling_of_an_item() -> None:
+    can = _mat(_MAT_A_ID, "steel can")
+    svc = _words_service(
+        rows=[(_MAT_A_ID, 0.8)],
+        materials=[can],
+        aliases=(MaterialAlias(_MAT_A_ID, "tin can"),),
+    )
+
+    result = svc.normalize("can this go in the garbage can", _PLACE)
+
+    assert result == Uncertain(closest=(can,))
+
+
 def test_alias_on_parent_returns_children_as_candidates() -> None:
     parent = _mat(_MAT_A_ID, "paper container")
     pizza = dataclasses.replace(
@@ -539,14 +552,12 @@ _HOUSEHOLD = (
 @pytest.mark.parametrize(
     ("query", "closest"),
     [
-        ("straw", {"plastic straw", "metal straw"}),
-        ("straws", {"plastic straw", "metal straw"}),
         ("paper straw", {"plastic straw", "metal straw"}),
         # "Book" is in it too, but a phone book is the nearer item.
         ("phone book", {"paper phone book", "book"}),
     ],
 )
-def test_a_form_alone_offers_its_materials_and_never_picks_one(
+def test_a_form_of_another_substance_is_only_the_closest(
     query: str, closest: set[str]
 ) -> None:
     svc = _words_service(rows=[], materials=_placed(*_HOUSEHOLD))
@@ -1232,3 +1243,111 @@ def test_a_strong_likeness_beats_a_weak_one_that_leaves_words() -> None:
     )
 
     assert svc.normalize("alumnium canm", _PLACE) == Resolved(can)
+
+
+@pytest.mark.parametrize("query", ["straw", "old straws"])
+def test_a_bare_straw_is_never_one_kind(query: str) -> None:
+    svc = _words_service(rows=[], materials=_placed(*_HOUSEHOLD))
+
+    result = svc.normalize(query, _PLACE)
+
+    assert isinstance(result, Ambiguous)
+    assert {m.canonical_name for m in result.candidates} == {
+        "plastic straw",
+        "metal straw",
+    }
+
+
+def test_a_plural_can_is_an_item_wherever_it_stands() -> None:
+    svc = _words_service(
+        rows=[], materials=_placed("aluminum can", "steel can")
+    )
+
+    assert isinstance(svc.normalize("are cans recyclable", _PLACE), Ambiguous)
+
+
+@pytest.mark.parametrize("query", ["cup", "cups", "can I recycle a cup"])
+def test_a_bare_sort_of_item_offers_its_kinds(query: str) -> None:
+    plastic, coffee, jar = _placed(
+        "plastic cup", "paper coffee cup", "glass jar"
+    )
+    svc = _words_service(rows=[], materials=[coffee, jar, plastic])
+
+    result = svc.normalize(query, _PLACE)
+
+    assert isinstance(result, Ambiguous)
+    assert result.candidates == (plastic, coffee)
+
+
+def test_a_bare_sort_known_in_one_substance_offers_nothing() -> None:
+    svc = _words_service(
+        rows=[], materials=_placed("aluminum pie tray", "aluminum foil tray")
+    )
+
+    assert isinstance(svc.normalize("tray", _PLACE), Uncertain)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "world cup",
+        "plastic can",
+        "compostable cup",
+        "can i recycle this",
+        "what can i recycle",
+        "trash can",
+        "can this go in the garbage can",
+        "compost cups",
+    ],
+)
+def test_a_sort_of_item_not_said_alone_offers_nothing(query: str) -> None:
+    svc = _words_service(
+        rows=[],
+        materials=_placed(
+            "plastic cup", "paper coffee cup", "aluminum can", "steel can"
+        ),
+    )
+
+    assert isinstance(svc.normalize(query, _PLACE), Uncertain)
+
+
+@pytest.mark.parametrize(
+    ("query", "name"),
+    [
+        ("paper towls", "paper towel"),
+        ("coffe cup", "paper coffee cup"),
+        ("can i recycle paper towls", "paper towel"),
+    ],
+)
+def test_a_dropped_letter_still_finds_the_longer_name(
+    query: str, name: str
+) -> None:
+    materials = _placed("paper", "paper towel", "paper coffee cup")
+    svc = _words_service(rows=[], materials=materials)
+
+    result = svc.normalize(query, _PLACE)
+
+    assert isinstance(result, Resolved)
+    assert result.material.canonical_name == name
+
+
+@pytest.mark.parametrize(
+    "query", ["plastic tube", "metal cane", "meal can", "candy rapper"]
+)
+def test_another_word_is_not_a_misspelling(query: str) -> None:
+    svc = _words_service(
+        rows=[],
+        materials=_placed("plastic tub", "metal can", "candy wrapper"),
+    )
+
+    assert not isinstance(svc.normalize(query, _PLACE), Resolved)
+
+
+def test_a_word_the_place_knows_is_not_respelled() -> None:
+    svc = _words_service(
+        rows=[], materials=_placed("plastic tablet case", "wooden table")
+    )
+
+    result = svc.normalize("plastic table case", _PLACE)
+
+    assert not isinstance(result, Resolved)

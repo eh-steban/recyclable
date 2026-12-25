@@ -37,7 +37,9 @@ CASE_TYPES = frozenset(
         "outside_colorado",
     }
 )
-GOLD_STATUSES = frozenset({"accepted", "rejected", "conditional", "conflicted"})
+# Statuses no layer decides: the layers contradict, or the city is silent (D50).
+UNDECIDED_STATUSES = frozenset({"conflicted", "not_confirmed"})
+GOLD_STATUSES = UNDECIDED_STATUSES | {"accepted", "rejected", "conditional"}
 LAYER_STATUSES = frozenset({"accepted", "rejected", "conditional"})
 LAYERS = frozenset({"state", "local", "provider"})
 DATE_LABELS = frozenset({"effective", "verified_on"})
@@ -358,24 +360,25 @@ def _action_violations(qid: str, action: GoldAction) -> list[str]:
 
 def _answer_violations(qid: str, answer: GoldAnswer) -> list[str]:
     violations: list[str] = []
-    conflicted = answer.accepted_status == "conflicted"
-    if answer.accepted_status not in GOLD_STATUSES:
+    status = answer.accepted_status
+    undecided = status in UNDECIDED_STATUSES
+    if status not in GOLD_STATUSES:
         violations.append(f"{qid}: no valid accepted status")
     if not answer.layers:
         violations.append(f"{qid}: lists no layer")
-    if conflicted:
+    if undecided:
         if answer.deciding_layer is not None:
-            violations.append(f"{qid}: conflicted, yet has a deciding layer")
+            violations.append(f"{qid}: {status}, yet has a deciding layer")
         if answer.action is not None:
-            violations.append(f"{qid}: a conflicted answer has an action")
+            violations.append(f"{qid}: a {status} answer has an action")
     elif answer.deciding_layer not in {layer.layer for layer in answer.layers}:
         violations.append(
             f"{qid}: deciding layer {answer.deciding_layer!r}"
             + " is not one of its layers"
         )
     for layer in answer.layers:
-        violations.extend(_layer_violations(qid, layer, conflicted))
-    if answer.action is not None and not conflicted:
+        violations.extend(_layer_violations(qid, layer, status == "conflicted"))
+    if answer.action is not None and not undecided:
         violations.extend(_action_violations(qid, answer.action))
     return violations
 

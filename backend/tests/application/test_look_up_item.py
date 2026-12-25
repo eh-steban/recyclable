@@ -318,6 +318,81 @@ def test_item_only_the_state_matches_is_not_confirmed() -> None:
     assert any(n.url == "https://denvergov.org/311" for n in answer.notes)
 
 
+def _egg_carton_world() -> _World:
+    world = _world()
+    pulp = world.material("pulp", "molded pulp", "cardboard egg carton")
+    cardboard = world.material("cardboard", "cardboard")
+    carton = world.material("carton", "carton")
+    _ = world.denver_rule(cardboard, AcceptedStatus.ACCEPTED, "Cardboard")
+    _ = world.denver_rule(carton, AcceptedStatus.ACCEPTED, "Milk cartons")
+    _ = world.state_rule(pulp, AcceptedStatus.ACCEPTED, "Molded pulp")
+    return world
+
+
+@pytest.mark.parametrize(
+    "item", ["cardboard egg carton", "old cardboard egg cartons"]
+)
+def test_an_item_the_city_has_only_words_of_is_not_confirmed(
+    item: str,
+) -> None:
+    world = _egg_carton_world()
+
+    answer = _answer(world.look_up().execute(item, "Denver"))
+
+    assert answer.status is AnswerStatus.NOT_CONFIRMED
+    assert [s.quote for s in answer.layers] == ["Molded pulp"]
+
+
+@pytest.mark.parametrize(
+    ("alias", "item"),
+    [
+        # The city's words leave only "blue", which the state leaves too.
+        ("cardboard carton", "blue cardboard carton"),
+        # The city's own line says "milk".
+        ("cardboard milk carton", "cardboard milk carton"),
+    ],
+)
+def test_a_city_whose_words_cover_the_item_is_not_silent(
+    alias: str, item: str
+) -> None:
+    world = _egg_carton_world()
+    other = world.material("other", "coated board", alias)
+    _ = world.state_rule(other, AcceptedStatus.ACCEPTED, "Coated board")
+
+    result = world.look_up().execute(item, "Denver")
+
+    assert isinstance(result.outcome, Candidates)
+
+
+def test_a_city_that_sends_a_word_of_the_item_elsewhere_is_not_silent() -> None:
+    world = _egg_carton_world()
+    for name in ("battery", "lithium"):
+        _ = world.denver_rule(
+            world.material(name, name),
+            AcceptedStatus.ACCEPTED,
+            f"Take {name} to the drop-off",
+            Disposition.HAZARDOUS_WASTE,
+        )
+    phone = world.material("phone", "phone part", "lithium phone battery")
+    _ = world.state_rule(phone, AcceptedStatus.ACCEPTED, "Phone parts")
+
+    result = world.look_up().execute("lithium phone battery", "Denver")
+
+    assert isinstance(result.outcome, Candidates)
+
+
+def test_a_city_that_refuses_a_word_of_the_item_is_not_silent() -> None:
+    world = _egg_carton_world()
+    foam = world.material("foam", "styrofoam")
+    _ = world.denver_rule(foam, AcceptedStatus.REJECTED, "No styrofoam")
+    egg = world.material("ps", "expanded foam", "styrofoam egg carton")
+    _ = world.state_rule(egg, AcceptedStatus.ACCEPTED, "Expanded foam")
+
+    result = world.look_up().execute("styrofoam egg carton", "Denver")
+
+    assert isinstance(result.outcome, Candidates)
+
+
 def test_catch_all_line_travels_on_a_not_confirmed_answer() -> None:
     world = _world()
     tub = world.material("pp-rigid", "Polypropylene rigid", "yogurt tub")

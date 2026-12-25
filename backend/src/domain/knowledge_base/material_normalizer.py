@@ -5,9 +5,10 @@ same module to keep the dependency direction acyclic (retrieval/ imports
 from knowledge_base/ but not the reverse).
 
 No model reads the text (D14): a name or alias the text contains
-matches first, then trigram similarity. A material whose form alone the
-text holds ("straw" for a paper straw) is only ever offered as closest:
-the form does not say what the item is made of (D62).
+matches first, then trigram similarity. A form does not say what the
+item is made of, so it never picks one material: said alone ("straw"),
+it is Ambiguous when the place knows it in several substances (D100);
+otherwise the materials of that form are only offered as closest.
 """
 
 import itertools
@@ -105,8 +106,15 @@ class MaterialNormalizerService:
         place's materials are matched (D56)."""
         logger.debug("MaterialNormalizer.normalize: query=%r", query_text)
         materials = self._material_lookup.find_on_place(place)
-        words = _paper_if_a_coffee_cup(words_of(query_text))
-        length, result = self._contained(words, materials)
+        aliases = self._material_lookup.find_aliases_of(
+            [m.id for m in materials]
+        )
+        words = _paper_if_a_coffee_cup(
+            _with_dropped_letters(words_of(query_text), materials, aliases)
+        )
+        length, result = _contained(words, materials, aliases)
+        if result is None and (kinds := _bare_sort(words, materials)):
+            return kinds
         substance = isinstance(result, Resolved) and _is_substance(
             _matched_name(result)
         )
@@ -146,51 +154,6 @@ class MaterialNormalizerService:
             result = Uncertain(closest=_closest(shreds, (result.material,)))
         logger.debug("MaterialNormalizer result=%s", type(result).__name__)
         return result
-
-    def _contained(
-        self, words: tuple[str, ...], materials: Sequence[Material]
-    ) -> tuple[int, NormalizationResult | None]:
-        """The materials whose name or alias the words hold, the longest
-        name winning, and its length; None when the words hold none."""
-        by_id = {m.id: m for m in materials}
-        names: list[tuple[Material, MaterialAlias | None, tuple[str, ...]]] = [
-            (m, None, words_of(m.canonical_name)) for m in materials
-        ]
-        names += [
-            (m, None, short)
-            for m in materials
-            if (short := _short_name(m.canonical_name)) is not None
-        ]
-        # "Magazine" is the whole name of a paper magazine (D63).
-        names += [
-            (m, None, words_of(m.form))
-            for m in materials
-            if m.form is not None
-            and m.form in ALWAYS_MADE_OF
-            and _ends_an_item(words, words_of(m.form))
-        ]
-        names += [
-            (by_id[a.material_id], a, words_of(a.alias))
-            for a in self._material_lookup.find_aliases_of(list(by_id))
-            if a.material_id in by_id
-        ]
-        longest = 0
-        found: dict[MaterialId, tuple[int, Resolved]] = {}
-        for material, alias, name in names:
-            start = _span(words, name)
-            if start is None or len(name) < longest:
-                continue
-            if len(name) > longest:
-                longest, found = len(name), {}
-            leftover = words[:start] + words[start + len(name) :]
-            _ = found.setdefault(
-                material.id, (start, Resolved(material, alias, leftover))
-            )
-        if not found:
-            return 0, None
-        return longest, _one_or_several(
-            _most_telling(tuple(found.values()), words)
-        )
 
     def _similar(
         self,
@@ -303,7 +266,7 @@ class MaterialNormalizerService:
         scored = [
             (alias, uncovered_words(words, [name]), words_of(name))
             for alias, name in names
-            if not uncovered_words(words_of(name), words)
+            if not uncovered_words(words_of(name), _may_spell(words, name))
         ]
         if not scored:
             return None
@@ -317,6 +280,131 @@ class MaterialNormalizerService:
             ),
         )
         return Resolved(material, alias, leftover)
+
+
+def _may_spell(words: tuple[str, ...], name: str) -> tuple[str, ...]:
+    """The words that may misspell the name's: the "in" of "in the garbage
+    can" is no "tin"."""
+    return tuple(w for w in words if w not in _BEFORE_IT or w in words_of(name))
+
+
+def _contained(
+    words: tuple[str, ...],
+    materials: Sequence[Material],
+    aliases: Sequence[MaterialAlias],
+) -> tuple[int, NormalizationResult | None]:
+    """The materials whose name or alias the words hold, the longest
+    name winning, and its length; None when the words hold none."""
+    by_id = {m.id: m for m in materials}
+    names: list[tuple[Material, MaterialAlias | None, tuple[str, ...]]] = [
+        (m, None, words_of(m.canonical_name)) for m in materials
+    ]
+    names += [
+        (m, None, short)
+        for m in materials
+        if (short := _short_name(m.canonical_name)) is not None
+    ]
+    # "Magazine" is the whole name of a paper magazine (D63).
+    names += [
+        (m, None, words_of(m.form))
+        for m in materials
+        if m.form is not None
+        and m.form in ALWAYS_MADE_OF
+        and _ends_an_item(words, words_of(m.form))
+    ]
+    names += [
+        (by_id[a.material_id], a, words_of(a.alias))
+        for a in aliases
+        if a.material_id in by_id
+    ]
+    longest = 0
+    found: dict[MaterialId, tuple[int, Resolved]] = {}
+    for material, alias, name in names:
+        start = _span(words, name)
+        if start is None or len(name) < longest:
+            continue
+        if len(name) > longest:
+            longest, found = len(name), {}
+        leftover = words[:start] + words[start + len(name) :]
+        _ = found.setdefault(
+            material.id, (start, Resolved(material, alias, leftover))
+        )
+    if not found:
+        return 0, None
+    return longest, _one_or_several(_most_telling(tuple(found.values()), words))
+
+
+def _with_dropped_letters(
+    words: tuple[str, ...],
+    materials: Sequence[Material],
+    aliases: Sequence[MaterialAlias],
+) -> tuple[str, ...]:
+    """The words with a dropped letter put back, where that spells a
+    stored name of several words: "paper towls" is a paper towel, not
+    paper."""
+    names = [words_of(m.canonical_name) for m in materials]
+    names += [words_of(a.alias) for a in aliases]
+    names += [_COFFEE_CUP]
+    known = {singular(w) for name in names for w in name}
+    for at, word in enumerate(words):
+        if len(word) < _MIN_MISSPELLED or singular(word) in known:
+            continue
+        for name in names:
+            for i, meant in enumerate(name):
+                start = at - i
+                if start < 0 or not _drops_a_letter(word, meant):
+                    continue
+                said = (*words[:at], meant, *words[at + 1 :])
+                if len(name) > 1 and _span(said[start:], name) == 0:
+                    return said
+    return words
+
+
+# Shorter words are too often another word: a "meal can" is no metal can.
+_MIN_MISSPELLED = 5
+
+
+def _drops_a_letter(word: str, meant: str) -> bool:
+    """Whether the word is the other less one letter, not its first. A letter
+    too many is not read this way: a "tube" is no tub."""
+    word, meant = singular(word), singular(meant)
+    return len(word) + 1 == len(meant) and any(
+        meant[:i] + meant[i + 1 :] == word for i in range(1, len(meant))
+    )
+
+
+def _bare_sort(
+    words: tuple[str, ...], materials: Sequence[Material]
+) -> Ambiguous | None:
+    """What a sort of item said alone may be, the plainest names first: a
+    "cup" is a plastic cup or a paper coffee cup (D13)."""
+    said = {singular(w) for w in words if is_item_word(singular(w))}
+    if words[-1:] != ("can",) and "cans" not in words:
+        # "Can I recycle this" names no can.
+        said -= {"can"}
+    at = [i for i, w in enumerate(words) if singular(w) in said]
+    if (
+        len(said) != 1
+        or not (_BEFORE_IT - {"plastic"}).issuperset(words[: at[0]])
+        or not (_AFTER_AN_ITEM - {"compostable"}).issuperset(
+            w for w in words[at[0] :] if singular(w) not in said
+        )
+    ):
+        return None
+    rest = tuple(w for w in words if singular(w) not in said)
+    names = {m.id: words_of(m.canonical_name) for m in materials}
+    kinds = sorted(
+        (
+            m
+            for m in materials
+            if len(names[m.id]) > 1 and singular(names[m.id][-1]) in said
+        ),
+        key=lambda m: len(names[m.id]),
+    )
+    # A place that lists only aluminum trays says nothing of a plastic one.
+    if len({substance_of(m) for m in kinds}) == 1 or not kinds:
+        return None
+    return Ambiguous(tuple(kinds[:AMBIGUOUS_CAP]), rest)
 
 
 def _span(words: tuple[str, ...], name: tuple[str, ...]) -> int | None:

@@ -2,8 +2,7 @@
 
 The response is validated against the wire models first. A `candidates`
 or `place_candidates` response picks no answer, so it maps to None and
-scores wrong (TR-06). `not_confirmed` is no gold status: it scores
-wrong and counts as no answer, never as a refusal.
+scores wrong (TR-06).
 """
 
 from collections.abc import Mapping

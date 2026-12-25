@@ -13,6 +13,7 @@ from datetime import date
 from tests.regression.gold_set import (
     DISPOSITION_STEMS,
     GOLD_STATUSES,
+    UNDECIDED_STATUSES,
     GoldAction,
     GoldAnswer,
     GoldQuestion,
@@ -29,6 +30,7 @@ CONFUSION_GOLD_STATUSES = (
     "rejected",
     "conditional",
     "conflicted",
+    "not_confirmed",
     "refusal",
 )
 CONFUSION_SYSTEM_STATUSES = (
@@ -36,6 +38,7 @@ CONFUSION_SYSTEM_STATUSES = (
     "rejected",
     "conditional",
     "conflicted",
+    "not_confirmed",
     "refused",
     "no answer",
 )
@@ -145,9 +148,10 @@ def is_correct(question: GoldQuestion, answer: SystemAnswer | None) -> bool:
         return question.refusal and answer.refused
     if answer.refused:
         return False
-    if gold.accepted_status == "conflicted":
-        return answer.accepted_status == "conflicted" and _states_every_source(
-            gold, answer
+    if gold.accepted_status in UNDECIDED_STATUSES:
+        return (
+            answer.accepted_status == gold.accepted_status
+            and _states_every_source(gold, answer)
         )
     action_ok = gold.action is None or action_matches(gold.action, answer)
     return (
@@ -391,13 +395,13 @@ def _confusion_lines(confusion: Mapping[tuple[str, str], int]) -> list[str]:
     width = max(len(s) for s in CONFUSION_SYSTEM_STATUSES)
     header = "".join(f"{s:>{width + 2}}" for s in CONFUSION_SYSTEM_STATUSES)
     lines = ["Status confusion (gold rows, system columns):"]
-    lines.append(f"  {'':<12}{header}")
+    lines.append(f"  {'':<14}{header}")
     for gold in CONFUSION_GOLD_STATUSES:
         cells = "".join(
             f"{confusion.get((gold, system), 0):>{width + 2}}"
             for system in CONFUSION_SYSTEM_STATUSES
         )
-        lines.append(f"  {gold:<12}{cells}")
+        lines.append(f"  {gold:<14}{cells}")
     return lines
 
 
