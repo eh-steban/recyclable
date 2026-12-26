@@ -66,6 +66,19 @@ from tests.utils.fakes.source_repo import MemSourceRepo
 _PAGE = "https://www.denvergov.org/accepted"
 _AT = datetime(2026, 12, 13, 9, 0, tzinfo=UTC)
 _CATCH_ALL = "If an item is not listed, do not put it in the recycling."
+_TEXT = "\n".join(
+    (
+        "Aluminum cans",
+        "Cartons",
+        "Glass bottles",
+        "Glass jars",
+        "Paints",
+        "Plastic buckets",
+        "Steel cans",
+        "All items should be empty.",
+        _CATCH_ALL,
+    )
+)
 
 
 @dataclass
@@ -127,7 +140,9 @@ def _review() -> _Review:
     ingestion = MemIngestionRepo()
     ingestion.save_registered_source(registered)
     sources = MemSourceRepo()
-    document = make_source_document(jurisdiction_id=denver.id, url=_PAGE)
+    document = make_source_document(
+        jurisdiction_id=denver.id, url=_PAGE, source_text=_TEXT
+    )
     sources.save(document)
     materials = MemMaterialRepo()
     aluminum = make_material(
@@ -771,7 +786,7 @@ def test_a_borrowed_step_keeps_its_page_on_the_approved_rule() -> None:
     glass = dataclasses.replace(
         _rule("glass jar"),
         steps=(
-            ProposedStep("Rinse", "Rinse."),
+            ProposedStep("Empty", "All items should be empty."),
             ProposedStep(said, said, source_url=faq.url),
         ),
     )
@@ -779,7 +794,7 @@ def test_a_borrowed_step_keeps_its_page_on_the_approved_rule() -> None:
     _ = review.use_case().approve(review.store(BatchProposals((glass,))).id)
 
     [live] = review.current(review.material_named("glass jar"))
-    assert live.preparation_steps == ("Rinse.", said)
+    assert live.preparation_steps == ("All items should be empty.", said)
     assert live.step_sources == (StepSource(said, faq.id),)
 
 
@@ -816,3 +831,50 @@ def test_a_step_its_page_no_longer_says_refuses_the_approval() -> None:
 
     with pytest.raises(ApprovalConflictError, match="no longer says"):
         _ = review.use_case().approve(batch.id)
+
+
+@pytest.mark.parametrize(
+    "proposals",
+    [
+        BatchProposals((_rule("steel can"),)),
+        BatchProposals(
+            (
+                dataclasses.replace(
+                    _rule("carton"),
+                    steps=(ProposedStep("Rinse", quote="Rinse it."),),
+                ),
+            )
+        ),
+        BatchProposals(
+            catch_alls=(CatchAllProposal("unlisted", quote=_CATCH_ALL),)
+        ),
+    ],
+    ids=["rule", "step", "catch-all"],
+)
+def test_a_page_read_again_that_no_longer_says_it_refuses_the_approval(
+    proposals: BatchProposals,
+) -> None:
+    review = _review()
+    batch = review.store(proposals)
+    review.sources.save(
+        dataclasses.replace(review.document, source_text="Cartons")
+    )
+
+    with pytest.raises(ApprovalConflictError, match="no longer says"):
+        _ = review.use_case().approve(batch.id)
+
+    _assert_nothing_written(review, batch)
+
+
+def test_a_rule_the_page_no_longer_says_is_not_approved_alone() -> None:
+    review = _review()
+    steel = _rule("steel can")
+    batch = review.store(BatchProposals((steel, _rule("carton"))))
+    review.sources.save(
+        dataclasses.replace(review.document, source_text="Cartons")
+    )
+
+    with pytest.raises(ApprovalConflictError, match="no longer says"):
+        _ = review.use_case().approve_rule(batch.id, steel.id)
+
+    _assert_nothing_written(review, batch)

@@ -145,7 +145,13 @@ export function RuleItem({
           {rule.steps.map((step, i) => (
             <li key={i}>
               {step.statedSupport}
-              {step.quote && <q className="ml-1 text-gray-600">{step.quote}</q>}
+              {step.quote ? (
+                <q className="ml-1 text-gray-600">{step.quote}</q>
+              ) : (
+                <strong className="ml-1 text-red-700">
+                  not found on the page
+                </strong>
+              )}
               {step.sourceUrl && (
                 <span className="ml-1 text-gray-600">
                   (from another page:{" "}

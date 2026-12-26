@@ -1,5 +1,5 @@
-"""The owner's reviews of the drop-off list, in a file checked in beside it
-(D85), so the reviews reach the served app, which has no admin page."""
+"""The owner's reviews of the drop-off list, in a private file beside it
+(D85, D108)."""
 
 import json
 import os
@@ -13,8 +13,9 @@ from src.domain.drop_off.review import PlaceReview, PlaceVerdict, as_reviewed
 from src.domain.drop_off.site import SiteDirectory
 from src.infra.places.census_places import PlacesFileError
 from src.infra.places.drop_off_sites import load_sites
+from src.infra.places.private_files import PRIVATE_DIR
 
-DROP_OFF_REVIEWS = Path(__file__).with_name("drop_off_reviews.json")
+DROP_OFF_REVIEWS = PRIVATE_DIR / "places" / "drop_off_reviews.json"
 
 
 class _Review(BaseModel):
@@ -64,5 +65,5 @@ class FilePlaceReviews:
 
 
 def load_reviewed_sites(path: Path = DROP_OFF_REVIEWS) -> SiteDirectory:
-    """The checked-in sites as people are answered from them."""
+    """The listed sites as people are answered from them."""
     return as_reviewed(load_sites(), FilePlaceReviews(path).all())

@@ -25,11 +25,13 @@ from src.api.deps import get_read_batches, get_review_batch
 from src.application.propose_owner_alias import ProposeOwnerAlias
 from src.application.read_batches import ReadBatches
 from src.application.review_batch import ReviewBatch
+from src.domain.exceptions import DuplicateAggregateError
 from src.domain.ingestion.jev import JevAnswer, JevRead
 from src.domain.ingestion.proposals import (
     AliasProposal,
     AliasProposalState,
     BatchProposals,
+    BatchState,
     CatchAllProposal,
     IngestionBatch,
     IngestionBatchId,
@@ -43,7 +45,7 @@ from src.domain.ingestion.registered_source import (
     SourceLayer,
 )
 from src.domain.knowledge_base.material import MaterialAlias
-from src.domain.knowledge_base.rule import AcceptedStatus, Disposition
+from src.domain.knowledge_base.rule import AcceptedStatus, Disposition, Rule
 from src.main import create_app
 from tests.utils.builders.knowledge_base import (
     make_jurisdiction,
@@ -58,6 +60,7 @@ from tests.utils.fakes.rule_repo import MemRuleRepo
 from tests.utils.fakes.source_repo import MemSourceRepo
 
 _PAGE = "https://www.denvergov.org/accepted"
+_TEXT = "Taken: bucket, carton, invented, jar, paint."
 _AT = datetime(2026, 12, 13, 9, 0, tzinfo=UTC)
 _READ = JevRead(
     model="jev-1.13.0",
@@ -123,7 +126,11 @@ def _app_with_fakes(app: FastAPI) -> _Admin:
     ingestion = MemIngestionRepo()
     ingestion.save_registered_source(registered)
     sources = MemSourceRepo()
-    sources.save(make_source_document(jurisdiction_id=denver.id, url=_PAGE))
+    sources.save(
+        make_source_document(
+            jurisdiction_id=denver.id, url=_PAGE, source_text=_TEXT
+        )
+    )
     rules = MemRuleRepo()
     materials = MemMaterialRepo()
     review = ReviewBatch(
@@ -140,7 +147,13 @@ def _app_with_fakes(app: FastAPI) -> _Admin:
     )
     app.dependency_overrides[get_review_batch] = lambda: review
     app.dependency_overrides[get_read_batches] = lambda: reader
-    return _Admin(TestClient(app), ingestion, rules, materials, registered)
+    return _Admin(
+        TestClient(app, base_url="http://localhost"),
+        ingestion,
+        rules,
+        materials,
+        registered,
+    )
 
 
 @pytest.fixture()
@@ -173,7 +186,9 @@ def test_without_the_flag_no_admin_route_exists(method: str, path: str) -> None:
     app = create_app(admin_enabled=False)
     _ = _app_with_fakes(app)
 
-    response = TestClient(app).request(method, path)
+    response = TestClient(app, base_url="http://localhost").request(
+        method, path
+    )
 
     assert response.status_code == 404
 
@@ -426,6 +441,25 @@ def test_approving_twice_is_a_conflict(admin: _Admin) -> None:
     assert response.json()["error"] == "batch_wrong_state"
 
 
+def test_an_approval_that_loses_a_race_is_a_conflict(
+    admin: _Admin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    batch = admin.store(BatchProposals(rules=(_rule("carton"),)))
+
+    def taken(_rule: Rule) -> None:
+        raise DuplicateAggregateError("rule", "carton")
+
+    monkeypatch.setattr(admin.rules, "add", taken)
+
+    response = admin.client.post(f"/admin/batches/{batch.id}/approve")
+
+    assert response.status_code == 409
+    assert response.json()["error"] == "approval_conflict"
+    stored = admin.ingestion.find_batch(batch.id)
+    assert stored is not None
+    assert stored.state is BatchState.PENDING
+
+
 def test_an_approval_leaving_two_current_rules_is_refused(
     admin: _Admin,
 ) -> None:
@@ -645,3 +679,39 @@ def test_a_step_that_cannot_be_saved_is_not_answered_as_done(
     )
 
     assert client.get("/admin/batches").status_code == 500
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Host": "rebound.test:8000"},
+        {"Origin": "https://evil.test"},
+        {"Origin": "null"},
+        {"Origin": "http://["},
+    ],
+)
+def test_a_request_from_elsewhere_is_refused(headers: dict[str, str]) -> None:
+    app = create_app(admin_enabled=True)
+    admin = _app_with_fakes(app)
+
+    reply = admin.client.get("/admin/batches", headers=headers)
+
+    assert reply.status_code == 403
+    assert reply.json() == {"detail": "not_local"}
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Host": "app-backend:8000"},
+        {"Host": "[::1]:8000"},
+        {"Origin": "http://localhost:3000"},
+    ],
+)
+def test_this_machines_own_names_are_served(headers: dict[str, str]) -> None:
+    app = create_app(admin_enabled=True)
+    admin = _app_with_fakes(app)
+
+    reply = admin.client.get("/admin/batches", headers=headers)
+
+    assert reply.status_code == 200

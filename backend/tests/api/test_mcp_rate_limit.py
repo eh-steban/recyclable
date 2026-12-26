@@ -20,6 +20,7 @@ from src.domain.knowledge_base.material_normalizer import (
     MaterialNormalizerService,
 )
 from src.domain.retrieval.layered_answer import ItemLookup
+from src.domain.retrieval.us_places import UsPlaces
 from src.infra.db.repos.catch_all_repo import PgCatchAllRepo
 from src.infra.db.repos.jurisdiction_repo import PgJurisdictionRepo
 from src.infra.db.repos.material_alias_search import PgMaterialAliasSearch
@@ -112,6 +113,7 @@ async def test_rate_limited_calls_leave_every_table_unchanged(
     @contextmanager
     def provide(cache: AnswerCache) -> Generator[LookUpItem]:
         yield LookUpItem(
+            us_places=UsPlaces({}),
             jurisdiction_repo=PgJurisdictionRepo(db_session),
             rule_repo=PgRuleRepo(db_session),
             source_repo=PgSourceDocumentRepo(db_session),

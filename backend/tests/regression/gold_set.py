@@ -16,8 +16,9 @@ from typing import cast
 import yaml
 
 from src.domain.quote_normalize import normalize
+from src.infra.places.private_files import PRIVATE_DIR
 
-CASES_DIR = Path(__file__).parent / "cases"
+CASES_DIR = PRIVATE_DIR / "eval" / "cases"
 GOLD_QUESTIONS_FILE = CASES_DIR / "colorado-gold.yaml"
 GOLD_SOURCES_FILE = CASES_DIR / "colorado-gold-sources.yaml"
 

@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 from typing import override
 
-from src.domain.exceptions import RuleNotCurrentError
+from src.domain.exceptions import DuplicateAggregateError, RuleNotCurrentError
 from src.domain.knowledge_base.jurisdiction import JurisdictionId
 from src.domain.knowledge_base.material import MaterialId
 from src.domain.knowledge_base.rule import Rule, RuleId
@@ -17,10 +17,24 @@ def _current(rule: Rule) -> bool:
     return rule.superseded_by is None and rule.retired_at is None
 
 
+def _key(rule: Rule) -> tuple[object, ...]:
+    return (
+        rule.jurisdiction_id,
+        rule.material_id,
+        rule.qualifier,
+        rule.effective_from,
+    )
+
+
 class MemRuleRepo(InMemoryRepo[Rule, RuleId]):
     @override
     def next_identity(self) -> RuleId:
         return RuleId(uuid.uuid4())
+
+    def add(self, rule: Rule) -> None:
+        if any(_key(r) == _key(rule) for r in self.find_current()):
+            raise DuplicateAggregateError("Rule", str(rule.id))
+        self._store[rule.id.value] = rule
 
     def replace(self, old_id: RuleId, new_rule: Rule) -> None:
         old = self._store.get(old_id.value)

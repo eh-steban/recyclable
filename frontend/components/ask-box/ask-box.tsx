@@ -18,7 +18,9 @@ export function AskBox() {
     setLookup(null);
     setErrorMsg(null);
 
-    const result = await submitLookup({ item, location });
+    const result = await submitLookup({ item, location }).catch(
+      () => ({ ok: false }) as const,
+    );
 
     setLoading(false);
 

@@ -31,10 +31,11 @@ from src.api.sign_in.provider import TOKEN_SECONDS
 from src.api.sign_in.setup import SignInConfigError, build_sign_in
 from src.config import Settings
 from src.infra.places.census_places import load_places
-from src.infra.places.drop_off_sites import load_sites, load_zip_points
+from src.infra.places.drop_off_sites import load_zip_points
 from src.main import create_app
 from tests.utils.fakes.login import GOOD_CODE, FakeLogin
 from tests.utils.mcp_client import mcp_session
+from tests.utils.places import load_example_sites
 
 _URL = "http://localhost:8000"
 _APP_RETURN = "http://localhost:9999/callback"
@@ -65,7 +66,7 @@ def _app(login: FakeLogin, clock: Callable[[], float]) -> FastAPI:
         sign_in=build_sign_in(
             _settings(),
             mcp_path=MCP_PATH,
-            sites=load_sites,
+            sites=load_example_sites,
             zip_points=load_zip_points,
             places=load_places,
             login=login,
@@ -200,7 +201,7 @@ async def test_a_person_signs_in_and_gets_the_nearest_places(
     assert len(places) == 3
     assert miles == sorted(miles)
     [pickup] = cast(list[dict[str, object]], answer["home_pickups"])
-    assert pickup["name"] == "Denver Large Item Pickup"
+    assert pickup["name"] == "Example Large Item Pickup"
     assert pickup["who"] == "Only for addresses in Denver."
     assert answer["reviewed"] is False
     assert storage.tokens is not None
@@ -339,19 +340,23 @@ async def test_too_many_calls_are_refused() -> None:
     assert _content(results[-1])["error"] == "rate_limited"
 
 
-async def _registered(browser: httpx.AsyncClient, uri: str) -> httpx.Response:
+async def _registered(
+    browser: httpx.AsyncClient, uri: str, name: str = "Test <b>app</b>"
+) -> httpx.Response:
     return await browser.post(
         "/register",
         json={
-            "client_name": "Test <b>app</b>",
+            "client_name": name,
             "redirect_uris": [uri],
             "token_endpoint_auth_method": "none",
         },
     )
 
 
-async def _page_address(browser: httpx.AsyncClient) -> str:
-    client = (await _registered(browser, _APP_RETURN)).json()
+async def _page_address(
+    browser: httpx.AsyncClient, name: str = "Test <b>app</b>"
+) -> str:
+    client = (await _registered(browser, _APP_RETURN, name)).json()
     reply = await browser.get(
         "/authorize",
         params={
@@ -557,7 +562,7 @@ def test_a_half_configured_sign_in_stops_the_server(
         _ = build_sign_in(
             _settings(**changes),
             mcp_path=MCP_PATH,
-            sites=load_sites,
+            sites=load_example_sites,
             zip_points=load_zip_points,
             places=load_places,
         )
@@ -600,3 +605,13 @@ async def test_a_sign_in_code_works_once() -> None:
 
     assert (first.status_code, second.status_code) == (200, 400)
     assert "access_token" not in json.dumps(second.json())
+
+
+async def test_an_apps_name_cannot_turn_the_page_around() -> None:
+    app = _app(FakeLogin(), _Clock())
+    async with _browser(app) as browser:
+        address = await _page_address(browser, "Good\u202eapp")
+        page = (await browser.get(address)).text
+
+    assert "\u202e" not in page
+    assert "<bdi>Goodapp</bdi>" in page

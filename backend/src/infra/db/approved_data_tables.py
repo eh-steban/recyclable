@@ -3,6 +3,7 @@ import logging
 from sqlalchemy import delete, exists, or_, select, update
 from sqlalchemy.orm import Session
 
+from src.domain.ingestion.proposals import BatchState
 from src.infra.db.models import (
     CatchAllLineORM,
     IngestionBatchORM,
@@ -33,8 +34,8 @@ _CHILDREN_FIRST = (
 
 
 def holds_review_history(session: Session) -> bool:
-    """Whether a rule was replaced or retired here. An export holds current
-    rules only, so a database filled from one never has such a rule."""
+    """Whether a rule was replaced or retired here, or a batch waits for
+    review. An export holds neither."""
     return bool(
         session.scalar(
             select(
@@ -43,6 +44,13 @@ def holds_review_history(session: Session) -> bool:
                         RuleORM.superseded_by.is_not(None),
                         RuleORM.retired_at.is_not(None),
                     )
+                )
+            )
+        )
+        or session.scalar(
+            select(
+                exists().where(
+                    IngestionBatchORM.state == BatchState.PENDING.value
                 )
             )
         )

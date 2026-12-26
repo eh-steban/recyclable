@@ -180,9 +180,10 @@ unique. Only one active rule per (jurisdiction, material).
 | `refusal_required` | bool default false | |
 | `notes` | text null | |
 
-Cases may live as JSON files under `backend/tests/regression/cases/` and
-be loaded into this table for runs against deployed instances. Either form
-is the source of truth -- pick one per project and stick to it.
+Cases may live as files under `private/eval/cases/`, since they give the
+answers and this repository is public, and be loaded into this table for
+runs against deployed instances. Either form is the source of truth -- pick
+one per project and stick to it.
 
 ## Why structured rules + source chunks
 

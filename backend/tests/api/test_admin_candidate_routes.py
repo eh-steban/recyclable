@@ -106,7 +106,13 @@ def _app_with_fakes(app: FastAPI) -> _Admin:
         ),
     )
     app.dependency_overrides[get_review_candidates] = lambda: review
-    return _Admin(TestClient(app), candidates, ingestion, sources, denver)
+    return _Admin(
+        TestClient(app, base_url="http://localhost"),
+        candidates,
+        ingestion,
+        sources,
+        denver,
+    )
 
 
 @pytest.fixture()
@@ -129,7 +135,9 @@ def test_without_the_flag_no_candidate_route_exists(
     app = create_app(admin_enabled=False)
     _ = _app_with_fakes(app)
 
-    response = TestClient(app).request(method, path, json=_BODY)
+    response = TestClient(app, base_url="http://localhost").request(
+        method, path, json=_BODY
+    )
 
     assert response.status_code == 404
 

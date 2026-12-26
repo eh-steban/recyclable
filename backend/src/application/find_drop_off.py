@@ -1,6 +1,6 @@
 """FindDropOff: the nearest places that take an item the carts do not.
 
-Read-only, over checked-in lists; the person's point is used for the
+Read-only, over fixed lists; the person's point is used for the
 distances and kept nowhere (D79).
 """
 

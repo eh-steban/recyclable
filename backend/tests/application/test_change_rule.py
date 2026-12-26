@@ -68,7 +68,7 @@ _AT = datetime(2026, 12, 13, 9, 0, tzinfo=UTC)
 _NOW = datetime(2026, 12, 14, 10, 0, tzinfo=UTC)
 _TEXT = (
     "Aluminum cans go in the purple cart. Rinse the cans before you"
-    + " recycle them. Cartons go in the trash."
+    + " recycle them. Cartons go in the trash. Glass bottles too."
 )
 
 

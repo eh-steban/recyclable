@@ -28,9 +28,9 @@ independent project, not a City of Denver service.</p>
 <code>{MCP_PATH}</code> to an app that supports MCP. No account is needed.</p>
 <h2>Privacy</h2>
 <ul>
-<li>When a question can't be fully answered, the item as typed, the city or
-ZIP code and the time are kept, so the gap can be fixed. Entries older than
-{UNSERVED_RETENTION.days} days are deleted as new ones arrive.</li>
+<li>When a question can't be fully answered, the item as typed, the city,
+state or ZIP code and the time are kept, so the gap can be fixed. Entries
+older than {UNSERVED_RETENTION.days} days are deleted as new ones arrive.</li>
 <li>Street addresses are not kept. Please leave names and other personal
 details out of the item.</li>
 <li>Your network address is held in memory for about a minute to limit

@@ -4,7 +4,7 @@ Run once the owner has approved the batches and exported them
 (collected only when named, see conftest.py; makes no model call):
 
     docker compose exec app-backend python -m src.cli export-approved \\
-        --out approved/knowledge-base.json
+        --out ../private/approved/knowledge-base.json
     docker compose exec app-backend pytest -s \\
         tests/regression/test_live_gold_match.py
 
@@ -14,9 +14,8 @@ quote and accepted status match an approved rule. A low share is the
 measurement, not a test failure.
 """
 
-from pathlib import Path
-
 from src.application.approved_data import parse_approved_data
+from src.infra.places.private_files import PRIVATE_DIR
 from tests.regression.gold_match import (
     ApprovedRule,
     format_gold_match,
@@ -24,9 +23,7 @@ from tests.regression.gold_match import (
 )
 from tests.regression.gold_set import load_gold_set
 
-_APPROVED = (
-    Path(__file__).resolve().parents[2] / "approved" / ("knowledge-base.json")
-)
+_APPROVED = PRIVATE_DIR / "approved" / "knowledge-base.json"
 
 
 def test_the_gold_comparison_is_reported() -> None:

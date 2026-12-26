@@ -46,6 +46,7 @@ from src.domain.retrieval.layered_answer import (
     Reading,
     SourceRef,
 )
+from src.domain.retrieval.us_places import UsPlaces
 from src.main import create_app
 from tests.utils.builders.knowledge_base import (
     make_jurisdiction,
@@ -487,6 +488,7 @@ async def test_two_calls_share_one_cache() -> None:
         calls: list[str] = []
         per_call.append(calls)
         yield LookUpItem(
+            us_places=UsPlaces({}),
             jurisdiction_repo=_recorded(places, calls),
             rule_repo=_recorded(rules, calls),
             source_repo=_recorded(sources, calls),

@@ -41,9 +41,9 @@ frontend/
 │   │   └── page.tsx                     # Assistant UI (server shell + client component)
 │   ├── recycling/
 │   │   └── [city]/
-│   │       ├── page.tsx                 # SSG -- jurisdiction landing (revalidated on ingestion-apply)
+│   │       ├── page.tsx                 # SSG -- jurisdiction landing (refreshed hourly)
 │   │       └── [material]/
-│   │           └── page.tsx             # SSG -- material page (revalidated on ingestion-apply)
+│   │           └── page.tsx             # SSG -- material page (refreshed hourly)
 │   └── api/                             # BFF proxy routes (browser → Next.js → backend)
 │       ├── ask/route.ts                 # Proxies POST /ask to backend
 │       └── feedback/route.ts            # Proxies feedback to backend
@@ -135,15 +135,15 @@ LLM calls.
 | Surface | Rendering | Why |
 | --- | --- | --- |
 | `/` | Static | Fast landing |
-| `/recycling/[city]` | SSG, event-driven revalidation (`revalidatePath` on ingestion-apply) | Crawlable, rarely changes |
-| `/recycling/[city]/[material]` | SSG, event-driven revalidation (`revalidatePath` on ingestion-apply) | Crawlable per-material |
+| `/recycling/[city]` | SSG, refreshed hourly | Crawlable, rarely changes |
+| `/recycling/[city]/[material]` | SSG, refreshed hourly | Crawlable per-material |
 | `/ask` | Server shell + client `<AskBox/>` | Interactivity behind a fast first paint |
 | `/api/ask` | Dynamic Node route handler | Runtime retrieval + Sonnet call |
 | `/api/ingest` | Dynamic Node route handler, admin-guarded | Operator workflow |
 
-Pages are pure SSG (`export const revalidate = false`). Trigger
-`revalidatePath()` from the ingestion-apply server action after rule
-writes -- event-driven only, no time-based revalidation, no polling. For
+Pages are SSG, refreshed at most hourly (`export const revalidate =
+3600`): rules are published by a command the frontend does not hear of
+(D110). For
 materials ingested after the initial build, set
 `export const dynamicParams = true` so unknown params render dynamically
 on first hit, then cache as static -- this avoids coupling ingestion to a

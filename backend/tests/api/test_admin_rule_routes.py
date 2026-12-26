@@ -65,7 +65,7 @@ _PAGE = "https://www.denvergov.org/accepted"
 _AT = datetime(2026, 12, 13, 9, 0, tzinfo=UTC)
 _TEXT = (
     "Aluminum cans go in the purple cart. Rinse the cans before you"
-    + " recycle them."
+    + " recycle them. This cart also takes a carton and a glass bottle."
 )
 _CORRECTION = {
     "accepted_status": "accepted",
@@ -159,7 +159,14 @@ def _app_with_fakes(app: FastAPI, judge: FakeJevJudge) -> _Admin:
     app.dependency_overrides[get_material_repo] = lambda: materials
     app.dependency_overrides[get_rule_repo] = lambda: rules
     app.dependency_overrides[get_source_repo] = lambda: sources
-    return _Admin(TestClient(app), ingestion, rules, registered, live, judge)
+    return _Admin(
+        TestClient(app, base_url="http://localhost"),
+        ingestion,
+        rules,
+        registered,
+        live,
+        judge,
+    )
 
 
 def _admin(judge: FakeJevJudge | None = None) -> Generator[_Admin]:
@@ -208,7 +215,9 @@ def test_without_the_flag_no_rule_route_exists(method: str, path: str) -> None:
     app = create_app(admin_enabled=False)
     _ = _app_with_fakes(app, FakeJevJudge())
 
-    response = TestClient(app).request(method, path, json=_CORRECTION)
+    response = TestClient(app, base_url="http://localhost").request(
+        method, path, json=_CORRECTION
+    )
 
     assert response.status_code == 404
 

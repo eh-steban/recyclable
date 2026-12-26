@@ -2,7 +2,7 @@
 
 Startup checks (run when the ASGI lifespan starts):
   - DATABASE_URL must be non-empty in the environment.
-  - Colorado's places file must load (TR-19).
+  - Colorado's and the US places files must load (TR-19).
 
 DATABASE_URL is read from os.environ directly so that an unset
 var is caught even if config.py provides a default (D6: boot check must
@@ -33,8 +33,7 @@ from contextlib import (
 from fastapi import FastAPI
 from mcp.server.fastmcp import FastMCP
 
-from src.api.deps import get_place_directory, open_look_up_item
-from src.api.mcp.gate import McpGate
+from src.api.deps import get_place_directory, get_us_places, open_look_up_item
 from src.api.mcp.server import (
     FIND_DROP_OFF,
     MCP_PATH,
@@ -42,6 +41,7 @@ from src.api.mcp.server import (
     ItemLookUp,
     build_mcp_server,
 )
+from src.api.request_gate import RequestGate
 from src.api.routes.about import router as about_router
 from src.api.routes.admin import AdminRequestError, admin_error_response
 from src.api.routes.admin import router as admin_router
@@ -78,7 +78,7 @@ def _lifespan(
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         _check_boot_config()
-        _ = get_place_directory()
+        _ = get_place_directory(), get_us_places()
         logger.info("startup checks passed")
         async with mcp.session_manager.run():
             yield
@@ -149,9 +149,15 @@ def create_app(
         built.include_router(pages_router)
     if sign_in is not None:
         sign_in.mount(built, FIND_DROP_OFF, client_ip_header)
-    # Added last, so it runs before the sign-in gate reads a body.
+    # Added last, so it runs before the sign-in gate reads a body. Lookups
+    # all come from the frontend's one address (D104), and the admin pages
+    # from the owner.
     built.add_middleware(
-        McpGate, path=MCP_PATH, client_ip_header=client_ip_header
+        RequestGate,
+        path=MCP_PATH,
+        client_ip_header=client_ip_header,
+        unlimited=("/lookup",) if web_api_enabled else (),
+        local=("/admin/",) if admin_enabled else (),
     )
     if admin_enabled:
         built.include_router(admin_router)

@@ -71,4 +71,4 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
   CMD curl --fail http://localhost:${PORT}/health || exit 1
 
 # Single-process start. Override with `python -m src.cli ...` for one-off jobs.
-CMD ["sh", "-c", "uvicorn src.main:app --host 0.0.0.0 --port ${PORT} --no-access-log"]
+CMD ["sh", "-c", "exec uvicorn src.main:app --host 0.0.0.0 --port ${PORT} --no-access-log"]

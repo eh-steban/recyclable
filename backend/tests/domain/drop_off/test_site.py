@@ -51,6 +51,8 @@ def _site(name: str, latitude: float, *kinds: str) -> DropOffSite:
         ("doll house sofa", None),
         ("motorcycle battery", None),
         ("swollen battery", None),
+        ("wet couch", None),
+        ("bedbug infested couch", None),
         ("battery with a swollen side", None),
         ("banana peel", None),
         ("", None),

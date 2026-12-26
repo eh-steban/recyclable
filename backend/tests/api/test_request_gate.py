@@ -9,7 +9,8 @@ from fastapi import FastAPI
 from mcp.server.fastmcp import FastMCP
 from starlette.types import Message, Receive, Scope, Send
 
-from src.api.mcp.gate import MAX_BODY_BYTES, McpGate
+from src.api.rate_limit import RATE_LIMIT
+from src.api.request_gate import MAX_BODY_BYTES, RequestGate
 from src.application.answer_cache import AnswerCache
 from src.domain.retrieval.layered_answer import ItemLookup
 from src.main import create_app
@@ -79,20 +80,22 @@ async def _never_reached(_s: Scope, _r: Receive, _d: Send) -> None:
 
 
 async def _status_of(
-    receive: Receive, headers: list[tuple[bytes, bytes]]
+    receive: Receive,
+    headers: list[tuple[bytes, bytes]],
+    path: str = "/mcp",
 ) -> int:
     sent: list[Message] = []
 
     async def send(message: Message) -> None:
         sent.append(message)
 
-    gate = McpGate(
+    gate = RequestGate(
         _never_reached, path="/mcp", client_ip_header="", body_seconds=0.01
     )
     scope: Scope = {
         "type": "http",
         "method": "POST",
-        "path": "/mcp",
+        "path": path,
         "headers": headers,
         "client": ("10.1.2.3", 1),
     }
@@ -100,12 +103,27 @@ async def _status_of(
     return cast(int, sent[0]["status"])
 
 
-async def test_an_unfinished_body_is_given_up_on() -> None:
+@pytest.mark.parametrize("path", ["/mcp", "/sign-in"])
+async def test_an_unfinished_body_is_given_up_on(path: str) -> None:
     async def stalled() -> Message:
         _ = await asyncio.Event().wait()
         raise AssertionError
 
-    assert await _status_of(stalled, []) == 408
+    assert await _status_of(stalled, [], path) == 408
+
+
+async def test_a_body_cut_off_by_its_sender_goes_no_further() -> None:
+    messages: list[Message] = [
+        {"type": "http.request", "body": b"{", "more_body": True},
+        {"type": "http.disconnect"},
+    ]
+
+    async def cut_off() -> Message:
+        return messages.pop(0)
+
+    with pytest.raises(IndexError):
+        # Nothing is sent, as nobody is left to read it.
+        _ = await _status_of(cut_off, [], "/admin/batches")
 
 
 async def test_a_body_declared_too_large_is_never_read() -> None:
@@ -171,3 +189,29 @@ async def test_a_malformed_call_logs_nothing_the_caller_typed(
             _ = await http.post("/mcp", json={"jsonrpc": "2.0"} | body)
 
     assert "SECRET" not in caplog.text
+
+
+async def test_every_route_with_a_body_is_capped_and_limited() -> None:
+    async with _http(_app()) as http:
+        large = await http.post("/sign-in", content=b" " * (MAX_BODY_BYTES + 1))
+        statuses = [
+            (await http.post("/register")).status_code
+            for _ in range(RATE_LIMIT)
+        ]
+        lookup = await http.post("/lookup", content=b"{}")
+
+    assert large.status_code == 413
+    # The large request counted too.
+    assert statuses == [404] * (RATE_LIMIT - 1) + [429]
+    assert lookup.status_code == 422
+
+
+async def test_only_a_server_with_admin_takes_a_long_approval() -> None:
+    body = b" " * (MAX_BODY_BYTES + 1)
+    async with _http(_app()) as http:
+        hosted = await http.post("/admin/batches", content=body)
+    async with _http(create_app(admin_enabled=True)) as http:
+        local = await http.post("/admin/batches", content=body)
+
+    assert hosted.status_code == 413
+    assert local.status_code == 405

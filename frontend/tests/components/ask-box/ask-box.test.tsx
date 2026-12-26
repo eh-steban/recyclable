@@ -173,3 +173,21 @@ describe("AskBox -- error state", () => {
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });
 });
+
+describe("AskBox -- the server cannot be reached", () => {
+  it("says so and lets the person ask again", async () => {
+    mockSubmitLookup.mockRejectedValue(new Error("offline"));
+    const user = userEvent.setup({ delay: null });
+    render(<AskBox />);
+
+    await user.type(
+      screen.getByPlaceholderText("Colorado city or ZIP"),
+      "Denver",
+    );
+    await user.type(screen.getByPlaceholderText("e.g. aluminum can"), "can");
+    await user.click(screen.getByRole("button", { name: /ask/i }));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /ask/i })).toBeEnabled();
+  });
+});

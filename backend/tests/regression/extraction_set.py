@@ -17,8 +17,9 @@ from typing import cast
 import yaml
 
 from src.domain.quote_normalize import normalize
+from src.infra.places.private_files import PRIVATE_DIR
 
-CASES_DIR = Path(__file__).parent / "cases"
+CASES_DIR = PRIVATE_DIR / "eval" / "cases"
 EXTRACTION_CASES_FILE = CASES_DIR / "extraction-eval.yaml"
 EXTRACTION_SOURCES_FILE = CASES_DIR / "extraction-eval-sources.yaml"
 

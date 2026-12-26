@@ -11,8 +11,10 @@ import logging
 import uuid
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from typing import Final
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from src.api.deps import (
@@ -61,6 +63,7 @@ from src.domain.drop_off.review import (
 )
 from src.domain.exceptions import (
     ApprovalConflictError,
+    DuplicateAggregateError,
     EntityNotFoundError,
     RuleNotCurrentError,
     SourceDocumentPlaceConflictError,
@@ -84,7 +87,30 @@ from src.domain.knowledge_base.rule import RuleId
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/admin", tags=["admin"])
+# This machine, by the names a browser or the frontend's container uses.
+_LOCAL_HOSTS: Final = frozenset(
+    {"localhost", "127.0.0.1", "::1", "app-backend"}
+)
+
+
+def _only_local(request: Request) -> None:
+    """The admin routes have no login (INV-AUTH-003), and binding to loopback
+    is not enough: a page the owner visits can rebind its own name to this
+    machine, or post here from another origin."""
+    origin = request.headers.get("origin")
+    hosts = [request.url.hostname]
+    if origin is not None:
+        try:
+            hosts.append(urlsplit(origin).hostname)
+        except ValueError:
+            hosts.append(None)
+    if not _LOCAL_HOSTS.issuperset(hosts):
+        raise HTTPException(status_code=403, detail="not_local")
+
+
+router = APIRouter(
+    prefix="/admin", tags=["admin"], dependencies=[Depends(_only_local)]
+)
 
 
 class AdminRequestError(Exception):
@@ -150,6 +176,13 @@ def _refusals(subject: str) -> Generator[None]:
     except ApprovalConflictError as exc:
         logger.warning("admin: approval refused %s reason=%s", subject, exc)
         raise AdminRequestError(409, "approval_conflict", str(exc)) from exc
+    except DuplicateAggregateError as exc:
+        logger.warning("admin: approval refused %s: %s", subject, exc)
+        raise AdminRequestError(
+            409,
+            "approval_conflict",
+            "another approval just added the same record",
+        ) from exc
     except CorrectionNotAnchoredError as exc:
         raise AdminRequestError(422, "not_anchored", str(exc)) from exc
     except JevUnavailable as exc:

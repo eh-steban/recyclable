@@ -844,3 +844,18 @@ describe("BatchReview -- what changed since the previous batch", () => {
     expect(screen.queryByText(/changed since/)).not.toBeInTheDocument();
   });
 });
+
+describe("BatchReview -- a step no passage supports", () => {
+  it("is marked as not found on the page", () => {
+    const step = { statedSupport: "rinse it", quote: null, sourceUrl: null };
+    render(
+      <BatchReview
+        batch={makeBatchReview({
+          rules: [makeRuleProposal({ steps: [step] })],
+        })}
+      />,
+    );
+
+    expect(screen.getByText("not found on the page")).toBeInTheDocument();
+  });
+});

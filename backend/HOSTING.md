@@ -11,8 +11,9 @@ not in this public repository, nor in the deployed image.
 
 1. **Neon:** create a project and a database. Copy the direct connection
    string (not the pooled one, since each deploy runs migrations). Change its
-   start from `postgresql://` to `postgresql+psycopg://`, and keep
-   `?sslmode=require`.
+   start from `postgresql://` to `postgresql+psycopg://`, and end
+   it with `?sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca-certificates.crt`,
+   so the server's certificate is checked and not only used.
 2. **Railway:** create a project from the GitHub repository, in a region near
    the Neon one. In the service's settings:
 
@@ -42,7 +43,7 @@ not in this public repository, nor in the deployed image.
    `.env.hosted` at the repository root, then run `bin/publish-rules`:
 
    ```text
-   HOSTED_DATABASE_URL='postgresql+psycopg://...?sslmode=require'
+   HOSTED_DATABASE_URL='postgresql+psycopg://...?sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca-certificates.crt'
    ```
 
    Until then the server is up but knows no rules.
@@ -66,16 +67,16 @@ curl -s https://YOUR-ADDRESS/mcp \
         {"item":"aluminum can","location":"Denver"}}}'
 ```
 
-`/admin/ingestion/batches`, `/lookup` and `/docs` must each answer 404. The
+`/admin/batches`, `/lookup` and `/docs` must each answer 404. The
 front page says what the server keeps and how to get in touch.
 
 ## Update the rules
 
 1. Approve the changes on the local admin page.
-2. Run `bin/publish-rules`. It exports the rules, asks before replacing the
-   hosted ones, and keeps a copy in `private/approved/`. No deploy is needed.
-   Requests are answered from the old rules until the new ones are all in
-   place.
+2. Run `bin/publish-rules`. It exports the rules, shows how many would replace
+   how many, asks before replacing them, and keeps a copy in `private/approved/`.
+   No deploy is needed. Requests are answered from the old rules until the
+   new ones are all in place.
 3. Commit the copy in `private/`, so there is a version to go back to.
 
 A database with a replaced or retired rule is refused, since that is where the

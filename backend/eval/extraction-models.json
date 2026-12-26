@@ -8,10 +8,6 @@
       "clears_bar": false,
       "clears_bar_without_preparation": false,
       "invented": 12,
-      "missed": [
-        "denver-page-non-container-plastic",
-        "denver-page-plastic-bag"
-      ],
       "found": {
         "count": 87,
         "total": 89
@@ -25,35 +21,13 @@
         "total": 435
       },
       "preparation_scored": true,
-      "aliases_found": 7,
-      "aliases_missed": [
-        "alias-pet-food-can",
-        "alias-vegetable-can",
-        "alias-beer-can",
-        "alias-water-bottle",
-        "alias-prescription-bottle",
-        "alias-yogurt-tub",
-        "alias-cereal-box",
-        "alias-shoe-box",
-        "alias-shipping-box",
-        "alias-toilet-paper-tube",
-        "alias-pie-tray",
-        "alias-styrofoam",
-        "alias-packing-peanuts",
-        "alias-garden-hose",
-        "alias-christmas-lights",
-        "alias-straw"
-      ]
+      "aliases_found": 7
     },
     {
       "model_id": "claude-sonnet-5-5",
       "clears_bar": false,
       "clears_bar_without_preparation": false,
       "invented": 0,
-      "missed": [
-        "denver-page-plastic-bag-no-bags",
-        "denver-page-loose-bottle-cap"
-      ],
       "found": {
         "count": 87,
         "total": 89
@@ -67,23 +41,13 @@
         "total": 435
       },
       "preparation_scored": true,
-      "aliases_found": 18,
-      "aliases_missed": [
-        "alias-vegetable-can",
-        "alias-beer-can",
-        "alias-toilet-paper-tube",
-        "alias-coffee-cup",
-        "alias-straw"
-      ]
+      "aliases_found": 18
     },
     {
       "model_id": "claude-opus-5-5",
       "clears_bar": false,
       "clears_bar_without_preparation": false,
       "invented": 1,
-      "missed": [
-        "denver-page-plastic-bag-no-bags"
-      ],
       "found": {
         "count": 88,
         "total": 89
@@ -97,16 +61,7 @@
         "total": 440
       },
       "preparation_scored": true,
-      "aliases_found": 16,
-      "aliases_missed": [
-        "alias-vegetable-can",
-        "alias-prescription-bottle",
-        "alias-juice-carton",
-        "alias-shipping-box",
-        "alias-toilet-paper-tube",
-        "alias-pie-tray",
-        "alias-straw"
-      ]
+      "aliases_found": 16
     }
   ]
 }

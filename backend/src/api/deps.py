@@ -6,13 +6,13 @@ Tests substitute fakes via `app.dependency_overrides`.
 """
 
 import logging
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
-from functools import cache
+from functools import cache, partial
+from typing import Final
 
 from fastapi import Depends
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from src.application.answer_cache import AnswerCache
@@ -35,6 +35,8 @@ from src.domain.knowledge_base.rule_repo import RuleRepo
 from src.domain.knowledge_base.source_repo import SourceRepo
 from src.domain.retrieval.location_resolver import PlaceDirectory
 from src.domain.retrieval.unserved_request import UnservedRequest
+from src.domain.retrieval.us_places import UsPlaces
+from src.infra.background import Background
 from src.infra.db.repos.candidate_repo import PgCandidateRepo
 from src.infra.db.repos.catch_all_repo import PgCatchAllRepo
 from src.infra.db.repos.ingestion_repo import PgIngestionRepo
@@ -46,7 +48,7 @@ from src.infra.db.repos.source_document_repo import PgSourceDocumentRepo
 from src.infra.db.repos.unserved_request_repo import PgUnservedRequestRepo
 from src.infra.db.session import get_engine, get_session
 from src.infra.external.jev_client import TypesafeJevClient
-from src.infra.places.census_places import load_places
+from src.infra.places.census_places import load_places, load_us_places
 from src.infra.places.drop_off_sites import load_sites
 from src.infra.places.place_reviews import FilePlaceReviews
 
@@ -74,15 +76,23 @@ def get_place_directory() -> PlaceDirectory:
     return load_places()
 
 
+@cache
+def get_us_places() -> UsPlaces:
+    return load_us_places()
+
+
+unserved_writes: Final = Background("unserved-log")
+
+
 @contextmanager
 def open_look_up_item(
     cache: AnswerCache, *, record_unserved: bool = True
 ) -> Generator[LookUpItem]:
     """A LookUpItem on its own session, which is never committed: the
     lookup reads the knowledge base only (D57, INV-AUTH-001). The requests
-    it does not serve are written to the log once that session has closed,
-    so a lookup never holds two pooled connections at once (D66). A
-    lookup no person asked for passes `record_unserved=False`."""
+    it does not serve are written to the log in the background, so no caller
+    waits for that (D66, D109). A lookup no person asked for passes
+    `record_unserved=False`."""
     pending = _PendingUnserved()
     with Session(get_engine()) as session:
         yield LookUpItem(
@@ -99,16 +109,17 @@ def open_look_up_item(
             answer_cache=cache,
             unserved_log=pending,
             now=_now,
+            us_places=get_us_places(),
         )
     if record_unserved and pending.requests:
-        try:
-            with Session(get_engine()) as log, log.begin():
-                repo = PgUnservedRequestRepo(log, now=_now)
-                for request in pending.requests:
-                    repo.record(request)
-        except SQLAlchemyError:
-            # The answer is ready; a failing log must not lose it.
-            logger.exception("unserved_request not recorded")
+        unserved_writes.add(partial(_record, pending.requests))
+
+
+def _record(requests: Sequence[UnservedRequest]) -> None:
+    with Session(get_engine()) as log, log.begin():
+        repo = PgUnservedRequestRepo(log, now=_now)
+        for request in requests:
+            repo.record(request)
 
 
 class _PendingUnserved:

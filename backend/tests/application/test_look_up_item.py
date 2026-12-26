@@ -59,6 +59,7 @@ from src.domain.retrieval.unserved_request import (
     UnservedReason,
     UnservedRequest,
 )
+from src.domain.retrieval.us_places import UsPlaces
 from tests.utils.builders.knowledge_base import (
     make_jurisdiction,
     make_material,
@@ -100,6 +101,7 @@ class _World:
 
     def look_up(self, today: date = TODAY) -> LookUpItem:
         return LookUpItem(
+            us_places=UsPlaces({}),
             jurisdiction_repo=self.places,
             rule_repo=self.rules,
             source_repo=self.sources,
@@ -987,6 +989,22 @@ def _jar_world(
     rule = world.denver_rule(jar, status, "Glass jars", disposition)
     world.rules.save(dataclasses.replace(rule, preparation_steps=(step,)))
     return world
+
+
+def test_a_container_with_food_in_it_is_taken_once_clean() -> None:
+    """A quote that names food in passing does not cover food left inside."""
+    world = _jar_world()
+    tin = world.material("tin-can", "tin can")
+    rule = world.denver_rule(tin, AcceptedStatus.ACCEPTED, "Pet food tins")
+    world.rules.save(dataclasses.replace(rule, qualifier="food"))
+    jar = world.materials.find_by_slug("glass-jar")
+    assert jar is not None
+    [own] = world.rules.find_for(world.denver.id, jar.id)
+    world.rules.save(dataclasses.replace(own, source_quote="Pet food jars"))
+
+    answer = _answer(world.look_up().execute("glass jar with food", "Denver"))
+
+    assert answer.status is AnswerStatus.CONDITIONAL
 
 
 @pytest.mark.parametrize("state", ["greasy", "dirty", "soiled", "moldy"])

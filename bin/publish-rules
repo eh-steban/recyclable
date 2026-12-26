@@ -24,13 +24,18 @@ if [[ -z "${HOSTED_DATABASE_URL:-}" && -f .env.hosted ]]; then
   source .env.hosted
 fi
 url="${HOSTED_DATABASE_URL:?set it, or put it in .env.hosted}"
-host="$(sed -E 's#^[^:]+://([^/]*@)?([^/:?]+).*#\2#' <<<"$url")"
-case "$host" in
-app-db | localhost | 127.0.0.1)
-  echo "$host is a local database; this command is for the hosted one" >&2
+# Read as the loader reads it; empty when the query names another host.
+host="$(DATABASE_URL="$url" docker compose exec -T -e DATABASE_URL app-backend \
+  python -c 'import os
+from sqlalchemy import make_url
+url = make_url(os.environ["DATABASE_URL"])
+print("" if {"host", "hostaddr", "service"} & set(url.query) else url.host or "")' \
+  </dev/null)"
+if [[ "$host" != *[a-zA-Z]*.*[a-zA-Z]* || "$host" == *.internal ||
+  "$host" == localhost.* || "$host" == app-db.* ]]; then
+  echo "'$host' is not a hosted database's address" >&2
   exit 1
-  ;;
-esac
+fi
 
 mkdir -p "$(dirname "$staged")"
 if [[ -n "$from" ]]; then
@@ -42,14 +47,19 @@ else
     --out approved/knowledge-base.json </dev/null
 fi
 
+# Passed by name, so the password never shows in the process list.
+load() {
+  DATABASE_URL="$url" docker compose exec -T \
+    -e DATABASE_URL -e HOSTED_COPY=true -e ADMIN_ENABLED=false app-backend \
+    python -m src.cli load-approved \
+    --file approved/knowledge-base.json --replace "$@" </dev/null
+}
+
+load --dry-run
 read -r -p "Replace the rules on $host? [y/N] " answer
 [[ "$answer" == [yY] ]] || exit 1
 
-# Passed by name, so the password never shows in the process list.
-DATABASE_URL="$url" docker compose exec -T \
-  -e DATABASE_URL -e HOSTED_COPY=true -e ADMIN_ENABLED=false app-backend \
-  python -m src.cli load-approved \
-  --file approved/knowledge-base.json --replace </dev/null
+load
 
 mkdir -p "$(dirname "$kept")"
 [[ -n "$from" ]] || cp "$staged" "$kept"

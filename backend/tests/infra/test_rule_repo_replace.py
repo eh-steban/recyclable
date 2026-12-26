@@ -16,7 +16,7 @@ from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from src.domain.exceptions import RuleNotCurrentError
+from src.domain.exceptions import DuplicateAggregateError, RuleNotCurrentError
 from src.domain.ingestion.proposals import (
     BatchProposals,
     IngestionBatch,
@@ -316,3 +316,18 @@ def test_save_rewrites_the_current_rule_on_its_qualified_key_in_place(
     [current] = repo.find_for_jurisdiction(key.place)
     assert current.source_quote == "Lids go in the trash."
     assert current.qualifier == "lids"
+
+
+def test_add_never_rewrites_the_current_rule_on_its_key(
+    db_session: Session,
+) -> None:
+    repo = PgRuleRepo(db_session)
+    key = _stored_key(db_session)
+    first = _rule_on(key)
+    repo.add(first)
+
+    with pytest.raises(DuplicateAggregateError), db_session.begin_nested():
+        repo.add(_rule_on(key, quote="Cartons go in the trash."))
+
+    [current] = repo.find_for(key.place, key.material)
+    assert current == first

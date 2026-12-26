@@ -1,6 +1,7 @@
 """The app's lookup commits each request it does not serve to the
 unserved-request log (D66)."""
 
+import threading
 from collections.abc import Generator
 
 import pytest
@@ -27,6 +28,7 @@ def empty_log(
     with Session(db_engine) as session, session.begin():
         _ = session.execute(delete(UnservedRequestORM))
     yield db_engine
+    deps.unserved_writes.flush()
     with Session(db_engine) as session, session.begin():
         _ = session.execute(delete(UnservedRequestORM))
 
@@ -36,6 +38,7 @@ def test_a_refused_lookup_is_committed_to_the_log(empty_log: Engine) -> None:
     with deps.open_look_up_item(AnswerCache()) as look_up:
         _ = look_up.execute("tinfoyl", "1100 Congress Ave, Austin")
 
+    deps.unserved_writes.flush()
     with Session(empty_log) as session:
         rows = session.execute(
             select(
@@ -45,7 +48,7 @@ def test_a_refused_lookup_is_committed_to_the_log(empty_log: Engine) -> None:
             )
         ).all()
     assert [tuple(row) for row in rows] == [
-        ("tinfoyl", None, "unsupported_location")
+        ("tinfoyl", "Austin", "unsupported_location")
     ]
 
 
@@ -64,9 +67,11 @@ def test_a_refused_lookup_is_logged_on_a_one_connection_pool(
     try:
         with deps.open_look_up_item(AnswerCache()) as look_up:
             _ = look_up.execute("tinfoyl", "1100 Congress Ave, Austin")
+        deps.unserved_writes.flush()
     finally:
         single.dispose()
 
+    deps.unserved_writes.flush()
     with Session(empty_log) as session:
         items = session.scalars(select(UnservedRequestORM.item)).all()
     assert items == ["tinfoyl"]
@@ -89,7 +94,28 @@ def test_a_log_that_cannot_be_written_does_not_lose_the_answer(
         lookup = look_up.execute("tinfoyl", "Austin, TX")
 
     assert isinstance(lookup.outcome, NoEvaluation)
-    assert "not recorded" in caplog.text
+    deps.unserved_writes.flush()
+    assert "unserved-log failed" in caplog.text
+
+
+@pytest.mark.integration
+def test_the_caller_does_not_wait_for_the_log(
+    empty_log: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _ = empty_log
+    answered = threading.Event()
+    in_time: list[bool] = []
+
+    def slow(_self: PgUnservedRequestRepo, _request: UnservedRequest) -> None:
+        in_time.append(answered.wait(5))
+
+    monkeypatch.setattr(PgUnservedRequestRepo, "record", slow)
+    with deps.open_look_up_item(AnswerCache()) as look_up:
+        _ = look_up.execute("tinfoyl", "Austin, TX")
+    answered.set()
+    deps.unserved_writes.flush()
+
+    assert in_time == [True]
 
 
 @pytest.mark.integration
@@ -97,6 +123,7 @@ def test_control_characters_are_read_as_spaces(empty_log: Engine) -> None:
     with deps.open_look_up_item(AnswerCache()) as look_up:
         _ = look_up.execute("tin\x00foyl\ud800", "Austin\x00, TX")
 
+    deps.unserved_writes.flush()
     with Session(empty_log) as session:
         items = session.scalars(select(UnservedRequestORM.item)).all()
     assert items == ["tin foyl "]

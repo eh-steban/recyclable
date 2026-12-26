@@ -91,6 +91,7 @@ from src.domain.retrieval.unserved_request import (
     recorded_location,
     unserved_reason,
 )
+from src.domain.retrieval.us_places import UsPlaces
 
 logger = logging.getLogger(__name__)
 
@@ -230,7 +231,9 @@ class LookUpItem:
         answer_cache: AnswerCache,
         unserved_log: UnservedRequestLog,
         now: Callable[[], datetime],
+        us_places: UsPlaces,
     ) -> None:
+        self._us_places: UsPlaces = us_places
         self._places: JurisdictionRepo = jurisdiction_repo
         self._directory: PlaceDirectory = place_directory
         self._rules: RuleRepo = rule_repo
@@ -270,7 +273,10 @@ class LookUpItem:
             self._unserved.record(
                 UnservedRequest(
                     item=item,
-                    location=recorded_location(location, self._city(location)),
+                    location=recorded_location(
+                        location,
+                        self._city(location) or self._us_places.find(location),
+                    ),
                     reason=unserved,
                     requested_at=self._now(),
                 )
@@ -598,7 +604,7 @@ class _Reader:
                 for rules in by_layer.values()
                 for rule in rules
             ],
-            negated_words(self._item),
+            self._item,
         )
 
     def _take_refusals_of_substance(self) -> bool:

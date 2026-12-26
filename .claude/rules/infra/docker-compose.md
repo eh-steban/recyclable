@@ -51,6 +51,7 @@ services:
 | --- | --- |
 | Named volume (`app-db-data-18`) | Postgres persistence between restarts |
 | Bind mount (`./frontend`, `./backend`) | Hot reload |
+| Bind mount (`./private` at `/private`) | Test answers, drop-off list (D108) |
 | Anonymous volume (`/app/node_modules`, `/app/.next`) | Container-only, prevents host/container conflict |
 
 `app-db-data-18` mounts at `/var/lib/postgresql`, because Postgres 18
@@ -120,11 +121,10 @@ to a different platform:
 Differences from local:
 
 - Vercel handles SSG + edge caching automatically. Recycling pages are
-  statically generated and revalidated only when the ingestion-apply action
-  fires (via `revalidatePath`) -- no time-based ISR.
+  statically generated and refreshed at most hourly.
 - Railway sets `$PORT` -- `runner` stage respects it.
-- Neon connection string includes `?sslmode=require` -- env var difference
-  only.
+- Neon connection string includes `?sslmode=verify-full` -- env var
+  difference only.
 - No bind mounts in prod; code is baked into images.
 
 ## Troubleshooting

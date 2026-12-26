@@ -38,14 +38,13 @@ from tests.regression.extraction_scoring import (
 from tests.regression.extraction_set import load_extraction_set
 from tests.utils.fakes.extraction_llm import (
     DENVER_PAGE,
-    denver_page_extraction,
     source_extraction,
 )
 
 
 def test_the_denver_cases_scored_against_themselves_clear_the_bar() -> None:
     denver_set = for_source(load_extraction_set(), DENVER_PAGE)
-    rules, aliases = scored_output(denver_page_extraction(), DENVER_PAGE)
+    rules, aliases = scored_output(source_extraction(DENVER_PAGE), DENVER_PAGE)
 
     report = score_extraction(denver_set, rules, aliases)
 
@@ -59,7 +58,7 @@ def test_the_denver_cases_scored_against_themselves_clear_the_bar() -> None:
 def test_the_scored_quote_is_the_source_wording_not_the_stated_support() -> (
     None
 ):
-    extraction = denver_page_extraction()
+    extraction = source_extraction(DENVER_PAGE)
 
     rules, _ = scored_output(extraction, DENVER_PAGE)
 
@@ -70,7 +69,7 @@ def test_the_scored_quote_is_the_source_wording_not_the_stated_support() -> (
 
 
 def test_a_scored_proposal_quotes_its_anchored_passage() -> None:
-    extracted = denver_page_extraction().rules[0]
+    extracted = source_extraction(DENVER_PAGE).rules[0]
     anchored = replace(
         RuleProposal.from_extracted(extracted), quote="the anchored passage"
     )
@@ -82,7 +81,7 @@ def test_a_scored_proposal_quotes_its_anchored_passage() -> None:
 
 
 def test_an_unanchored_proposal_is_scored_on_its_source_wording() -> None:
-    extracted = denver_page_extraction().rules[0]
+    extracted = source_extraction(DENVER_PAGE).rules[0]
 
     scored = scored_proposal(
         DENVER_PAGE, RuleProposal.from_extracted(extracted)
@@ -99,7 +98,7 @@ def _denver_text() -> str:
 
 def test_a_model_whose_steps_match_no_passage_is_never_chosen() -> None:
     denver_set = for_source(load_extraction_set(), DENVER_PAGE)
-    extraction = denver_page_extraction()
+    extraction = source_extraction(DENVER_PAGE)
     reworded = replace(
         extraction,
         rules=tuple(
@@ -134,7 +133,7 @@ def test_a_model_whose_steps_match_no_passage_is_never_chosen() -> None:
 def test_the_report_entry_says_whether_preparation_was_scored() -> None:
     denver_set = for_source(load_extraction_set(), DENVER_PAGE)
     report = score_model_output(
-        denver_set, denver_page_extraction(), DENVER_PAGE, _denver_text()
+        denver_set, source_extraction(DENVER_PAGE), DENVER_PAGE, _denver_text()
     )
 
     entry = ModelResult(OPUS_MODEL_ID, report).entry()
@@ -153,7 +152,7 @@ def test_narrowing_to_a_source_keeps_only_its_cases() -> None:
 
 def test_the_report_names_the_models_that_cleared_the_bar() -> None:
     denver_set = for_source(load_extraction_set(), DENVER_PAGE)
-    rules, aliases = scored_output(denver_page_extraction(), DENVER_PAGE)
+    rules, aliases = scored_output(source_extraction(DENVER_PAGE), DENVER_PAGE)
     passing = score_extraction(denver_set, rules, aliases)
     failing = score_extraction(denver_set, [], [])
 
@@ -186,7 +185,7 @@ def _without_step(extraction: Extraction, step: str) -> Extraction:
 
 def test_a_listed_note_is_scored_in_each_rule_it_covers() -> None:
     denver_set = for_source(load_extraction_set(), DENVER_PAGE)
-    copied = denver_page_extraction()
+    copied = source_extraction(DENVER_PAGE)
     listed = replace(
         _without_step(copied, _METALS_NOTE),
         notes=(ExtractedNote(_METALS_NOTE, covers="Metals. Accepted"),),
@@ -238,7 +237,7 @@ def test_a_saved_output_without_notes_loads_with_none() -> None:
 
 def test_a_saved_output_round_trips_as_the_live_eval_writes_it() -> None:
     extraction = replace(
-        denver_page_extraction(),
+        source_extraction(DENVER_PAGE),
         notes=(ExtractedNote(_METALS_NOTE, covers="Metals. Accepted"),),
     )
     saved = json.dumps(dataclasses.asdict(extraction), default=str)
@@ -248,7 +247,7 @@ def test_a_saved_output_round_trips_as_the_live_eval_writes_it() -> None:
 
 def test_a_saved_output_is_rescored_as_a_run_would_store_it() -> None:
     denver_set = for_source(load_extraction_set(), DENVER_PAGE)
-    extraction = denver_page_extraction()
+    extraction = source_extraction(DENVER_PAGE)
     saved = json.dumps(dataclasses.asdict(extraction), default=str)
 
     report = rescore_saved_output(

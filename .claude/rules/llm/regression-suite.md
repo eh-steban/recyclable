@@ -52,8 +52,9 @@ type RegressionCase = {
 };
 ```
 
-Cases live in `backend/tests/regression/cases/` as JSON or YAML, one file
-per jurisdiction.
+Cases live in `private/eval/cases/` as YAML, one file per jurisdiction:
+they give the answers, and this repository is public. Without `private/`,
+as in CI, the tests that read them are skipped.
 
 ## Required cases (Day 1)
 

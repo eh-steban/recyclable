@@ -99,6 +99,9 @@ class TestSSRFDenyList:
             ("fd00::1", "http://ula.internal/"),
             ("100.64.0.1", "http://100.64.0.1/"),
             ("100.127.255.255", "http://100.127.255.255/"),
+            ("224.0.0.1", "http://multicast.test/"),
+            ("ff02::1", "http://multicast.test/"),
+            ("fec0::1", "http://site-local.test/"),
         ],
         ids=[
             "ipv4-loopback",
@@ -111,6 +114,9 @@ class TestSSRFDenyList:
             "ipv6-ula",
             "cgnat",
             "cgnat-upper",
+            "ipv4-multicast",
+            "ipv6-multicast",
+            "ipv6-site-local",
         ],
     )
     def test_denied_address_rejected(self, address: str, url: str) -> None:

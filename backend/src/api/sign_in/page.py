@@ -63,15 +63,18 @@ _HEADERS: Final = {
 def sign_in_page(
     request: AppRequest, sealed: str, problem: str | None = None
 ) -> HTMLResponse:
-    app = html.escape(request.client_name or "An app")
+    # Anyone may register an app under any name, so the host leads, and no
+    # direction mark in the name can reorder it.
+    name = "".join(c for c in request.client_name or "" if c.isprintable())
+    app = f" as <bdi>{html.escape(name)}</bdi>" if name else ""
     to = urlsplit(request.redirect_uri)
     # Never the user part: "claude.ai@evil.test" is evil.test.
     host = html.escape(to.netloc.rpartition("@")[2])
     alert = f'<p role="alert">{html.escape(problem)}</p>' if problem else ""
     return _page(
         f"""<h1>Find a drop-off place near you</h1>
-<p><strong>{app}</strong> ({host}) wants to look up places near you that take
-what your carts do not.</p>
+<p>An app at <strong>{host}</strong>, signing in{app}, wants to look up places
+near you that take what your carts do not.</p>
 <p>It will get your approximate location, to about a kilometer, for 12 hours.
 Google confirms you signed in; we do not ask it for your name or email, and we
 store nothing about you.</p>

@@ -1,0 +1,45 @@
+# Invented places in the drop-off list's format; the real list is private.
+read_on: '2026-12-23'
+kinds:
+  - name: furniture
+    called: [couch, table]
+  - name: mattress
+    called: []
+  - name: box spring
+    called: []
+  - name: household chemicals
+    called: [bleach]
+sites:
+  - name: Union Station Reuse
+    address: 1 Example St, Denver, CO 80202
+    latitude: 39.7527
+    longitude: -104.9992
+    accepts:
+      - {kind: furniture, quote: We take couches., source: 'https://example.org/a'}
+  - name: Mattress Recycler
+    address: 2 Example St, Denver, CO 80216
+    latitude: 39.7805
+    longitude: -104.9668
+    accepts:
+      - kind: box spring
+        quote: we recycle all mattresses and box springs
+        source: https://example.org/b
+        limit: Not wet or frozen.
+      - {kind: furniture, quote: Tables and couches, source: 'https://example.org/b'}
+  - name: Aurora Reuse
+    address: 3 Example St, Aurora, CO 80012
+    latitude: 39.7006
+    longitude: -104.8373
+    accepts:
+      - {kind: furniture, quote: Used furniture, source: 'https://example.org/c'}
+  - name: Boulder Reuse
+    address: 4 Example St, Boulder, CO 80301
+    latitude: 40.0150
+    longitude: -105.2705
+    accepts:
+      - {kind: furniture, quote: Used furniture, source: 'https://example.org/d'}
+pickups:
+  - name: Example Large Item Pickup
+    place: Denver
+    accepts:
+      - {kind: furniture, quote: Couches, source: 'https://example.org/e'}

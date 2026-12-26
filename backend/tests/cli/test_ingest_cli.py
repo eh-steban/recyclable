@@ -2,7 +2,7 @@
 
 The fetcher, the model and Jev are fakes; the database, the repos and
 the transaction are real, so these tests pin what a run commits. The
-page is the eval set's snapshot of Denver's accepted-items page.
+page is a few lines of Denver's accepted-items page.
 """
 
 import uuid
@@ -41,11 +41,11 @@ from src.domain.ingestion.source_fetcher import (
 )
 from src.domain.knowledge_base.rule import AcceptedStatus, Disposition
 from src.infra.db.source_run_lock import PgSourceRunLock
-from tests.regression.extraction_set import load_extraction_set
 from tests.utils.fakes.extraction_llm import (
     DENVER_PAGE,
     FakeExtractionLLM,
     denver_page_extraction,
+    denver_page_text,
 )
 from tests.utils.fakes.jev_judge import FakeJevJudge, no, yes
 from tests.utils.fakes.source_fetcher import (
@@ -54,14 +54,7 @@ from tests.utils.fakes.source_fetcher import (
     RefusingReader,
 )
 
-
-def _page_text() -> str:
-    source = load_extraction_set().source(DENVER_PAGE)
-    assert source is not None
-    return source.text
-
-
-_PAGE_TEXT = _page_text()
+_PAGE_TEXT = denver_page_text()
 _TIN_LINE = "Tin and steel cans, like soup, fruit, vegetable, and pet food cans"
 # The verify-fixture page its approved rules quote.
 _SEEDED_PAGE = "https://synthetic.example.com/recycling-guide"

@@ -13,8 +13,7 @@ paths:
 Production deployment shape. Loads when touching container, compose,
 Vercel, Railway, or CI config.
 
-- **Frontend:** Vercel (Next.js native; SSG + edge caching, event-driven
-  revalidation on ingestion-apply).
+- **Frontend:** Vercel (Next.js native; SSG + edge caching, refreshed hourly).
 - **Backend:** Railway (Python, Dockerfile build). Deploys two processes
   from one image: FastAPI HTTP service (uvicorn) and the async ingestion
   worker. The HTTP service is reachable from Vercel via private network

@@ -146,6 +146,7 @@ _WHERE: Final = frozenset({"at", "from", "in", "near", "on"})
 _HAZARDS: Final = frozenset(
     {"asbestos", "contaminated", "damaged", "leaking", "lithium", "moldy"}
     | {"puffy", "swollen", "treated"}
+    | {"bedbug", "bug", "infested", "rain", "soaked", "wet"}
 )
 
 

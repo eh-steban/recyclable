@@ -9,12 +9,12 @@ from fastapi.testclient import TestClient
 from src.api.deps import get_review_places
 from src.application.review_places import ReviewPlaces
 from src.domain.drop_off.review import PlaceReview, PlaceVerdict
-from src.infra.places.drop_off_sites import load_sites
 from src.infra.places.place_reviews import FilePlaceReviews
 from src.main import create_app
+from tests.utils.places import load_example_sites
 
 _PATH = "/admin/drop-off-places"
-_NAME = "Spring Back Colorado Mattress Recycling"
+_NAME = "Mattress Recycler"
 
 
 @pytest.fixture
@@ -31,9 +31,9 @@ def client(
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://x/x")
     app = create_app(admin_enabled=True)
     app.dependency_overrides[get_review_places] = lambda: ReviewPlaces(
-        load_sites, reviews
+        load_example_sites, reviews
     )
-    with TestClient(app) as opened:
+    with TestClient(app, base_url="http://localhost") as opened:
         yield opened
 
 

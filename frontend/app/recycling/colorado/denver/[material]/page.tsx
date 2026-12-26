@@ -9,7 +9,8 @@ import {
 import { MaterialDetail } from "@/components/material-detail";
 
 export const dynamicParams = false;
-export const revalidate = false;
+// Rules change without a deploy, so a retired one must leave the page.
+export const revalidate = 3600;
 
 export async function generateStaticParams() {
   const page = await fetchJurisdictionPage(DENVER_SLUG);
@@ -35,7 +36,9 @@ export async function generateMetadata({
     title: `${page.material.canonicalName} in Denver, CO` + " -- Recyclable",
     description:
       `Recycling rules for ${page.material.canonicalName}` +
-      ` in Denver, CO. Accepted status: ${page.rule.acceptedStatus}.`,
+      " in Denver, CO." +
+      // The page's own answer; one of its rules may say otherwise.
+      (page.status === "unknown" ? "" : ` Accepted status: ${page.status}.`),
   };
 }
 

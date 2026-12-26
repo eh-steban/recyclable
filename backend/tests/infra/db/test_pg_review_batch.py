@@ -70,7 +70,11 @@ def _denver(session: Session) -> _Denver:
     place = make_jurisdiction(slug=f"denver-{uuid.uuid4()}")
     PgJurisdictionRepo(session).save(place)
     url = f"https://www.denvergov.org/{uuid.uuid4()}"
-    document = make_source_document(jurisdiction_id=place.id, url=url)
+    document = make_source_document(
+        jurisdiction_id=place.id,
+        url=url,
+        source_text="aluminum can, steel can, carton, glass jar. Not listed.",
+    )
     PgSourceDocumentRepo(session).save(document)
     aluminum = make_material(
         slug=f"aluminum-cans-{uuid.uuid4()}",

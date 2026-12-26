@@ -4,7 +4,7 @@ Usage::
 
     python -m src.cli export-approved --out approved/knowledge-base.json
     python -m src.cli load-approved --file approved/knowledge-base.json
-    python -m src.cli load-approved --file ... --replace
+    python -m src.cli load-approved --file ... --replace [--dry-run]
 
 The export holds only what approval wrote; the file is never edited by
 hand. Loading only inserts: rows already stored are left as they are,
@@ -13,7 +13,7 @@ nothing (TR-15, TR-16, TR-17). With no file, loading warns and exits 0, so
 a fresh worktree still starts; `--replace` fails instead.
 
 `--replace` puts the file in place of the stored data, on a hosted copy only
-(D103).
+(D103). `--dry-run` makes every check and says what would change.
 """
 
 import argparse
@@ -78,11 +78,11 @@ def export_approved(engine: Engine, out: Path) -> None:
 
 
 def load_approved(
-    engine: Engine, path: Path, *, replace: bool = False
+    engine: Engine, path: Path, *, replace: bool = False, dry_run: bool = False
 ) -> LoadCounts:
     """Load the file in one transaction, first emptying the knowledge base
     when `replace`; raise ApprovedDataError, writing nothing, when the file
-    or the replacement is refused."""
+    or the replacement is refused. A dry run writes nothing either."""
     data = parse_approved_data(path.read_text(encoding="utf-8"))
     if replace and not settings.hosted_copy:
         raise ApprovedDataError(
@@ -100,11 +100,16 @@ def load_approved(
         if replace:
             if holds_review_history(session):
                 raise ApprovedDataError(
-                    "rules were reviewed in this database, so it is not a"
-                    + " hosted copy; its data is not replaced"
+                    "rules were reviewed in this database, or wait for review,"
+                    + " so it is not a hosted copy; its data is not replaced"
                 )
+            stored = len(PgRuleRepo(session).find_current())
+            print(f"{stored} rules stored, {len(data.rules)} in the file")
             clear_approved_data(session)
-        return LoadApprovedData(approved_data_repos(session)).execute(data)
+        counts = LoadApprovedData(approved_data_repos(session)).execute(data)
+        if dry_run:
+            session.rollback()
+        return counts
 
 
 def _fail(message: str) -> NoReturn:
@@ -150,6 +155,11 @@ def load_main(
         action="store_true",
         help="replace the stored data with the file's (hosted copy only)",
     )
+    _ = parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="check the file and the replacement, and write nothing",
+    )
     args = parser.parse_args(argv)
     _logging()
     path = Path(cast(str, args.file))
@@ -166,8 +176,12 @@ def load_main(
     if not path.is_file():
         _fail(f"{path} is not an approved-data file")
     try:
-        counts = load_approved(engine or get_engine(), path, replace=replace)
+        dry_run = cast(bool, args.dry_run)
+        counts = load_approved(
+            engine or get_engine(), path, replace=replace, dry_run=dry_run
+        )
     except ApprovedDataError as exc:
         _fail(str(exc))
     written = ", ".join(f"{k} {v}" for k, v in sorted(counts.written.items()))
-    print(f"Loaded {path}: {written or 'nothing new'}")
+    done = "Would load" if dry_run else "Loaded"
+    print(f"{done} {path}: {written or 'nothing new'}")

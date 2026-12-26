@@ -21,8 +21,8 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from starlette.requests import Request
 
-from src.api.mcp.gate import MAX_BODY_BYTES
 from src.api.rate_limit import RateLimit, client_key
+from src.api.request_gate import MAX_BODY_BYTES
 from src.api.schemas.drop_off import SignInNeededWire
 from src.api.schemas.item_answer import (
     MAX_ITEM_LEN,

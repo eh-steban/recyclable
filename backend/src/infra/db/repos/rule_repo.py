@@ -131,6 +131,11 @@ class PgRuleRepo:
         with translate_repo_exceptions("Rule", str(rule.id)):
             _ = self._session.execute(stmt)
 
+    def add(self, rule: Rule) -> None:
+        logger.debug("add rule_id=%s", rule.id)
+        with translate_repo_exceptions("Rule", str(rule.id)):
+            _ = self._session.execute(insert(RuleORM).values(self._row(rule)))
+
     def replace(self, old_id: RuleId, new_rule: Rule) -> None:
         """Mark the old row first, which takes it out of the current-rule
         index, so the plain insert meets no conflict; the deferred

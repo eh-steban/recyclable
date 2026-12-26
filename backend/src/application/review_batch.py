@@ -148,6 +148,25 @@ class _Materials:
             self._made[material.slug] = material
 
 
+def _check_said(
+    document: SourceDocument,
+    rules: Iterable[RuleProposal],
+    lines: Iterable[str] = (),
+) -> None:
+    """The page may have been read again since the batch was proposed, and
+    no longer say what it quotes (INV-LLM-002)."""
+    quotes = [*lines]
+    for rule in rules:
+        steps = (s.quote for s in rule.steps if s.source_url is None)
+        quotes += [q for q in (rule.quote, *steps) if q is not None]
+    for quote in quotes:
+        if not states(document.source_text, quote):
+            raise ApprovalConflictError(
+                f"{document.url} no longer says {quote!r}; reject the rule or"
+                + " read the page again"
+            )
+
+
 def _conflict(place: JurisdictionId, proposal: RuleProposal) -> str:
     day = proposal.effective_from
     when = day.isoformat() if day is not None else "no effective date"
@@ -274,6 +293,12 @@ class ReviewBatch:
             return self._approve_demand(batch, approved, marked)
         document = self._source(batch)
         rules = [r for r in batch.rules if r.state in _APPROVABLE]
+        lines = [
+            c
+            for c in batch.catch_alls
+            if c.state is ProposalState.PENDING and c.quote is not None
+        ]
+        _check_said(document, rules, (line.quote or "" for line in lines))
         materials = self._checked_materials(document, rules)
         for parent in batch.parents:
             if parent.state is not ProposalState.PENDING:
@@ -288,11 +313,6 @@ class ReviewBatch:
         ]
         for alias in aliases:
             self._write_alias(alias, materials, analogy=alias.id in marked)
-        lines = [
-            c
-            for c in batch.catch_alls
-            if c.state is ProposalState.PENDING and c.quote is not None
-        ]
         for catch_all in lines:
             self._catch_all_repo.save(
                 CatchAllLine(
@@ -349,6 +369,7 @@ class ReviewBatch:
         after = batch.approve_rule(rule_id)
         [proposal] = [r for r in batch.rules if r.id == rule_id]
         document = self._source(batch)
+        _check_said(document, [proposal])
         materials = self._checked_materials(document, [proposal])
         self._write_rule(proposal, document, materials)
         self._ingestion_repo.save_batch(after)
@@ -413,7 +434,7 @@ class ReviewBatch:
         if proposal.replaces_rule_id is not None:
             self._rule_repo.replace(proposal.replaces_rule_id, rule)
         else:
-            self._rule_repo.save(rule)
+            self._rule_repo.add(rule)
 
     def _page(
         self, url: str, step: ProposedStep, document: SourceDocument

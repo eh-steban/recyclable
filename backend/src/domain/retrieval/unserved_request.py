@@ -1,6 +1,6 @@
 """A request the lookup did not serve, kept as usage data (D7, D66).
 
-A record holds the item text, the city or ZIP, the reason and the time,
+A record holds the item text, the city, state or ZIP, the reason and the time,
 never a street address or anything naming the caller. The reason tells
 demand (an item, place or qualifier to add) apart from broken stored
 data.
@@ -85,8 +85,8 @@ def unserved_reason(
 
 def recorded_location(location: str, city: str | None) -> str | None:
     """TR-23: a five-digit ZIP alone when the location holds one; else the
-    resolved city's name, or nothing. Text that names no known place may be
-    a street or a person (D105).
+    known city or state it names, or nothing. Other text may be a street or
+    a person (D105, D109).
 
     A number anywhere but the end of a comma-separated part may be a house
     number, so "14500 W Colfax Ave" never yields a ZIP."""

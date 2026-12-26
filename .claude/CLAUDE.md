@@ -108,8 +108,10 @@ recyclable/
   Language, translation at boundaries -- per
   `.claude/docs/ddd/principles-hub.md`. Tactical patterns (Aggregates,
   Repositories, etc.) are backend-only by default.
-- **Approved rules stay private:** this repository is public. Exports live
-  in `private/approved/`; never commit one here.
+- **Rules and answers stay private:** this repository is public. Exported
+  rules live in `private/approved/`, test answers and model outputs in
+  `private/eval/`, the drop-off list in `private/places/`; never commit
+  them here. Tests that read them are skipped where `private/` is absent.
 - **Fail fast:** detect errors at boundaries (HTTP request, ingestion
   source, LLM response), refuse to answer on missing evidence.
 

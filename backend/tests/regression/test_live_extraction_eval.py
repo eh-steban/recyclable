@@ -53,6 +53,7 @@ from src.infra.external.extraction_client import (
     AnthropicExtractionClient,
 )
 from src.infra.external.jev_client import TypesafeJevClient
+from src.infra.places.private_files import PRIVATE_DIR
 from tests.regression.extraction_models import (
     ModelResult,
     model_report,
@@ -73,7 +74,7 @@ from tests.regression.extraction_set import (
 
 _API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 # Each model's raw extraction, kept so scoring can be redone offline.
-_OUTPUTS_DIR = MODEL_REPORT_PATH.parent / "extraction-outputs"
+_OUTPUTS_DIR = PRIVATE_DIR / "eval" / "extraction-outputs"
 if not _API_KEY:
     raise RuntimeError(
         "the live extraction eval makes billable Haiku, Sonnet and Opus"

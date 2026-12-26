@@ -45,7 +45,6 @@ USER node
 # Next.js standalone output -- enable in next.config.ts: `output: 'standalone'`
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
-COPY --from=builder --chown=node:node /app/public ./public
 
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \

@@ -1,25 +1,38 @@
-"""Load the checked-in Census ZCTA-to-place file for Colorado (D62).
+"""Load the checked-in Census files: Colorado's ZCTA to place (D62), and
+every US place (D109).
 
-The file opens with one `#` line naming its source and vintage, then a
-`zcta,place,kind` header. A ZCTA spanning several places has one row
-per place.
+Each opens with one `#` line naming its source and vintage, then a
+`zcta,place,kind` or `state,place` header. A ZCTA spanning several places
+has one row per place.
 """
 
 import csv
 from pathlib import Path
 
 from src.domain.retrieval.location_resolver import PlaceDirectory
+from src.domain.retrieval.us_places import UsPlaces
 
 COLORADO_ZCTA_PLACES = Path(__file__).with_name("colorado_zcta_places.csv")
+US_PLACES = Path(__file__).with_name("us_places.csv")
 
 
 class PlacesFileError(ValueError):
-    """The places file is missing or holds a row with no ZCTA or place."""
+    """A places file is missing or holds a bad entry."""
 
 
 def load_places(path: Path = COLORADO_ZCTA_PLACES) -> PlaceDirectory:
     """Raises PlacesFileError naming the file, and the line of a bad row
     (TR-19)."""
+    return PlaceDirectory.of(_rows(path))
+
+
+def load_us_places(path: Path = US_PLACES) -> UsPlaces:
+    """Raises PlacesFileError as `load_places` does."""
+    return UsPlaces.of(_rows(path))
+
+
+def _rows(path: Path) -> list[tuple[str, str]]:
+    """The first two columns of each row."""
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as exc:
@@ -33,11 +46,11 @@ def load_places(path: Path = COLORADO_ZCTA_PLACES) -> PlaceDirectory:
         if not header_seen:
             header_seen = True
             continue
-        zcta = row[0].strip()
+        area = row[0].strip()
         place = row[1].strip() if len(row) > 1 else ""
-        if not zcta or not place:
+        if not area or not place:
             raise PlacesFileError(
-                f"{path} line {number}: a row needs a ZCTA and a place"
+                f"{path} line {number}: a row needs a ZCTA or state and a place"
             )
-        rows.append((zcta, place))
-    return PlaceDirectory.of(rows)
+        rows.append((area, place))
+    return rows

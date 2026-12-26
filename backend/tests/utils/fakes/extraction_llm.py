@@ -1,13 +1,15 @@
-"""A fake ExtractionLLM, and the Denver page's expected extraction.
+"""A fake ExtractionLLM, and the expected extraction of a source.
 
-`denver_page_extraction` renders the extraction eval set's cases for
-Denver's accepted-items page as the model's output would carry them:
-each expected quote is the rule's source wording, and its stated
-support is that quote lower-cased with its closing stop toggled: a
-rewording, as a model's would be, close enough that anchoring finds the
-quote again.
+`source_extraction` renders an extraction set's cases for one source as
+the model's output would carry them; `denver_page_extraction` does so for
+the short page the run's tests read. Each expected quote is the rule's
+source wording, and its stated support is that quote lower-cased with its
+closing stop toggled: a rewording, as a model's would be, close enough
+that anchoring finds the quote again.
 """
 
+from functools import cache
+from pathlib import Path
 from typing import final
 
 from src.domain.ingestion.extraction_llm import (
@@ -66,9 +68,11 @@ def _parents(extraction_set: ExtractionSet, url: str) -> list[ExtractedParent]:
     ]
 
 
-def source_extraction(url: str) -> Extraction:
-    """The eval set's expected output for one source, as an Extraction."""
-    extraction_set = load_extraction_set()
+def source_extraction(
+    url: str, extraction_set: ExtractionSet | None = None
+) -> Extraction:
+    """The set's expected output for one source; the private set by default."""
+    extraction_set = extraction_set or load_extraction_set()
     catch_all = next(
         (c.quote for c in extraction_set.catch_alls if c.source == url), None
     )
@@ -88,8 +92,20 @@ def source_extraction(url: str) -> Extraction:
     )
 
 
+@cache
+def _short_set() -> ExtractionSet:
+    path = Path(__file__).parents[1] / "data" / "short-page.yaml"
+    return load_extraction_set(path, path)
+
+
+def denver_page_text() -> str:
+    source = _short_set().source(DENVER_PAGE)
+    assert source is not None
+    return source.text
+
+
 def denver_page_extraction() -> Extraction:
-    return source_extraction(DENVER_PAGE)
+    return source_extraction(DENVER_PAGE, _short_set())
 
 
 @final

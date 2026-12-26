@@ -1,4 +1,4 @@
-"""Load the checked-in drop-off sites and ZIP points (D79, D80)."""
+"""Load the drop-off sites, a private file, and ZIP points (D79, D80)."""
 
 import csv
 from datetime import date
@@ -18,8 +18,9 @@ from src.domain.drop_off.site import (
     SiteDirectory,
 )
 from src.infra.places.census_places import PlacesFileError
+from src.infra.places.private_files import PRIVATE_DIR
 
-DROP_OFF_SITES = Path(__file__).with_name("drop_off_sites.yaml")
+DROP_OFF_SITES = PRIVATE_DIR / "places" / "drop_off_sites.yaml"
 COLORADO_ZCTA_POINTS = Path(__file__).with_name("colorado_zcta_points.csv")
 
 

@@ -64,6 +64,10 @@ from tests.utils.builders.knowledge_base import (
     make_source_document,
 )
 
+_TEXT = """Aluminum beverage cans
+Plastic buckets up to 5 gallons
+Plastic buckets over 5 gallons
+"""
 _PAGE = "https://www.denvergov.org/accepted-for-recycling"
 _AT = datetime(2026, 12, 13, 9, 0, tzinfo=UTC)
 _CATCH_ALL = "If an item is not listed, do not put it in the recycling."
@@ -131,7 +135,7 @@ def _seed_by_hand(session: Session) -> _HandSeeded:
     denver = make_jurisdiction()
     PgJurisdictionRepo(session).save(denver)
     document = make_source_document(
-        jurisdiction_id=denver.id, url=_PAGE, source_text=_CATCH_ALL
+        jurisdiction_id=denver.id, url=_PAGE, source_text=_TEXT + _CATCH_ALL
     )
     PgSourceDocumentRepo(session).save(document)
     materials = PgMaterialRepo(session)
@@ -863,6 +867,58 @@ def test_a_replacing_load_is_refused_where_a_rule_was_retired(
     _ = cli.load_approved(db_engine, out)
     with Session(db_engine) as session, session.begin():
         _ = session.execute(text("update rules set retired_at = now()"))
+    before = _counts(db_engine)
+
+    with pytest.raises(SystemExit):
+        cli.load_main(["--file", str(out), "--replace"], engine=db_engine)
+
+    assert _counts(db_engine) == before
+
+
+@pytest.mark.integration
+def test_a_dry_run_counts_what_would_change_and_writes_nothing(
+    approved: _Approved,
+    db_engine: Engine,
+    tmp_path: Path,
+    truncate_all: Callable[[], None],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _ = approved
+    _hosted(monkeypatch)
+    out = tmp_path / "kb.json"
+    cli.export_approved(db_engine, out)
+    truncate_all()
+    before = _counts(db_engine)
+
+    cli.load_main(
+        ["--file", str(out), "--replace", "--dry-run"], engine=db_engine
+    )
+
+    said = capsys.readouterr().out
+    assert "0 rules stored, 1 in the file" in said
+    assert "Would load" in said
+    assert _counts(db_engine) == before
+
+
+@pytest.mark.integration
+def test_a_replacing_load_is_refused_where_a_batch_waits_for_review(
+    approved: _Approved,
+    db_engine: Engine,
+    tmp_path: Path,
+    truncate_all: Callable[[], None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _ = approved
+    _hosted(monkeypatch)
+    out = tmp_path / "kb.json"
+    cli.export_approved(db_engine, out)
+    truncate_all()
+    _ = cli.load_approved(db_engine, out)
+    with Session(db_engine) as session, session.begin():
+        _ = session.execute(
+            text("update ingestion_batches set state = 'pending'")
+        )
     before = _counts(db_engine)
 
     with pytest.raises(SystemExit):

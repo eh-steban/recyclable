@@ -27,6 +27,54 @@ QUALIFIER_STOPWORDS: Final = frozenset(
 # A qualifier with one of these names what its line leaves out.
 _EXCLUDING: Final = NEGATIONS | {"except", "excluding", "other", "without"}
 
+# "Don't" is read as two words.
+_RULED_OUT: Final = NEGATIONS | {"don", "needn", "never", "without"}
+
+# In a line's text, these leave out the next word ("un-coated") or the rest
+# of their clause ("except wax coated"); "free of" does the latter too.
+_LEAVES_NEXT: Final = frozenset({"non", "un"})
+_LEAVES_REST: Final = (_EXCLUDING | _RULED_OUT) - _LEAVES_NEXT - {"other"}
+_CLAUSE: Final = re.compile(r"[,;.()\t\n]")
+
+# "Over 5 gallons" is not a line on a 5-gallon bucket.
+_BEYOND: Final = re.compile(
+    r"\b(?:over|(?:bigger|greater|larger|longer|more) than)\s+(\d+)\b",
+    re.IGNORECASE,
+)
+
+# A line for sizes over one, with its number and unit; and the size an item
+# states: "5", "5.5", "5 1/2", "3-5".
+_LIMIT: Final = re.compile(
+    r"\bover\s+(?P<most>\d+)\s+(?P<unit>[a-z]+)\b", re.IGNORECASE
+)
+_SIZE: Final = re.compile(
+    r"(?<![\d.,/])(?P<size>\d+(?:\.\d+)?)"
+    + r"(?P<part>\s*[\u00bc-\u00be]|\s+(?:and\s+)?\d+/\d+|\s+and\s+a\s+half)?"
+    + r"(?:\s*(?:-|\u2013|to)\s*(?P<high>\d+(?:\.\d+)?))?"
+    + r"[\s+-]*(?:u\.?s\.?\s+)?(?P<unit>[a-z]+)",
+    re.IGNORECASE,
+)
+_UNITS: Final = {"gal": "gallon"}
+# A count or a label beside the size: "2 5-gallon", "#2".
+_COUNTED: Final = re.compile(r"^\s*\d+\s+(?=\d+\b(?!/))|#\d\b")
+# What makes a size more than its number; "more than one handle" does not.
+_AT_LEAST: Final = re.compile(
+    r"[>+\u2265]|\b(?:beyond|exceed(?:s|ing)?|excess|least|min|minimum|plus"
+    + r"|upwards?|(?:and|or) up"
+    + r"|(?:above|bigger|greater|larger|longer|more|over)"
+    + r"(?!\s+than\s+(?!an?\s+\d|\d)))\b",
+    re.IGNORECASE,
+)
+_LESS: Final = re.compile(r"[<\u2264]|\b(?:below|less|under)\b", re.IGNORECASE)
+_NOT_MORE: Final = re.compile(
+    r"\b(?:no|not)\s+(?:\w+ing|\w+)(?:\s+than)?\b", re.IGNORECASE
+)
+
+# Ways to say "over" a size, read as that word when no rule uses them.
+_OVER: Final = frozenset(
+    {"above", "bigger", "greater", "larger", "longer", "more", "over"}
+)
+
 # Plastics are labeled with one digit: "#5", "number 5".
 _LABEL_RANGE: Final = re.compile(r"#(?P<low>\d)\s*[-\u2013]\s*#?(?P<high>\d)\b")
 _LABEL: Final = re.compile(r"(?:#|\bnumber)\s*(\d)\b", re.IGNORECASE)
@@ -53,7 +101,9 @@ def names_word(rule: Rule, word: str, said: Collection[str] = ()) -> bool:
     """Whether the rule names `word`, as a whole word, in its qualifier,
     quote or preparation steps. A line "without the #1-7 stamp" is not
     about a #7, unless the item's words `said` leave something out too, and
-    a line on "#7" is about no other number its quote gives."""
+    a line on "#7" is about no other number its quote gives. Nor does a line
+    that takes the item name what its text rules out: "un-coated" names no
+    coated plate."""
     qualifier = rule.qualifier or ""
     own = words_of(qualifier)
     if word.isdigit() and word not in own and any(w.isdigit() for w in own):
@@ -64,10 +114,29 @@ def names_word(rule: Rule, word: str, said: Collection[str] = ()) -> bool:
         and word not in _states(qualifier)
     ):
         return False
-    texts = (qualifier, rule.source_quote, *rule.preparation_steps)
+    if word in _BEYOND.findall(qualifier) and _OVER.isdisjoint(said):
+        return False
+    if word in own:
+        return True
     return any(
-        word in words_of(text) or word in _labels(text) for text in texts
+        word in (_kept(text) if _takes(rule) else words_of(text))
+        or word in _labels(text)
+        for text in (rule.source_quote, *rule.preparation_steps)
     )
+
+
+def _kept(text: str) -> set[str]:
+    """The words of a line's text, less those it rules out."""
+    kept: set[str] = set()
+    for clause in _CLAUSE.split(text):
+        before = ""
+        for word in words_of(clause):
+            if word in _LEAVES_REST or (before, word) == ("free", "of"):
+                break
+            if before not in _LEAVES_NEXT:
+                kept.add(word)
+            before = word
+    return kept
 
 
 def _labels(text: str) -> set[str]:
@@ -120,21 +189,75 @@ def read_words(
     checked: Sequence[str],
     known: Collection[str],
     rules: Sequence[Rule],
-    negated: Collection[str] = frozenset(),
+    item: str = "",
 ) -> WordReading:
     """Sort the checked words against the known qualifiers and the
-    current rules on the item's matched materials, on every layer."""
+    current rules on the item's matched materials, on every layer. `item`
+    is the whole text they come from."""
+    negated = negated_words(item)
+    checked = _against_limit(checked, rules, item)
     qualifiers: list[str] = []
     uncovered: list[str] = []
     unrecognized: list[str] = []
-    for word in checked:
-        if word not in known or word in negated:
-            unrecognized.append(word)
+    sized = any(word.isdigit() for word in checked)
+    for said in checked:
+        word = "over" if sized and said in _OVER - {*known} else said
+        if word not in known or said in negated:
+            unrecognized.append(said)
             continue
         qualifiers.append(word)
-        if not any(names_word(rule, word, checked) for rule in rules):
+        in_passing = word == "food" and _HOLDS_FOOD.search(item) is not None
+        if in_passing or not any(
+            names_word(rule, word, checked) for rule in rules
+        ):
             uncovered.append(word)
     return WordReading(tuple(qualifiers), tuple(uncovered), tuple(unrecognized))
+
+
+def _against_limit(
+    checked: Sequence[str], rules: Sequence[Rule], item: str
+) -> Sequence[str]:
+    """The checked words, with the size the item states read against the
+    size a line starts over: "4 gallon" as that line's "5", "6.5 gallon" as
+    "over 5". A size this cannot read plainly is left out, so the lookup
+    asks which line holds."""
+    limits = {
+        (int(m["most"]), singular(m["unit"].lower()))
+        for rule in rules
+        if (m := _LIMIT.search(rule.qualifier or "")) is not None
+    }
+    text = _COUNTED.sub(" ", item)
+    if not item or len(limits) != 1:
+        return checked
+    [(most, unit)] = limits
+    if not any(c.isdigit() for c in text):
+        # The number is a label or a count, not the line's size.
+        return [w for w in checked if w != str(most)]
+    stated = [
+        m
+        for m in _SIZE.finditer(text)
+        if (u := singular(m["unit"].lower())) == unit or _UNITS.get(u) == unit
+    ]
+    unread = text
+    for m in stated:
+        unread = unread.replace(m.group(), " ", 1)
+    said_more = _AT_LEAST.search(_NOT_MORE.sub(" ", text)) is not None
+    sizes = [float(m["high"] or m["size"]) for m in stated]
+    over = any(
+        size > most or (size == most and (m["part"] or said_more))
+        for size, m in zip(sizes, stated, strict=True)
+    )
+    plain = len(stated) == 1 and not any(c.isdigit() for c in unread)
+    read = {
+        *_OVER,
+        "than",
+        *(w for m in stated for w in words_of(m.group())),
+        *(w for m in _AT_LEAST.finditer(text) for w in words_of(m.group())),
+    }
+    rest = [w for w in checked if w not in read and not w.isdigit()]
+    if not plain or (said_more and not over) or (over and _LESS.search(text)):
+        return rest
+    return (*rest, *(("over",) if over else ()), str(most))
 
 
 def picks_line(
@@ -256,11 +379,12 @@ def refused_in_any_state(rules: Sequence[Rule], words: Collection[str]) -> bool:
 
 
 # Food or grease can be washed off; a wet item is not dirty.
-_WASHED_OFF: Final = _DIRTYING - {"wet"}
+_WASHED_OFF: Final = (_DIRTYING - {"wet"}) | {"food", "residue"}
+# "Pet food can" says what a can is for; "can with food" that it is dirty.
+_HOLDS_FOOD: Final = re.compile(
+    r"\b(?:with|full of)\s+(?:\w+\s+)?food\b", re.IGNORECASE
+)
 _ASKS_CLEAN: Final = re.compile(r"\bfree of food\b|\brinsed?\b", re.IGNORECASE)
-
-# "Don't" is read as two words.
-_RULED_OUT: Final = NEGATIONS | {"don", "needn", "never", "without"}
 
 
 def taken_once_clean(

@@ -71,7 +71,7 @@ def _resolve_all_ips(host: str) -> list[str]:
 
 
 def _is_private_address(addr_str: str) -> bool:
-    """True if addr_str is loopback, private, link-local, reserved or CGNAT.
+    """True if addr_str is an address no public site is served from.
 
     An address that does not parse is treated as denied: its safety
     cannot be shown. IPv4-mapped IPv6 is unwrapped for the CGNAT check;
@@ -87,12 +87,15 @@ def _is_private_address(addr_str: str) -> bool:
         or addr.is_loopback
         or addr.is_link_local
         or addr.is_reserved
+        or addr.is_multicast
     ):
         return True
 
     if isinstance(addr, ipaddress.IPv4Address):
         return addr in _CGNAT_NETWORK
 
+    if addr.is_site_local:
+        return True
     mapped = addr.ipv4_mapped
     return mapped is not None and mapped in _CGNAT_NETWORK
 

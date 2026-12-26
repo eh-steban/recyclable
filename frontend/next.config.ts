@@ -18,6 +18,16 @@ const nextConfig: NextConfig = {
   pageExtensions: adminEnabled()
     ? [...ADMIN_PAGE_EXTENSIONS, ...PAGE_EXTENSIONS]
     : PAGE_EXTENSIONS,
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      ],
+    },
+  ],
   // The dev server blocks its hot-reload socket for any other origin, and
   // a page that loses the socket never hydrates: its buttons do nothing.
   allowedDevOrigins: ["127.0.0.1"],

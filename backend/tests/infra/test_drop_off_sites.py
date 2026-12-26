@@ -1,4 +1,4 @@
-"""The checked-in drop-off sites and ZIP points (D79, D80)."""
+"""The drop-off sites and ZIP points (D79, D80)."""
 
 from pathlib import Path
 
@@ -9,7 +9,6 @@ from src.domain.drop_off.review import PlaceReview, PlaceVerdict, mark_of
 from src.domain.drop_off.site import NamedItem, Point, named_item, nearest
 from src.infra.places.census_places import PlacesFileError
 from src.infra.places.drop_off_sites import (
-    DROP_OFF_SITES,
     load_sites,
     load_zip_points,
 )
@@ -17,6 +16,7 @@ from src.infra.places.place_reviews import (
     FilePlaceReviews,
     load_reviewed_sites,
 )
+from tests.utils.places import EXAMPLE_SITES
 
 
 def _named(item: str) -> NamedItem:
@@ -78,7 +78,7 @@ def test_a_broken_reviews_file_is_named(tmp_path: Path) -> None:
     _ = path.write_text('{"Depot": {"verdict": "maybe"}}', encoding="utf-8")
 
     with pytest.raises(PlacesFileError, match="reviews.json"):
-        _ = load_reviewed_sites(path)
+        _ = FilePlaceReviews(path).all()
 
 
 @pytest.mark.parametrize(
@@ -142,7 +142,7 @@ def test_a_zip_is_placed_at_its_point() -> None:
 def test_a_bad_site_stops_the_load(
     tmp_path: Path, change: dict[str, object], message: str
 ) -> None:
-    content = yaml.safe_load(DROP_OFF_SITES.read_text(encoding="utf-8"))
+    content = yaml.safe_load(EXAMPLE_SITES.read_text(encoding="utf-8"))
     content["sites"][0].update(change)
     path = tmp_path / "sites.yaml"
     _ = path.write_text(yaml.dump(content), encoding="utf-8")

@@ -27,6 +27,7 @@ from src.domain.retrieval.layered_answer import (
     LayeredAnswer,
     NoteCode,
 )
+from src.domain.retrieval.us_places import UsPlaces
 from tests.utils.builders.knowledge_base import (
     make_jurisdiction,
     make_material,
@@ -88,6 +89,7 @@ class _World:
         self, cache: AnswerCache | None = None, today: date = TODAY
     ) -> LookUpItem:
         return LookUpItem(
+            us_places=UsPlaces({}),
             jurisdiction_repo=self.store.places,
             rule_repo=self.store,
             source_repo=self.store.sources,

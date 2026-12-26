@@ -1,5 +1,4 @@
-"""The Census ZCTA-to-place file for Colorado, loaded into a place
-directory (D62, TR-19)."""
+"""The checked-in Census place files, loaded (D62, D109, TR-19)."""
 
 from pathlib import Path
 
@@ -7,7 +6,11 @@ import pytest
 
 from src.domain.retrieval.layered_answer import PlaceRef
 from src.domain.retrieval.location_resolver import resolve_location
-from src.infra.places.census_places import PlacesFileError, load_places
+from src.infra.places.census_places import (
+    PlacesFileError,
+    load_places,
+    load_us_places,
+)
 
 
 def test_loader_reads_the_checked_in_file() -> None:
@@ -20,6 +23,10 @@ def test_loader_reads_the_checked_in_file() -> None:
         PlaceRef(name="Denver", slug="denver-co-us"),
     )
     assert len(resolve_location("80012", directory)) > 1
+
+
+def test_a_city_outside_colorado_is_in_the_us_list() -> None:
+    assert load_us_places().find("Austin, TX") == "Austin, TX"
 
 
 def test_missing_file_raises(tmp_path: Path) -> None:

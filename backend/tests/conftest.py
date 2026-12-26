@@ -29,11 +29,43 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 
+from src.infra.places.census_places import PlacesFileError
+from src.infra.places.private_files import PRIVATE_DIR
 from tests.utils.fakes.answer_audit_record_repo import MemAnswerAuditRecordRepo
 from tests.utils.fakes.jurisdiction_repo import MemJurisdictionRepo
 from tests.utils.fakes.material_repo import MemMaterialRepo
 from tests.utils.fakes.rule_repo import MemRuleRepo
 from tests.utils.fakes.source_repo import MemSourceRepo
+
+# ---------------------------------------------------------------------------
+# Private files (D108)
+# ---------------------------------------------------------------------------
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_setup() -> Generator[None]:
+    with _skipped_without_private_files():
+        return (yield)
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_call() -> Generator[None]:
+    with _skipped_without_private_files():
+        return (yield)
+
+
+@contextlib.contextmanager
+def _skipped_without_private_files() -> Generator[None]:
+    """A checkout without private/, as in CI, cannot run what reads the test
+    answers or the drop-off list."""
+    try:
+        yield
+    except (FileNotFoundError, PlacesFileError) as exc:
+        checked_out = PRIVATE_DIR.is_dir() and any(PRIVATE_DIR.iterdir())
+        if checked_out or str(PRIVATE_DIR) not in str(exc):
+            raise
+        pytest.skip("private/ is not checked out")
+
 
 # ---------------------------------------------------------------------------
 # Test-database URL -- NEVER the dev ``recyclable`` database

@@ -20,6 +20,7 @@ from src.domain.knowledge_base.material_normalizer import (
 )
 from src.domain.knowledge_base.rule import AcceptedStatus, Disposition, Rule
 from src.domain.knowledge_base.source import SourceDocument
+from src.domain.retrieval.us_places import UsPlaces
 from tests.utils.builders.knowledge_base import (
     make_jurisdiction,
     make_material,
@@ -54,6 +55,7 @@ class LookupWorld:
     def look_up(self, cache: AnswerCache) -> Generator[LookUpItem]:
         """`create_app`'s `look_up`: a lookup over this world."""
         yield LookUpItem(
+            us_places=UsPlaces({}),
             jurisdiction_repo=self.places,
             rule_repo=self.rules,
             source_repo=self.sources,

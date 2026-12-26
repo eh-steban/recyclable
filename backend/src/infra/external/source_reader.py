@@ -2,9 +2,9 @@
 
 HTML uses the standard library's html.parser. Each block element starts
 a new line, so a passage found later follows the page's own lines;
-inline markup (em, a, span) stays inside its line. Script, style and
-template content is dropped, and the <title> is kept apart as the page's
-title.
+inline markup (em, a, span) stays inside its line. Script, style,
+template and hidden content is dropped, and the <title> is kept apart as
+the page's title.
 
 A PDF is read by pdf_text in a child process capped in memory and time.
 """
@@ -16,6 +16,7 @@ import re
 import signal
 import subprocess
 import sys
+from collections.abc import Set
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Final, cast, override
@@ -80,7 +81,30 @@ _BLOCK_TAGS: Final = frozenset(
 _DROPPED_TAGS: Final = frozenset(
     {"head", "noscript", "script", "style", "svg", "template"}
 )
+_VOID_TAGS: Final = frozenset(
+    {"area", "base", "br", "col", "embed", "hr", "img", "input", "link"}
+    | {"meta", "source", "track", "wbr"}
+)
+# An open tag of the first kind ends at one of the second, unless one of the
+# third stands between: HTML lets these go unclosed.
+_ENDED_BY: Final = (
+    ({"li"}, {"li"}, {"ul", "ol", "menu"}),
+    ({"dt", "dd"}, {"dt", "dd"}, {"dl"}),
+    ({"td", "th"}, {"td", "th", "tr", "tbody", "tfoot"}, {"table"}),
+    ({"tr"}, {"tr", "tbody", "tfoot"}, {"table"}),
+    ({"option"}, {"option", "optgroup"}, {"select"}),
+    ({"thead", "tbody", "tfoot"}, {"tbody", "tfoot"}, {"table"}),
+    ({"p"}, _BLOCK_TAGS - {"br"}, {"button", "td", "th"}),
+)
+# Bounds the time a page of nested tags takes; a real one nests under 100.
+_MOST_OPEN: Final = 500
+_COMMENT: Final = re.compile(r"/\*.*?\*/", re.DOTALL)
 _SPACE: Final = re.compile(r"\s+")
+# Zero-width and direction marks, which would show the owner other text than
+# the quote holds.
+_UNSEEN: Final = re.compile(
+    "[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]"
+)
 
 
 class _TextCollector(HTMLParser):
@@ -91,9 +115,12 @@ class _TextCollector(HTMLParser):
         self._line: list[str] = []
         self._dropped_depth: int = 0
         self._in_title: bool = False
+        self.hidden_parts: list[str] = []
+        # Each open element, and whether it hides what it holds.
+        self._open: list[tuple[str, bool]] = []
 
     def _end_line(self) -> None:
-        line = _SPACE.sub(" ", "".join(self._line)).strip()
+        line = _SPACE.sub(" ", _UNSEEN.sub("", "".join(self._line))).strip()
         if line:
             self.lines.append(line)
         self._line = []
@@ -102,6 +129,7 @@ class _TextCollector(HTMLParser):
     def handle_starttag(
         self, tag: str, attrs: list[tuple[str, str | None]]
     ) -> None:
+        self._opened(tag, attrs)
         if tag == "title":
             self._in_title = True
         elif tag in _DROPPED_TAGS:
@@ -109,15 +137,41 @@ class _TextCollector(HTMLParser):
         elif tag in _BLOCK_TAGS:
             self._end_line()
 
+    def _opened(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if self._dropped_depth > 0:
+            return
+        for tags, enders, within in _ENDED_BY:
+            if tag in enders:
+                self._close(tags, within)
+        if tag not in _VOID_TAGS:
+            if len(self._open) >= _MOST_OPEN:
+                raise UnreadableSourceError(
+                    f"HTML nested more than {_MOST_OPEN} elements deep"
+                )
+            self._open.append((tag, _is_hidden(tag, dict(attrs))))
+
+    def _close(self, tags: Set[str], within: Set[str] = frozenset()) -> None:
+        """Close the innermost open element of `tags`, and all inside it."""
+        for at in range(len(self._open) - 1, -1, -1):
+            if self._open[at][0] in tags:
+                del self._open[at:]
+                return
+            if self._open[at][0] in within:
+                return
+
     @override
     def handle_startendtag(
         self, tag: str, attrs: list[tuple[str, str | None]]
     ) -> None:
-        if tag in _BLOCK_TAGS:
-            self._end_line()
+        # A browser takes "<div/>" for an opening tag.
+        if tag != "title" and tag not in _DROPPED_TAGS:
+            self.handle_starttag(tag, attrs)
 
     @override
     def handle_endtag(self, tag: str) -> None:
+        if self._dropped_depth == 0 or tag in _DROPPED_TAGS:
+            # An inline tag never closes the block it stands in.
+            self._close({tag}, set() if tag in _BLOCK_TAGS else _BLOCK_TAGS)
         if tag == "title":
             self._in_title = False
         elif tag in _DROPPED_TAGS:
@@ -129,13 +183,35 @@ class _TextCollector(HTMLParser):
     def handle_data(self, data: str) -> None:
         if self._in_title:
             self.title_parts.append(data)
-        elif self._dropped_depth == 0:
+        elif self._dropped_depth > 0:
+            return
+        elif any(hides for _, hides in self._open):
+            self.hidden_parts.append(data)
+        else:
             self._line.append(data)
 
     @override
     def close(self) -> None:
         super().close()
         self._end_line()
+
+
+def _is_hidden(tag: str, attrs: dict[str, str | None]) -> bool:
+    """Whether a visitor never sees the element, so no rule may quote it.
+    One hidden by a stylesheet, or placed off the screen, still reads."""
+    if "hidden" in attrs and (attrs["hidden"] or "").lower() != "until-found":
+        return True
+    if tag == "dialog" and "open" not in attrs:
+        return True
+    style: dict[str, str] = {}
+    for part in _COMMENT.sub("", attrs.get("style") or "").split(";"):
+        name, _, value = part.partition(":")
+        style[name.strip().lower()] = value.split("!")[0].strip().lower()
+    return (
+        style.get("display") == "none"
+        or style.get("visibility") in ("hidden", "collapse")
+        or style.get("opacity") in ("0", "0%", "0.0")
+    )
 
 
 def _charset(content_type: str) -> str:
@@ -159,11 +235,16 @@ class HtmlSourceReader:
             )
         try:
             markup = fetched.body.decode(_charset(fetched.content_type))
-        except LookupError, UnicodeDecodeError:
+        except LookupError, UnicodeError:
             markup = fetched.body.decode("utf-8", errors="replace")
         collector = _TextCollector()
         collector.feed(markup)
         collector.close()
+        hidden = _SPACE.sub(" ", " ".join(collector.hidden_parts)).strip()
+        if hidden:
+            logger.warning(
+                "html %s: hidden text not read: %s", fetched.url, hidden[:300]
+            )
         title = _SPACE.sub(" ", "".join(collector.title_parts)).strip()
         return SourceReading(
             title=title or None, text="\n".join(collector.lines)

@@ -14,6 +14,15 @@ from src.domain.shared.repo import Repo
 
 
 class RuleRepo(Repo[Rule, RuleId], Protocol):
+    def add(self, rule: Rule) -> None:
+        """Store a new current rule.
+
+        Raises DuplicateAggregateError, writing nothing, when a current rule
+        already holds its place, material, qualifier and effective date
+        (INV-DATA-002).
+        """
+        ...
+
     def replace(self, old_id: RuleId, new_rule: Rule) -> None:
         """Mark the current rule `old_id` replaced by `new_rule`, then
         store `new_rule`; the old rule's content is kept (INV-DATA-001,

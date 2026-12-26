@@ -1,8 +1,7 @@
 """IngestSource: one run on a registered source builds a pending batch.
 
-The fake extraction LLM returns the extraction eval set's expected output
-for Denver's accepted-items page, read from the eval set's snapshot of
-that page, so these tests pin what the run does with a model's output:
+The fake extraction LLM returns the expected output for a short
+page, so these tests pin what the run does with a model's output:
 the batch it builds, the source it records, what it refuses to write,
 and how it waits on Jev.
 """
@@ -58,7 +57,6 @@ from src.domain.knowledge_base.rule import (
     Rule,
     RuleId,
 )
-from tests.regression.extraction_set import load_extraction_set
 from tests.utils.builders.knowledge_base import (
     make_jurisdiction,
     make_material,
@@ -69,6 +67,7 @@ from tests.utils.fakes.extraction_llm import (
     DENVER_PAGE,
     FakeExtractionLLM,
     denver_page_extraction,
+    denver_page_text,
 )
 from tests.utils.fakes.ingestion_repo import MemIngestionRepo
 from tests.utils.fakes.jev_judge import FakeJevJudge, no, yes
@@ -83,14 +82,7 @@ from tests.utils.fakes.source_fetcher import (
 )
 from tests.utils.fakes.source_repo import MemSourceRepo
 
-
-def _page_text() -> str:
-    source = load_extraction_set().source(DENVER_PAGE)
-    assert source is not None
-    return source.text
-
-
-_PAGE_TEXT = _page_text()
+_PAGE_TEXT = denver_page_text()
 _TIN_LINE = "Tin and steel cans, like soup, fruit, vegetable, and pet food cans"
 _CATCH_ALL = "If an item is not listed, do not put it in the recycling."
 _METALS_NOTE = "All items should be empty and free of food residue."
@@ -356,7 +348,7 @@ def test_a_run_leaves_a_pending_correction_on_its_source() -> None:
     correction = IngestionBatch.correction(
         id=IngestionBatchId(uuid.uuid4()),
         registered_source_id=run.registered.id,
-        rule=_rule(first, "glass bottle"),
+        rule=_rule(first, "steel can"),
         model_id="jev-1.13.0",
         at=datetime(2026, 12, 13, tzinfo=UTC),
     )
