@@ -1,5 +1,6 @@
 """FindDropOff: sites and home pickups for an item (DO-6, DO-7, DO-9)."""
 
+from dataclasses import replace
 from datetime import date
 
 from src.application.find_drop_off import FindDropOff
@@ -17,7 +18,7 @@ _HERE = Point(39.74, -104.99)
 _EVIDENCE = Evidence("Old couches", "https://dump.test", date(2026, 12, 23))
 _COUCHES = (Acceptance("furniture", _EVIDENCE),)
 _USE_CASE = FindDropOff(
-    SiteDirectory(
+    lambda: SiteDirectory(
         kinds=(ItemKind("furniture", ("couch",)), ItemKind("tire", ())),
         sites=(DropOffSite("Dump", "1 Main St", _HERE, _COUCHES),),
         pickups=(HomePickup("Large Item Pickup", "Denver", _COUCHES),),
@@ -54,3 +55,16 @@ def test_an_item_no_place_takes_gets_no_place() -> None:
 
     assert (known.kind, known.sites, known.pickups) == ("tire", (), ())
     assert (unknown.kind, unknown.sites, unknown.pickups) == (None, (), ())
+
+
+def test_a_list_published_later_answers_the_next_question() -> None:
+    empty = SiteDirectory(kinds=(ItemKind("tire", ()),), sites=(), pickups=())
+    dump = DropOffSite(
+        "Dump", "1 Main St", _HERE, (Acceptance("tire", _EVIDENCE),)
+    )
+    lists = iter([empty, replace(empty, sites=(dump,))])
+    use_case = FindDropOff(lambda: next(lists), places_at=lambda _: ())
+
+    before, after = (use_case.execute("tire", _HERE) for _ in range(2))
+
+    assert (len(before.sites), len(after.sites)) == (0, 1)

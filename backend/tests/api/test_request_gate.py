@@ -83,6 +83,7 @@ async def _status_of(
     receive: Receive,
     headers: list[tuple[bytes, bytes]],
     path: str = "/mcp",
+    method: str = "POST",
 ) -> int:
     sent: list[Message] = []
 
@@ -94,7 +95,7 @@ async def _status_of(
     )
     scope: Scope = {
         "type": "http",
-        "method": "POST",
+        "method": method,
         "path": path,
         "headers": headers,
         "client": ("10.1.2.3", 1),
@@ -103,13 +104,19 @@ async def _status_of(
     return cast(int, sent[0]["status"])
 
 
-@pytest.mark.parametrize("path", ["/mcp", "/sign-in"])
-async def test_an_unfinished_body_is_given_up_on(path: str) -> None:
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [("POST", "/mcp"), ("POST", "/sign-in")]
+    + [(m, "/authorize") for m in ("GET", "HEAD", "OPTIONS")],
+)
+async def test_an_unfinished_body_is_given_up_on(
+    method: str, path: str
+) -> None:
     async def stalled() -> Message:
         _ = await asyncio.Event().wait()
         raise AssertionError
 
-    assert await _status_of(stalled, [], path) == 408
+    assert await _status_of(stalled, [], path, method) == 408
 
 
 async def test_a_body_cut_off_by_its_sender_goes_no_further() -> None:
@@ -215,3 +222,49 @@ async def test_only_a_server_with_admin_takes_a_long_approval() -> None:
 
     assert hosted.status_code == 413
     assert local.status_code == 405
+
+
+@pytest.mark.parametrize("method", ["GET", "HEAD", "OPTIONS"])
+@pytest.mark.parametrize("path", ["/authorize", "/token", "/register"])
+async def test_a_large_body_is_refused_whatever_the_method(
+    method: str, path: str
+) -> None:
+    async with _http(_app()) as http:
+        response = await http.request(
+            method, path, content=b" " * (MAX_BODY_BYTES + 1)
+        )
+
+    assert response.status_code == 413
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        {"Origin": "https://app.test"},
+        # The SDK runs its handler for this one too: no origin, no preflight.
+        {"Access-Control-Request-Method": "POST"},
+    ],
+)
+async def test_an_options_that_is_no_preflight_is_limited(
+    headers: dict[str, str],
+) -> None:
+    async with _http(_app()) as http:
+        statuses = [
+            (await http.options("/register", headers=headers)).status_code
+            for _ in range(RATE_LIMIT + 1)
+        ]
+
+    assert statuses == [404] * RATE_LIMIT + [429]
+
+
+async def test_pages_and_preflights_have_no_caller_limit() -> None:
+    preflight = {
+        "Origin": "https://app.test",
+        "Access-Control-Request-Method": "POST",
+    }
+    async with _http(_app()) as http:
+        for _ in range(RATE_LIMIT + 1):
+            page = await http.get("/health")
+            asked = await http.options("/register", headers=preflight)
+            assert (page.status_code, asked.status_code) == (200, 404)

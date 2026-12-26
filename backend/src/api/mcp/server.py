@@ -192,7 +192,9 @@ def _add_find_drop_off(
         if person is None:
             return _result(SignInNeededWire().model_dump(), is_error=True)
         try:
-            answer = drop_off.use_case.execute(item, person)
+            answer = await run_in_threadpool(
+                drop_off.use_case.execute, item, person
+            )
             wire = drop_off_to_wire(answer).model_dump(mode="json")
         except Exception:
             # The SDK would put the exception text in the public result.

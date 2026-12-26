@@ -33,7 +33,12 @@ from contextlib import (
 from fastapi import FastAPI
 from mcp.server.fastmcp import FastMCP
 
-from src.api.deps import get_place_directory, get_us_places, open_look_up_item
+from src.api.deps import (
+    drop_off_sites,
+    get_place_directory,
+    get_us_places,
+    open_look_up_item,
+)
 from src.api.mcp.server import (
     FIND_DROP_OFF,
     MCP_PATH,
@@ -51,7 +56,6 @@ from src.api.sign_in.setup import SignIn, build_sign_in
 from src.application.answer_cache import AnswerCache
 from src.config import settings
 from src.infra.places.drop_off_sites import load_zip_points
-from src.infra.places.place_reviews import load_reviewed_sites
 
 logging.basicConfig(
     level=getattr(logging, settings.log_level.upper(), logging.INFO)
@@ -177,7 +181,7 @@ app = create_app(
     sign_in=build_sign_in(
         settings,
         mcp_path=MCP_PATH,
-        sites=load_reviewed_sites,
+        sites=drop_off_sites,
         zip_points=load_zip_points,
         places=get_place_directory,
     ),

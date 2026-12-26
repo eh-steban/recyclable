@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Puts the locally approved rules in place of the hosted server's.
+# Puts the locally approved rules, and the reviewed drop-off list, in place of
+# the hosted server's.
 #
 #   HOSTED_DATABASE_URL=... bin/publish-rules
 #
 # The URL can also sit in .env.hosted (gitignored). A copy of what was
-# published stays in private/approved/, to go back to or to reload:
+# published stays in private/approved/. To send a kept copy of the rules alone:
 #
 #   bin/publish-rules --file private/approved/knowledge-base.json
 
@@ -14,6 +15,8 @@ cd "$(dirname "$0")/.."
 
 kept=private/approved/knowledge-base.json
 staged=backend/approved/knowledge-base.json
+kept_list=private/approved/drop-off-list.json
+staged_list=backend/approved/drop-off-list.json
 from="${2:-}"
 if [[ $# -gt 0 && ("$1" != --file || ! -f "$from") ]]; then
   echo "usage: bin/publish-rules [--file FILE]" >&2
@@ -45,22 +48,37 @@ else
   docker compose exec -T app-backend \
     python -m src.cli export-approved \
     --out approved/knowledge-base.json </dev/null
+  docker compose exec -T app-backend \
+    python -m src.cli export-drop-off \
+    --out approved/drop-off-list.json </dev/null
 fi
 
 # Passed by name, so the password never shows in the process list.
-load() {
+hosted() {
   DATABASE_URL="$url" docker compose exec -T \
     -e DATABASE_URL -e HOSTED_COPY=true -e ADMIN_ENABLED=false app-backend \
-    python -m src.cli load-approved \
-    --file approved/knowledge-base.json --replace "$@" </dev/null
+    python -m src.cli "$@" </dev/null
+}
+load() {
+  hosted load-approved --file approved/knowledge-base.json --replace "$@"
+}
+load_list() {
+  hosted load-drop-off --file approved/drop-off-list.json "$@"
 }
 
 load --dry-run
-read -r -p "Replace the rules on $host? [y/N] " answer
+[[ -n "$from" ]] || load_list --dry-run
+what="rules and drop-off list"
+[[ -z "$from" ]] || what=rules
+read -r -p "Replace the $what on $host? [y/N] " answer
 [[ "$answer" == [yY] ]] || exit 1
 
 load
 
 mkdir -p "$(dirname "$kept")"
-[[ -n "$from" ]] || cp "$staged" "$kept"
-echo "Published. Commit $kept in private/ to keep this version."
+if [[ -z "$from" ]]; then
+  cp "$staged" "$kept"
+  load_list
+  cp "$staged_list" "$kept_list"
+fi
+echo "Published. Commit private/approved/ to keep this version."

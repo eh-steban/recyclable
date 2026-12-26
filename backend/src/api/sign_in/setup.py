@@ -86,13 +86,14 @@ def build_sign_in(
     settings: Settings,
     *,
     mcp_path: str,
-    sites: Callable[[], SiteDirectory],
+    sites: Callable[[], Callable[[], SiteDirectory]],
     zip_points: Callable[[], Mapping[str, Point]],
     places: Callable[[], PlaceDirectory],
     login: Login | None = None,
     clock: Callable[[], float] = time.time,
 ) -> SignIn | None:
-    """None when no sign-in setting is set (DO-11). Raises
+    """None when no sign-in setting is set (DO-11). `sites` is called only
+    past that, so a bad list stops only a server that uses it. Raises
     SignInConfigError when only some are, or the key is unusable."""
     values = {
         "PUBLIC_URL": settings.public_url,

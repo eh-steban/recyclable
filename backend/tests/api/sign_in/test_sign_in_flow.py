@@ -30,6 +30,7 @@ from src.api.rate_limit import RATE_LIMIT
 from src.api.sign_in.provider import TOKEN_SECONDS
 from src.api.sign_in.setup import SignInConfigError, build_sign_in
 from src.config import Settings
+from src.domain.drop_off.site import SiteDirectory
 from src.infra.places.census_places import load_places
 from src.infra.places.drop_off_sites import load_zip_points
 from src.main import create_app
@@ -60,13 +61,17 @@ def _settings(**changes: str) -> Settings:
     return Settings.model_validate({**values, **changes})
 
 
-def _app(login: FakeLogin, clock: Callable[[], float]) -> FastAPI:
+def _app(
+    login: FakeLogin,
+    clock: Callable[[], float],
+    sites: Callable[[], SiteDirectory] = load_example_sites,
+) -> FastAPI:
     return create_app(
         admin_enabled=False,
         sign_in=build_sign_in(
             _settings(),
             mcp_path=MCP_PATH,
-            sites=load_example_sites,
+            sites=lambda: sites,
             zip_points=load_zip_points,
             places=load_places,
             login=login,
@@ -213,6 +218,22 @@ async def test_a_person_signs_in_and_gets_the_nearest_places(
     kept = ("39.75", "-104.99")
     for private in (*where.values(), *kept, storage.tokens.access_token):
         assert private not in caplog.text
+
+
+async def test_a_list_that_cannot_be_read_gives_only_a_fixed_error() -> None:
+    def unread() -> SiteDirectory:
+        raise LookupError("no list on db.internal")
+
+    app = _app(FakeLogin(), _Clock(), unread)
+
+    async with _signed_in_session(
+        app, _Person(app, {"zip": _ZIP}), _Storage()
+    ) as session:
+        result = await session.call_tool("find_drop_off", {"item": "couch"})
+
+    assert result.isError is True
+    assert _content(result) == {"error": "lookup_failed"}
+    assert "db.internal" not in result.model_dump_json()
 
 
 async def test_an_item_no_place_takes_names_no_place() -> None:
@@ -566,7 +587,7 @@ def test_a_half_configured_sign_in_stops_the_server(
         _ = build_sign_in(
             _settings(**changes),
             mcp_path=MCP_PATH,
-            sites=load_example_sites,
+            sites=lambda: load_example_sites,
             zip_points=load_zip_points,
             places=load_places,
         )

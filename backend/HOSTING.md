@@ -1,11 +1,12 @@
 # Hosting the MCP server
 
-The server runs on Railway and its database on Neon. Only the MCP server
-goes live: the website, the admin pages and `find_drop_off` stay off.
+The server runs on Railway and its database on Neon. The MCP server goes live
+with both its tools: `check_item`, open to anyone, and `find_drop_off`, which
+asks for a Google sign-in. The website and the admin pages stay off.
 
-The hosted database is a copy. Rules are reviewed on the local admin page,
-and `bin/publish-rules` puts them in place of the hosted ones. The rules are
-not in this public repository, nor in the deployed image.
+The hosted database is a copy. Rules and drop-off places are reviewed on the
+local admin pages, and `bin/publish-rules` puts both in place of the hosted
+ones. Neither is in this public repository, nor in the deployed image.
 
 ## First launch
 
@@ -46,12 +47,35 @@ not in this public repository, nor in the deployed image.
    HOSTED_DATABASE_URL='postgresql+psycopg://...?sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca-certificates.crt'
    ```
 
-   Until then the server is up but knows no rules.
-5. **Address:** generate a Railway domain, or add your own.
-6. **Spending limits:** set a cap on both Railway and Neon before sharing the
+   Until then the server is up but knows no rules and no drop-off places.
+5. **Address:** generate a Railway domain, or add your own. Choose the one you
+   mean to keep, since sign-in is tied to it.
+6. **Sign-in:** in the Google Cloud console, create an OAuth client of type
+   "Web application", separate from the local one. Its redirect URI is the
+   address from step 5 followed by `/sign-in/return`. Publish the consent
+   screen ("In production"), or only the test users you list can sign in. The
+   app asks Google for `openid` alone. Then add these to Railway, all four or
+   none, or the server will not start:
+
+   | Variable | Value |
+   | --- | --- |
+   | `PUBLIC_URL` | the address from step 5, with `https://` |
+   | `GOOGLE_CLIENT_ID` | from the Google client |
+   | `GOOGLE_CLIENT_SECRET` | from the Google client |
+   | `SIGN_IN_KEY` | a new key, not the local one |
+
+   This prints a new key:
+
+   ```bash
+   docker compose exec -T app-backend python -c \
+     'from cryptography.fernet import Fernet as F; print(F.generate_key().decode())'
+   ```
+
+7. **Spending limits:** set a cap on both Railway and Neon before sharing the
    address. Check Neon's data transfer allowance: a new question reads about
-   165 KB from the database, a repeated one about 2 KB.
-7. **Uptime:** point a free uptime checker at `/health`. It does not touch the
+   165 KB from the database, a repeated one about 2 KB,
+   and each `find_drop_off` question about 18 KB.
+8. **Uptime:** point a free uptime checker at `/health`. It does not touch the
    database, so also run the check below after each deploy and each publish.
 
 ## Check a deploy
@@ -70,14 +94,20 @@ curl -s https://YOUR-ADDRESS/mcp \
 `/admin/batches`, `/lookup` and `/docs` must each answer 404. The
 front page says what the server keeps and how to get in touch.
 
-## Update the rules
+For `find_drop_off`, connect an app that supports MCP and ask where to take a
+couch. It should ask you to sign in, then name places near your ZIP code.
 
-1. Approve the changes on the local admin page.
-2. Run `bin/publish-rules`. It exports the rules, shows how many would replace
-   how many, asks before replacing them, and keeps a copy in `private/approved/`.
+## Update the rules or the drop-off places
+
+1. Approve the changes on the local admin pages.
+2. If the change came with new code, wait for its deploy, since that may
+   change the database.
+3. Run `bin/publish-rules`. It exports both, says how many rules would replace
+   how many and how many places there are, asks before replacing them, and
+   keeps a copy in `private/approved/`.
    No deploy is needed. Requests are answered from the old rules until the
    new ones are all in place.
-3. Commit the copy in `private/`, so there is a version to go back to.
+4. Commit the copies in `private/`, so there are versions to go back to.
 
 A database with a replaced or retired rule is refused, since that is where the
 rules are reviewed.
@@ -88,7 +118,13 @@ rules are reviewed.
   serving. The reason is in the deploy log.
 - **A wrong rule is live:** retire it on the admin page and publish. To go back
   a step, check out the older copy in `private/` and run
-  `bin/publish-rules --file private/approved/knowledge-base.json`.
+  `bin/publish-rules --file private/approved/knowledge-base.json`, which
+  leaves the drop-off places as they are. For those, restore the older
+  `private/places/` and publish.
+- **A wrong drop-off place is live:** mark it wrong on the admin page and
+  publish.
+- **Everyone must sign in again:** change `SIGN_IN_KEY` in Railway. Each app's
+  registration ends too, so some may need the server removed and added again.
 - **Too many requests:** each address may ask 30 questions a minute and
   everyone together 600. To stop all traffic, remove the domain in Railway.
 - **The database is lost:** create a new one, change `DATABASE_URL`,

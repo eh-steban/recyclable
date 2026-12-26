@@ -10,6 +10,8 @@ Supported subcommands:
 - ``discover`` -- find and sort candidate sources for a place
 - ``export-approved`` -- write the approved data to a file
 - ``load-approved``   -- load an approved-data file
+- ``export-drop-off`` -- write the reviewed drop-off list to a file
+- ``load-drop-off``   -- replace a hosted copy's drop-off list
 - ``aliases`` -- propose aliases on stored materials
 - ``steps`` -- add a step one page states to other pages' pending rules
 - ``unserved`` -- list unserved items and places by request count
@@ -29,6 +31,8 @@ _LAZY_SUBCOMMANDS = {
     "discover": ("discover", "main"),
     "export-approved": ("approved_data", "export_main"),
     "load-approved": ("approved_data", "load_main"),
+    "export-drop-off": ("drop_off_list", "export_main"),
+    "load-drop-off": ("drop_off_list", "load_main"),
     "aliases": ("aliases", "main"),
     "steps": ("steps", "main"),
     "unserved": ("unserved", "main"),
@@ -55,6 +59,8 @@ def main() -> None:
             "  discover -- find and sort candidate sources for a place\n"
             "  export-approved -- write the approved data to a file\n"
             "  load-approved   -- load an approved-data file\n"
+            "  export-drop-off -- write the drop-off list to a file\n"
+            "  load-drop-off   -- replace a hosted copy's drop-off list\n"
             "  aliases -- propose aliases on stored materials\n"
             "  steps -- add a step one page states to other pages' rules\n"
             "  unserved -- list unserved items and places by request count\n"
