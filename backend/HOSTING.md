@@ -8,6 +8,19 @@ The hosted database is a copy. Rules and drop-off places are reviewed on the
 local admin pages, and `bin/publish-rules` puts both in place of the hosted
 ones. Neither is in this public repository, nor in the deployed image.
 
+## Cost
+
+Both services have a free plan that asks for no card, and the server fits
+them: it holds about 160 MB of memory, and the database is about 12 MB.
+
+- **Railway Free:** $5 of usage a month. The server sleeps after 5 to 10 idle
+  minutes, so the first request after that is slow and may fail once. When the
+  $5 is spent, it stops until the next month. Railway picks the region.
+- **Railway Hobby:** $5 a month, with $5 of usage included. The server stays
+  awake, which suits a demo. Usage past that is billed, up to your cap.
+- **Neon Free:** 1 GB of storage, 5 GB of transfer and 100 compute hours a
+  month. The database sleeps after 5 idle minutes and stops at a limit.
+
 ## First launch
 
 1. **Neon:** create a project and a database. Copy the direct connection
@@ -16,7 +29,7 @@ ones. Neither is in this public repository, nor in the deployed image.
    it with `?sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca-certificates.crt`,
    so the server's certificate is checked and not only used.
 2. **Railway:** create a project from the GitHub repository, in a region near
-   the Neon one. In the service's settings:
+   the Neon one if the plan lets you choose. In the service's settings:
 
    | Setting | Value |
    | --- | --- |
@@ -71,11 +84,12 @@ ones. Neither is in this public repository, nor in the deployed image.
      'from cryptography.fernet import Fernet as F; print(F.generate_key().decode())'
    ```
 
-7. **Spending limits:** set a cap on both Railway and Neon before sharing the
-   address. Check Neon's data transfer allowance: a new question reads about
-   165 KB from the database, a repeated one about 2 KB,
-   and each `find_drop_off` question about 18 KB.
-8. **Uptime:** point a free uptime checker at `/health`. It does not touch the
+7. **Spending limits:** on a paid plan, set a cap before sharing the address.
+   Check Neon's data transfer allowance: a new question reads about 165 KB
+   from the database, a repeated one about 2 KB, and each `find_drop_off`
+   question about 18 KB.
+8. **Uptime:** on Hobby, point a free uptime checker at `/health`. On Free it
+   would keep the server awake and spend the $5. It does not touch the
    database, so also run the check below after each deploy and each publish.
 
 ## Check a deploy

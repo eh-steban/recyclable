@@ -2,6 +2,8 @@
 # Single source of truth for deps: pyproject.toml + uv.lock.
 #
 # Stages: base (uv + python) -> dev (hot reload) | runner (Railway prod).
+#
+# No cache mounts: Railway refuses one without its own service id in it.
 
 # ---------- base ----------
 FROM python:3.15-slim AS base
@@ -37,8 +39,7 @@ RUN groupadd --gid "${USER_GID}" appuser \
     && useradd --create-home --uid "${USER_UID}" --gid "${USER_GID}" appuser
 
 COPY pyproject.toml uv.lock ./
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --extra dev
+RUN uv sync --frozen --extra dev --no-cache
 
 # Source is bind-mounted by docker-compose; this COPY is a parity fallback.
 COPY . .
@@ -57,8 +58,7 @@ FROM base AS runner
 RUN useradd -m -u 1000 appuser
 
 COPY pyproject.toml uv.lock ./
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --no-cache
 
 COPY . .
 
