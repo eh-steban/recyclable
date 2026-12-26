@@ -30,10 +30,8 @@ class _FakeGetJurisdictionPage:
 
     def __init__(self, result: JurisdictionPageWire | None) -> None:
         self._result = result
-        self.call_count = 0
 
     def execute(self, _slug: str) -> JurisdictionPageWire | None:
-        self.call_count += 1
         return self._result
 
 
@@ -43,12 +41,10 @@ class _FakeGetMaterialPage:
 
     def __init__(self, result: MaterialPageWire | None) -> None:
         self._result = result
-        self.call_count = 0
 
     def execute(
         self, _jurisdiction_slug: str, _material_slug: str
     ) -> MaterialPageWire | None:
-        self.call_count += 1
         return self._result
 
 

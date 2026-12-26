@@ -32,9 +32,6 @@ class MemMaterialRepo(InMemoryRepo[Material, MaterialId]):
     def next_identity(self) -> MaterialId:
         return MaterialId(uuid.uuid4())
 
-    def add_alias(self, alias: MaterialAlias) -> None:
-        self._aliases.append(alias)
-
     def save_alias(self, alias: MaterialAlias) -> None:
         for i, stored in enumerate(self._aliases):
             if (stored.material_id, stored.alias) == (

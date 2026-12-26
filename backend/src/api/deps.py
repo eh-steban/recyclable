@@ -5,7 +5,6 @@ an application or domain service wired with concrete infrastructure.
 Tests substitute fakes via `app.dependency_overrides`.
 """
 
-import logging
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
@@ -55,9 +54,6 @@ from src.infra.places.place_reviews import FilePlaceReviews
 # ---------------------------------------------------------------------------
 # Session
 # ---------------------------------------------------------------------------
-
-
-logger = logging.getLogger(__name__)
 
 
 def get_db() -> Generator[Session]:

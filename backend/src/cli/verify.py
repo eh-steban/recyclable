@@ -49,8 +49,6 @@ from src.domain.exceptions import EntityNotFoundError, SeedSchemaError
 from src.domain.quote_normalize import normalize
 from src.infra.db.session import get_engine
 
-logger = logging.getLogger(__name__)
-
 # __file__ = backend/app/cli/verify.py; parents[2] = backend/
 _SEEDS_ROOT = pathlib.Path(__file__).parents[2] / "seeds"
 
