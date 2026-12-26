@@ -6,6 +6,7 @@ Import Base and all mapped classes here so Alembic autogenerate sees them.
 from src.infra.db.models.answer_audit_record import AnswerAuditRecordORM
 from src.infra.db.models.base import Base
 from src.infra.db.models.discovery import DiscoveryCandidateORM
+from src.infra.db.models.drop_off_list import DropOffListORM
 from src.infra.db.models.ingestion import (
     AliasProposalORM,
     CatchAllLineORM,
@@ -37,6 +38,7 @@ __all__ = [
     "AnswerAuditRecordORM",
     "RegisteredSourceORM",
     "DiscoveryCandidateORM",
+    "DropOffListORM",
     "IngestionBatchORM",
     "RuleProposalORM",
     "AliasProposalORM",

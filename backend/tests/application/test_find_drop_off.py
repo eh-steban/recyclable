@@ -17,7 +17,7 @@ _HERE = Point(39.74, -104.99)
 _EVIDENCE = Evidence("Old couches", "https://dump.test", date(2026, 12, 23))
 _COUCHES = (Acceptance("furniture", _EVIDENCE),)
 _USE_CASE = FindDropOff(
-    SiteDirectory(
+    lambda: SiteDirectory(
         kinds=(ItemKind("furniture", ("couch",)), ItemKind("tire", ())),
         sites=(DropOffSite("Dump", "1 Main St", _HERE, _COUCHES),),
         pickups=(HomePickup("Large Item Pickup", "Denver", _COUCHES),),

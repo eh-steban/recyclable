@@ -66,7 +66,7 @@ def _app(login: FakeLogin, clock: Callable[[], float]) -> FastAPI:
         sign_in=build_sign_in(
             _settings(),
             mcp_path=MCP_PATH,
-            sites=load_example_sites,
+            sites=lambda: load_example_sites,
             zip_points=load_zip_points,
             places=load_places,
             login=login,
@@ -566,7 +566,7 @@ def test_a_half_configured_sign_in_stops_the_server(
         _ = build_sign_in(
             _settings(**changes),
             mcp_path=MCP_PATH,
-            sites=load_example_sites,
+            sites=lambda: load_example_sites,
             zip_points=load_zip_points,
             places=load_places,
         )

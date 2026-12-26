@@ -5,7 +5,7 @@ an application or domain service wired with concrete infrastructure.
 Tests substitute fakes via `app.dependency_overrides`.
 """
 
-from collections.abc import Generator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from functools import cache, partial
@@ -25,6 +25,7 @@ from src.application.review_batch import ReviewBatch
 from src.application.review_candidates import ReviewCandidates
 from src.application.review_places import ReviewPlaces
 from src.config import settings
+from src.domain.drop_off.site import SiteDirectory
 from src.domain.knowledge_base.jurisdiction_repo import JurisdictionRepo
 from src.domain.knowledge_base.material_normalizer import (
     MaterialNormalizerService,
@@ -38,6 +39,7 @@ from src.domain.retrieval.us_places import UsPlaces
 from src.infra.background import Background
 from src.infra.db.repos.candidate_repo import PgCandidateRepo
 from src.infra.db.repos.catch_all_repo import PgCatchAllRepo
+from src.infra.db.repos.drop_off_list_repo import PgDropOffListRepo
 from src.infra.db.repos.ingestion_repo import PgIngestionRepo
 from src.infra.db.repos.jurisdiction_repo import PgJurisdictionRepo
 from src.infra.db.repos.material_alias_search import PgMaterialAliasSearch
@@ -48,8 +50,11 @@ from src.infra.db.repos.unserved_request_repo import PgUnservedRequestRepo
 from src.infra.db.session import get_engine, get_session
 from src.infra.external.jev_client import TypesafeJevClient
 from src.infra.places.census_places import load_places, load_us_places
-from src.infra.places.drop_off_sites import load_sites
-from src.infra.places.place_reviews import FilePlaceReviews
+from src.infra.places.drop_off_sites import DROP_OFF_SITES, load_sites
+from src.infra.places.place_reviews import (
+    FilePlaceReviews,
+    load_reviewed_sites,
+)
 
 # ---------------------------------------------------------------------------
 # Session
@@ -75,6 +80,20 @@ def get_place_directory() -> PlaceDirectory:
 @cache
 def get_us_places() -> UsPlaces:
     return load_us_places()
+
+
+def drop_off_sites() -> Callable[[], SiteDirectory]:
+    """The reviewed list from the owner's files, read once, or a hosted
+    server's published list, read for each question (D112)."""
+    if not DROP_OFF_SITES.exists():
+        return _published_drop_off_sites
+    reviewed = load_reviewed_sites()
+    return lambda: reviewed
+
+
+def _published_drop_off_sites() -> SiteDirectory:
+    with Session(get_engine()) as session:
+        return PgDropOffListRepo(session).get()
 
 
 unserved_writes: Final = Background("unserved-log")

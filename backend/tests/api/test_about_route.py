@@ -28,6 +28,17 @@ def test_the_contact_form_is_linked_when_set(
     assert 'href="https://forms.test/a?b=1&amp;c"' in _page()
 
 
+def test_sign_in_is_explained_only_where_it_is_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "public_url", "")
+    without = _page()
+    monkeypatch.setattr(settings, "public_url", "https://recyclable.test")
+
+    assert "Google" not in without
+    assert "Google" in _page()
+
+
 @pytest.mark.parametrize("url", ["", "javascript:alert(1)"])
 def test_no_contact_is_shown_without_a_web_address(
     url: str, monkeypatch: pytest.MonkeyPatch

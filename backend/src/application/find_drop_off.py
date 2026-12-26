@@ -1,6 +1,6 @@
 """FindDropOff: the nearest places that take an item the carts do not.
 
-Read-only, over fixed lists; the person's point is used for the
+Read-only, over a reviewed list; the person's point is used for the
 distances and kept nowhere (D79).
 """
 
@@ -34,32 +34,35 @@ class DropOffAnswer:
 
 
 class FindDropOff:
-    _directory: SiteDirectory
+    _directory: Callable[[], SiteDirectory]
     _places_at: Callable[[Point], Collection[str]]
 
     def __init__(
         self,
-        directory: SiteDirectory,
+        directory: Callable[[], SiteDirectory],
         places_at: Callable[[Point], Collection[str]],
     ) -> None:
-        """`places_at` names the cities a point may be in."""
+        """`directory` is read for each question, so a list published while
+        the server runs is used at once (D112). `places_at` names the cities
+        a point may be in."""
         self._directory = directory
         self._places_at = places_at
 
     def execute(self, item: str, person: Point) -> DropOffAnswer:
-        named = named_item(item, self._directory.kinds)
+        directory = self._directory()
+        named = named_item(item, directory.kinds)
         if named is None:
-            return DropOffAnswer(None, (), (), self._directory.reviewed)
+            return DropOffAnswer(None, (), (), directory.reviewed)
         places = self._places_at(person)
         return DropOffAnswer(
             kind=named.kind.name,
-            sites=nearest(self._directory.sites, named, person),
+            sites=nearest(directory.sites, named, person),
             pickups=tuple(
                 PickupOffer(pickup, acceptance)
-                for pickup in self._directory.pickups
+                for pickup in directory.pickups
                 if pickup.place in places
                 for acceptance in pickup.accepts
                 if acceptance.takes(named)
             ),
-            reviewed=self._directory.reviewed,
+            reviewed=directory.reviewed,
         )

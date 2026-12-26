@@ -6,6 +6,7 @@ from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
 from src.api.mcp.server import MCP_PATH
+from src.api.sign_in.provider import TOKEN_SECONDS
 from src.config import settings
 from src.infra.db.repos.unserved_request_repo import UNSERVED_RETENTION
 
@@ -25,7 +26,8 @@ Colorado, and quotes the official source for each answer. It is an
 independent project, not a City of Denver service.</p>
 <h2>Connect</h2>
 <p>This is an MCP server. Add this site's address followed by
-<code>{MCP_PATH}</code> to an app that supports MCP. No account is needed.</p>
+<code>{MCP_PATH}</code> to an app that supports MCP. Asking about an item
+needs no account.</p>
 <h2>Privacy</h2>
 <ul>
 <li>When a question can't be fully answered, the item as typed, the city,
@@ -36,8 +38,18 @@ details out of the item.</li>
 <li>Your network address is held in memory for about a minute to limit
 heavy use, and is never saved by this app. The hosting company may keep its
 own connection logs.</li>
-</ul>
 """
+
+_SIGN_IN = f"""<li>Finding a drop-off place near you asks you to sign in with
+Google. This app does not ask Google for your name or email, and discards the
+account number Google sends.</li>
+<li>To sign in you give a ZIP code or share your location. It is rounded to
+about a kilometer, held in memory until sign-in finishes, and sealed into the
+pass your own app keeps for {TOKEN_SECONDS // 3600} hours. This app never
+saves it.</li>
+"""
+
+_END_OF_PRIVACY = "</ul>\n"
 
 _CONTACT = """<h2>Contact</h2>
 <p><a href="{url}">Report a wrong answer or ask about your data</a>.</p>
@@ -58,4 +70,9 @@ def about() -> HTMLResponse:
     contact = ""
     if settings.contact_url.startswith("https://"):
         contact = _CONTACT.format(url=escape(settings.contact_url))
-    return HTMLResponse(f"{_PAGE}{contact}{_END}", headers=_HEADERS)
+    # Set only when sign-in is on: the app starts with all of its settings or
+    # none.
+    sign_in = _SIGN_IN if settings.public_url else ""
+    return HTMLResponse(
+        f"{_PAGE}{sign_in}{_END_OF_PRIVACY}{contact}{_END}", headers=_HEADERS
+    )
