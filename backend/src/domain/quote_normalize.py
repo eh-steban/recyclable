@@ -45,3 +45,12 @@ def normalize(s: str) -> str:
     s = _WS_RUN.sub(" ", s)
     # Step 5 -- trim
     return s.strip()
+
+
+def states(source_text: str, quote: str) -> bool:
+    """Whether the text says the quote word for word."""
+    return bool(normalize(quote)) and normalize(quote) in normalize(source_text)
+
+
+def same_words(one: str, other: str) -> bool:
+    return normalize(one).casefold() == normalize(other).casefold()

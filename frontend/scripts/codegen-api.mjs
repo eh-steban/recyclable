@@ -49,7 +49,9 @@ execFileSync(
 // indentation. The Prettier API ignores .prettierignore -- which lists
 // this file to keep the pre-commit hook off it -- so the script stays
 // the single formatter of its own output.
-const generated = readFileSync(typesPath, "utf8");
+const generated = readFileSync(typesPath, "utf8")
+  // Always emitted; the spec has neither, so nothing can use them.
+  .replace(/^export type (webhooks|\$defs) = Record<string, never>;\n/gm, "");
 const prettierConfig = await prettier.resolveConfig(typesPath);
 const formatted = await prettier.format(generated, {
   ...prettierConfig,

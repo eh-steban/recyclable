@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-  "/ask": {
+  "/lookup": {
     parameters: {
       query?: never;
       header?: never;
@@ -13,15 +13,8 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /**
-     * Ask
-     * @description Answer a recycling question grounded in jurisdiction rules.
-     *
-     *     Returns HTTP 200 for all retrieval outcomes including refusals.
-     *     Returns HTTP 400 with error='query_too_long' when query exceeds
-     *     150 characters.
-     */
-    post: operations["ask_ask_post"];
+    /** Lookup */
+    post: operations["lookup_lookup_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -68,6 +61,244 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/batches": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Batches */
+    get: operations["list_batches_admin_batches_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/batches/{batch_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Batch */
+    get: operations["get_batch_admin_batches__batch_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/batches/{batch_id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve Batch */
+    post: operations["approve_batch_admin_batches__batch_id__approve_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/batches/{batch_id}/rules/{rule_id}/reject": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Reject Rule */
+    post: operations["reject_rule_admin_batches__batch_id__rules__rule_id__reject_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/batches/{batch_id}/aliases/{alias_id}/reject": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Reject Alias */
+    post: operations["reject_alias_admin_batches__batch_id__aliases__alias_id__reject_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/batches/{batch_id}/aliases/{alias_id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve Alias */
+    post: operations["approve_alias_admin_batches__batch_id__aliases__alias_id__approve_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/batches/{batch_id}/rules/{rule_id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve Rule */
+    post: operations["approve_rule_admin_batches__batch_id__rules__rule_id__approve_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/jurisdictions/{jurisdiction_slug}/rules": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Live Rules */
+    get: operations["live_rules_admin_jurisdictions__jurisdiction_slug__rules_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/rules/{rule_id}/retire": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Retire Rule */
+    post: operations["retire_rule_admin_rules__rule_id__retire_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/rules/{rule_id}/corrections": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Propose Correction */
+    post: operations["propose_correction_admin_rules__rule_id__corrections_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/jurisdictions/{jurisdiction_slug}/candidates": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Candidates */
+    get: operations["list_candidates_admin_jurisdictions__jurisdiction_slug__candidates_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/candidates/{candidate_id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve Candidate */
+    post: operations["approve_candidate_admin_candidates__candidate_id__approve_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/drop-off-places": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Places */
+    get: operations["list_places_admin_drop_off_places_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/drop-off-places/review": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Review Place */
+    post: operations["review_place_admin_drop_off_places_review_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/health": {
     parameters: {
       query?: never;
@@ -86,60 +317,321 @@ export interface paths {
     trace?: never;
   };
 }
-export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
-    /**
-     * Answer
-     * @description POST /ask response body per answer.md § Response.
-     *
-     *     HTTP 200 for all retrieval outcomes including refusals.
-     */
-    Answer: {
-      /** Audit Record Id */
-      audit_record_id: string;
-      /** Citations */
-      citations: components["schemas"]["CitationWire"][];
-      /** Clarifying Question */
-      clarifying_question: string | null;
-      /** Confidence */
-      confidence: string;
-      /** Do Not Do */
-      do_not_do: string[];
-      /** Dropoff Options */
-      dropoff_options: components["schemas"]["FacilityWire"][];
-      jurisdiction: components["schemas"]["JurisdictionRefWire"];
+    /** ActionWire */
+    ActionWire: {
+      /**
+       * Disposition
+       * @enum {string}
+       */
+      disposition:
+        | "recycling"
+        | "drop-off"
+        | "compost"
+        | "trash"
+        | "hazardous waste"
+        | "donation";
       /** Preparation Steps */
       preparation_steps: string[];
-      /** Recommended Action */
-      recommended_action: string;
-      /** Refusal Reason */
-      refusal_reason: string | null;
-      /** Short Answer */
-      short_answer: string;
+      /** Step Sources */
+      step_sources: components["schemas"]["StepSourceWire"][];
     };
     /**
-     * AskRequest
-     * @description POST /ask request body per answer.md § Request.
+     * AdminErrorWire
+     * @description `{"error": code}`; `detail` names the conflicting key.
      */
-    AskRequest: {
+    AdminErrorWire: {
       /**
-       * Query
-       * @description Free-text user question, max 150 chars
+       * Error
+       * @enum {string}
        */
-      query: string;
+      error:
+        | "not_found"
+        | "batch_wrong_state"
+        | "run_not_finished"
+        | "alias_not_rejected"
+        | "rule_not_pending"
+        | "rule_not_current"
+        | "approval_conflict"
+        | "candidate_not_listed"
+        | "place_changed"
+        | "registration_refused"
+        | "not_anchored"
+        | "invalid_registration"
+        | "jev_unavailable";
+      /** Detail */
+      detail?: string | null;
+    };
+    /**
+     * AliasApprovalWire
+     * @description Whether an alias approved alone is written as an analogy (D72).
+     */
+    AliasApprovalWire: {
       /**
-       * Location
-       * @description City name, 'Denver, CO', or ZIP
+       * Analogy
+       * @default false
        */
-      location: string;
+      analogy: boolean;
+    };
+    /** AliasProposalWire */
+    AliasProposalWire: {
+      /** Id */
+      id: string;
+      /** Alias */
+      alias: string;
+      /** Material */
+      material: string;
+      /** Reason */
+      reason: string;
+      /** State */
+      state: string;
+      jev_read: components["schemas"]["JevReadWire"] | null;
+      /** Changed */
+      changed: boolean;
+    };
+    /**
+     * AnswerBodyWire
+     * @description An answer, without its reading: a candidate's own answer.
+     */
+    AnswerBodyWire: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "answer";
+      place: components["schemas"]["PlaceWire"];
+      status: components["schemas"]["AnswerStatus"];
+      deciding_layer: components["schemas"]["Layer"] | null;
+      /** Layers */
+      layers: components["schemas"]["LayerWire"][];
+      action: components["schemas"]["ActionWire"] | null;
+      /** Notes */
+      notes: (
+        | components["schemas"]["NotConfirmedNote"]
+        | components["schemas"]["StateRequiresCollectionNote"]
+        | components["schemas"]["CityHelpNote"]
+        | components["schemas"]["TiebreakFollowedNote"]
+        | components["schemas"]["OptionsNote"]
+        | components["schemas"]["UnverifiedWordNote"]
+        | components["schemas"]["BasisNote"]
+        | components["schemas"]["ProgramMayDifferNote"]
+        | components["schemas"]["LeftToCityNote"]
+        | components["schemas"]["HaulerMayDifferNote"]
+      )[];
+      /** Changed */
+      changed?: null;
+    };
+    /**
+     * AnswerStatus
+     * @enum {string}
+     */
+    AnswerStatus:
+      "accepted" | "rejected" | "conditional" | "conflicted" | "not_confirmed";
+    /** AnswerWire */
+    AnswerWire: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "answer";
+      place: components["schemas"]["PlaceWire"];
+      status: components["schemas"]["AnswerStatus"];
+      deciding_layer: components["schemas"]["Layer"] | null;
+      /** Layers */
+      layers: components["schemas"]["LayerWire"][];
+      action: components["schemas"]["ActionWire"] | null;
+      /** Notes */
+      notes: (
+        | components["schemas"]["NotConfirmedNote"]
+        | components["schemas"]["StateRequiresCollectionNote"]
+        | components["schemas"]["CityHelpNote"]
+        | components["schemas"]["TiebreakFollowedNote"]
+        | components["schemas"]["OptionsNote"]
+        | components["schemas"]["UnverifiedWordNote"]
+        | components["schemas"]["BasisNote"]
+        | components["schemas"]["ProgramMayDifferNote"]
+        | components["schemas"]["LeftToCityNote"]
+        | components["schemas"]["HaulerMayDifferNote"]
+      )[];
+      /** Changed */
+      changed?: null;
+      reading: components["schemas"]["ReadingWire"];
+    };
+    /** BasisNote */
+    BasisNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "basis";
+      material: components["schemas"]["MaterialWire"];
+    };
+    /**
+     * BatchApprovalWire
+     * @description The pending aliases a batch approval writes marked as analogies
+     *     (D72).
+     */
+    BatchApprovalWire: {
+      /**
+       * Analogies
+       * @default []
+       */
+      analogies: string[];
+    };
+    /** BatchCountsWire */
+    BatchCountsWire: {
+      /** Rules */
+      rules: number;
+      /** Failed */
+      failed: number;
+      /** Dropped */
+      dropped: number;
+      /** Aliases */
+      aliases: number;
+      /** Parents */
+      parents: number;
+      /** Catch Alls */
+      catch_alls: number;
+    };
+    /** BatchDetailWire */
+    BatchDetailWire: {
+      /** Id */
+      id: string;
+      /** Origin */
+      origin: string;
+      source: components["schemas"]["BatchSourceWire"] | null;
+      /** State */
+      state: string;
+      /** Run State */
+      run_state: string;
+      /** Model Id */
+      model_id: string;
+      /** Prompt Version */
+      prompt_version: string;
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string;
+      /** Finished At */
+      finished_at: string | null;
+      /** Rules */
+      rules: components["schemas"]["RuleProposalWire"][];
+      /** Dropped */
+      dropped: components["schemas"]["RuleProposalWire"][];
+      /** Aliases */
+      aliases: components["schemas"]["AliasProposalWire"][];
+      /** Parents */
+      parents: components["schemas"]["ParentProposalWire"][];
+      /** Catch Alls */
+      catch_alls: components["schemas"]["CatchAllProposalWire"][];
+      /** Replaced Rule Ids */
+      replaced_rule_ids: string[];
+      compared_with: components["schemas"]["ComparedWithWire"] | null;
+    };
+    /** BatchListWire */
+    BatchListWire: {
+      /** Batches */
+      batches: components["schemas"]["BatchSummaryWire"][];
+    };
+    /** BatchSourceWire */
+    BatchSourceWire: {
+      /** Url */
+      url: string;
+      /** Place */
+      place: string;
+    };
+    /** BatchSummaryWire */
+    BatchSummaryWire: {
+      /** Id */
+      id: string;
+      /** Origin */
+      origin: string;
+      source: components["schemas"]["BatchSourceWire"] | null;
+      /** State */
+      state: string;
+      /** Run State */
+      run_state: string;
+      /** Model Id */
+      model_id: string;
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string;
+      /** Finished At */
+      finished_at: string | null;
+      counts: components["schemas"]["BatchCountsWire"];
+      proposed_name: components["schemas"]["ProposedNameWire"] | null;
+    };
+    /** CandidateApprovalWire */
+    CandidateApprovalWire: {
+      /** Region */
+      region: string;
+      /** Pages */
+      pages?: string | null;
+      /**
+       * Drop Off
+       * @default false
+       */
+      drop_off: boolean;
+      /**
+       * In Columns
+       * @default false
+       */
+      in_columns: boolean;
+    };
+    /** CandidateWire */
+    CandidateWire: {
+      /** Id */
+      id: string;
+      /** Url */
+      url: string;
+      /** Title */
+      title: string | null;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "listed" | "refused" | "approved";
+      /** Official */
+      official: boolean | null;
+      /** Layer */
+      layer: ("state" | "local") | null;
+      /** Domain Class */
+      domain_class: ("gov" | "hauler" | "news" | "other") | null;
+      /** Trust Weight */
+      trust_weight: number | null;
+      /** Refusal */
+      refusal: string | null;
+      /**
+       * Found At
+       * Format: date-time
+       */
+      found_at: string;
+    };
+    /** CandidatesWire */
+    CandidatesWire: {
+      /** Place */
+      place: string;
+      /** Candidates */
+      candidates: components["schemas"]["CandidateWire"][];
+    };
+    /** CatchAllProposalWire */
+    CatchAllProposalWire: {
+      /** Id */
+      id: string;
+      /** Quote */
+      quote: string | null;
+      /** Source Url */
+      source_url: string | null;
+      /** State */
+      state: string;
     };
     /**
      * CitationWire
-     * @description A source citation in the wire response.
-     *
-     *     quote is optional -- omitted when no source quote is available.
-     *     Per answer.md § Citation.
+     * @description A source citation; `quote` is omitted when no quote is held.
      */
     CitationWire: {
       /** Title */
@@ -149,41 +641,74 @@ export interface components {
       /** Quote */
       quote?: string | null;
     };
+    /** CityHelpNote */
+    CityHelpNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "city_help";
+      /** Url */
+      url: string;
+    };
+    /**
+     * ComparedWithWire
+     * @description The source's previous batch, which the changes are measured from.
+     */
+    ComparedWithWire: {
+      /** Id */
+      id: string;
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string;
+      /** State */
+      state: string;
+      /** Gone */
+      gone: components["schemas"]["PreviousRuleWire"][];
+    };
+    /**
+     * DateLabel
+     * @enum {string}
+     */
+    DateLabel: "effective" | "verified_on";
     /**
      * ErrorEnvelope
-     * @description Typed error envelope for application-level errors.
-     *
-     *     All non-2xx application errors use this shape:
-     *       { "error": "<machine_code>" }
-     *
-     *     Known codes per answer.md § Known error codes:
-     *       query_too_long  -- 400, POST /ask, query > 150 chars
-     *       not_found       -- 404, page routes, slug miss
-     *       internal_error  -- 500, all routes, unhandled server error
+     * @description The body of every application error: `{ "error": "<code>" }`.
      */
     ErrorEnvelope: {
       /** Error */
       error: string;
     };
-    /**
-     * FacilityWire
-     * @description A dropoff facility.
-     *
-     *     Always [] in Step 2. Shape defined so consumers can type the
-     *     field ahead of Step 3.
-     */
-    FacilityWire: {
-      /** Id */
-      id: string;
-      /** Name */
-      name: string;
-      /** Address */
-      address: string;
-    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][];
+    };
+    /** HaulerMayDifferNote */
+    HaulerMayDifferNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "hauler_may_differ";
+    };
+    /** JevAnswerWire */
+    JevAnswerWire: {
+      /** Question */
+      question: string;
+      /** Choice */
+      choice: string;
+      /** Probability */
+      probability: number;
+    };
+    /** JevReadWire */
+    JevReadWire: {
+      /** Model */
+      model: string;
+      /** Answers */
+      answers: components["schemas"]["JevAnswerWire"][];
     };
     /**
      * JurisdictionPageWire
@@ -193,16 +718,6 @@ export interface components {
       jurisdiction: components["schemas"]["JurisdictionWire"];
       /** Materials */
       materials: components["schemas"]["MaterialSummaryWire"][];
-    };
-    /**
-     * JurisdictionRefWire
-     * @description A resolved jurisdiction reference. id is always a non-empty UUID.
-     */
-    JurisdictionRefWire: {
-      /** Id */
-      id: string | null;
-      /** Name */
-      name: string;
     };
     /**
      * JurisdictionWire
@@ -218,6 +733,143 @@ export interface components {
       name: string;
       /** Slug */
       slug: string;
+    };
+    /**
+     * Layer
+     * @enum {string}
+     */
+    Layer: "state" | "local";
+    /** LayerReadingWire */
+    LayerReadingWire: {
+      layer: components["schemas"]["Layer"];
+      material: components["schemas"]["MaterialWire"];
+      /** Alias */
+      alias: string | null;
+    };
+    /** LayerWire */
+    LayerWire: {
+      layer: components["schemas"]["Layer"];
+      place: components["schemas"]["PlaceWire"];
+      material: components["schemas"]["MaterialWire"] | null;
+      /** Status */
+      status: ("accepted" | "rejected" | "conditional") | null;
+      /** Quote */
+      quote: string;
+      source: components["schemas"]["SourceWire"];
+      date_label: components["schemas"]["DateLabel"];
+      /**
+       * Date
+       * Format: date
+       */
+      date: string;
+      /** Catch All */
+      catch_all: boolean;
+      action: components["schemas"]["ActionWire"] | null;
+    };
+    /** LeftToCityNote */
+    LeftToCityNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "left_to_city";
+    };
+    /**
+     * ListedPlaceWire
+     * @description A listed drop-off place, or a home pickup in `place`. `mark` stands
+     *     for what the listing says, and `review` is the owner's last.
+     */
+    ListedPlaceWire: {
+      /** Name */
+      name: string;
+      /** Mark */
+      mark: string;
+      /** Place */
+      place: string | null;
+      /** Address */
+      address: string | null;
+      /** Phone */
+      phone: string | null;
+      /** Who */
+      who: string | null;
+      /** Fee */
+      fee: string | null;
+      /** Hours */
+      hours: string | null;
+      /** Takes */
+      takes: components["schemas"]["PlaceTakesWire"][];
+      review: components["schemas"]["PlaceReviewWire"] | null;
+      /** Changed */
+      changed: boolean;
+    };
+    /** LiveRuleWire */
+    LiveRuleWire: {
+      /** Id */
+      id: string;
+      /** Material */
+      material: string;
+      /** Material Slug */
+      material_slug: string;
+      /** Qualifier */
+      qualifier: string | null;
+      /** Accepted Status */
+      accepted_status: string;
+      /** Disposition */
+      disposition: string;
+      /** Quote */
+      quote: string;
+      /** Source Url */
+      source_url: string;
+      /** Steps */
+      steps: string[];
+      /** Effective From */
+      effective_from: string | null;
+      /** Confidence */
+      confidence: string;
+      /** Extraction Id */
+      extraction_id: string | null;
+    };
+    /** LiveRulesWire */
+    LiveRulesWire: {
+      /** Place */
+      place: string;
+      /** Rules */
+      rules: components["schemas"]["LiveRuleWire"][];
+    };
+    /** LookupCandidateWire */
+    LookupCandidateWire: {
+      material: components["schemas"]["MaterialWire"];
+      /** Qualifier */
+      qualifier: string | null;
+      /** Answer */
+      answer:
+        | components["schemas"]["AnswerBodyWire"]
+        | components["schemas"]["RefusalBodyWire"];
+    };
+    /** LookupCandidatesWire */
+    LookupCandidatesWire: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "candidates";
+      place: components["schemas"]["PlaceWire"];
+      reading: components["schemas"]["ReadingWire"];
+      /** Candidates */
+      candidates: components["schemas"]["LookupCandidateWire"][];
+    };
+    /**
+     * LookupRequest
+     * @description POST /lookup's body: `check_item`'s arguments. The bounds are
+     *     checked by the route, so an over-length value is a 400, not a 422.
+     */
+    LookupRequest: {
+      /** Item */
+      item: string;
+      /** Location */
+      location: string;
+      /** Provider */
+      provider?: string | null;
     };
     /**
      * MaterialDetailWire
@@ -241,6 +893,11 @@ export interface components {
       rule: components["schemas"]["RuleWire"];
       /** Citations */
       citations: components["schemas"]["CitationWire"][];
+      /** Status */
+      status: components["schemas"]["AnswerStatus"] | "unknown";
+      deciding_layer: components["schemas"]["Layer"] | null;
+      /** Layers */
+      layers: components["schemas"]["LayerWire"][];
     };
     /**
      * MaterialSummaryWire
@@ -258,6 +915,285 @@ export interface components {
       /** Needs Preparation */
       needs_preparation: boolean;
       citation: components["schemas"]["CitationWire"];
+      /** Status */
+      status: components["schemas"]["AnswerStatus"] | "unknown";
+      deciding_layer: components["schemas"]["Layer"] | null;
+    };
+    /** MaterialWire */
+    MaterialWire: {
+      /** Name */
+      name: string;
+      /** Slug */
+      slug: string;
+    };
+    /**
+     * NoEvaluationReason
+     * @description Reason the retrieval service could not produce an evaluated answer.
+     * @enum {string}
+     */
+    NoEvaluationReason:
+      | "out_of_jurisdiction"
+      | "no_evidence"
+      | "validator_rejected"
+      | "llm_rejected"
+      | "uncertain_material"
+      | "ambiguous_material"
+      | "status_not_stated"
+      | "incomplete_answer"
+      | "uncovered_qualifier"
+      | "ambiguous_place";
+    /** NotConfirmedNote */
+    NotConfirmedNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "not_confirmed";
+    };
+    /** NotFoundWire */
+    NotFoundWire: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "not_found";
+      reading: components["schemas"]["ReadingWire"];
+      /** Closest */
+      closest: string[];
+    };
+    /** OptionsNote */
+    OptionsNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "options";
+      layer: components["schemas"]["Layer"];
+    };
+    /** ParentProposalWire */
+    ParentProposalWire: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Children */
+      children: string[];
+      /** State */
+      state: string;
+    };
+    /**
+     * PlaceCandidatesWire
+     * @description A ZIP spanning several places: none is chosen (AC-35, D22).
+     */
+    PlaceCandidatesWire: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "place_candidates";
+      /**
+       * Reason
+       * @default ambiguous_place
+       * @constant
+       */
+      reason: "ambiguous_place";
+      reading: components["schemas"]["ReadingWire"];
+      /** Places */
+      places: components["schemas"]["PlaceWire"][];
+    };
+    /** PlaceReviewRequestWire */
+    PlaceReviewRequestWire: {
+      /**
+       * Verdict
+       * @enum {string}
+       */
+      verdict: "right" | "wrong";
+      /** Note */
+      note?: string | null;
+      /** Name */
+      name: string;
+      /** Mark */
+      mark: string;
+    };
+    /** PlaceReviewWire */
+    PlaceReviewWire: {
+      /**
+       * Verdict
+       * @enum {string}
+       */
+      verdict: "right" | "wrong";
+      /** Note */
+      note?: string | null;
+    };
+    /** PlaceTakesWire */
+    PlaceTakesWire: {
+      /** Kind */
+      kind: string;
+      /** Only */
+      only: string[];
+      /** Limit */
+      limit: string | null;
+      /** Quote */
+      quote: string;
+      /** Source Url */
+      source_url: string;
+    };
+    /** PlaceWire */
+    PlaceWire: {
+      /** Name */
+      name: string;
+      /** Slug */
+      slug: string;
+    };
+    /** PlacesWire */
+    PlacesWire: {
+      /** Places */
+      places: components["schemas"]["ListedPlaceWire"][];
+    };
+    /**
+     * PreviousRuleWire
+     * @description The rule as the source's previous batch proposed it.
+     */
+    PreviousRuleWire: {
+      /** Material */
+      material: string;
+      /** Qualifier */
+      qualifier: string | null;
+      /** Quote */
+      quote: string | null;
+      /** Accepted Status */
+      accepted_status: string;
+      /** Disposition */
+      disposition: string;
+      /** Steps */
+      steps: components["schemas"]["StepWire"][];
+      /** Effective From */
+      effective_from: string | null;
+    };
+    /** ProgramMayDifferNote */
+    ProgramMayDifferNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "program_may_differ";
+    };
+    /** ProposedNameWire */
+    ProposedNameWire: {
+      /** Id */
+      id: string;
+      /** Alias */
+      alias: string;
+      /** Material */
+      material: string;
+      /** Reason */
+      reason: string;
+      /** State */
+      state: string;
+    };
+    /** ReadingWire */
+    ReadingWire: {
+      /** Item */
+      item: string;
+      /** Layers */
+      layers: components["schemas"]["LayerReadingWire"][];
+      /** Qualifiers */
+      qualifiers: string[];
+      /** Unrecognized */
+      unrecognized: string[];
+    };
+    /**
+     * RefusalBodyWire
+     * @description A refusal, without its reading: a candidate's own refusal.
+     */
+    RefusalBodyWire: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "refusal";
+      reason: components["schemas"]["NoEvaluationReason"];
+    };
+    /** RefusalWire */
+    RefusalWire: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "refusal";
+      reason: components["schemas"]["NoEvaluationReason"];
+      reading: components["schemas"]["ReadingWire"];
+    };
+    /** RuleChangeWire */
+    RuleChangeWire: {
+      previous: components["schemas"]["PreviousRuleWire"] | null;
+      /** Differences */
+      differences: string[];
+    };
+    /**
+     * RuleCorrectionWire
+     * @description The owner's corrected version of a live rule.
+     */
+    RuleCorrectionWire: {
+      /**
+       * Accepted Status
+       * @enum {string}
+       */
+      accepted_status: "accepted" | "rejected" | "conditional" | "unknown";
+      /**
+       * Disposition
+       * @enum {string}
+       */
+      disposition:
+        | "curbside_recycle"
+        | "dropoff"
+        | "compost"
+        | "landfill"
+        | "hazardous_waste"
+        | "donate"
+        | "unknown";
+      qualifier?: components["schemas"]["_Text"] | null;
+      /** Effective From */
+      effective_from?: string | null;
+      /**
+       * Steps
+       * @default []
+       */
+      steps: components["schemas"]["_Text"][];
+      stated_support: components["schemas"]["_Text"];
+    };
+    /** RuleProposalWire */
+    RuleProposalWire: {
+      /** Id */
+      id: string;
+      /** Material */
+      material: string;
+      /** Material Slug */
+      material_slug: string | null;
+      /** Qualifier */
+      qualifier: string | null;
+      /** Source Wording */
+      source_wording: string;
+      /** Quote */
+      quote: string | null;
+      /** Source Url */
+      source_url: string | null;
+      /** Accepted Status */
+      accepted_status: string;
+      /** Disposition */
+      disposition: string;
+      /** Steps */
+      steps: components["schemas"]["StepWire"][];
+      /** Effective From */
+      effective_from: string | null;
+      /** State */
+      state: string;
+      jev_read: components["schemas"]["JevReadWire"] | null;
+      /** Jev Failures */
+      jev_failures: number;
+      /** Replaces Rule Id */
+      replaces_rule_id: string | null;
+      change: components["schemas"]["RuleChangeWire"] | null;
     };
     /**
      * RuleWire
@@ -277,6 +1213,66 @@ export interface components {
       /** Warnings */
       warnings: string[];
     };
+    /** SourceWire */
+    SourceWire: {
+      /** Title */
+      title: string;
+      /** Url */
+      url: string;
+    };
+    /** StateRequiresCollectionNote */
+    StateRequiresCollectionNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "state_requires_collection";
+      /**
+       * By
+       * Format: date
+       */
+      by: string;
+    };
+    /** StepSourceWire */
+    StepSourceWire: {
+      /** Step */
+      step: string;
+      source: components["schemas"]["SourceWire"];
+    };
+    /** StepWire */
+    StepWire: {
+      /** Stated Support */
+      stated_support: string;
+      /** Quote */
+      quote: string | null;
+      /** Source Url */
+      source_url: string | null;
+    };
+    /** TiebreakFollowedNote */
+    TiebreakFollowedNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "tiebreak_followed";
+      /**
+       * Rule
+       * @default safer_step
+       * @constant
+       */
+      rule: "safer_step";
+      layer: components["schemas"]["Layer"];
+    };
+    /** UnverifiedWordNote */
+    UnverifiedWordNote: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      code: "unverified_word";
+      /** Word */
+      word: string;
+    };
     /** ValidationError */
     ValidationError: {
       /** Location */
@@ -290,6 +1286,7 @@ export interface components {
       /** Context */
       ctx?: Record<string, never>;
     };
+    _Text: string;
   };
   responses: never;
   parameters: never;
@@ -297,9 +1294,8 @@ export interface components {
   headers: never;
   pathItems: never;
 }
-export type $defs = Record<string, never>;
 export interface operations {
-  ask_ask_post: {
+  lookup_lookup_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -308,7 +1304,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["AskRequest"];
+        "application/json": components["schemas"]["LookupRequest"];
       };
     };
     responses: {
@@ -318,10 +1314,15 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Answer"];
+          "application/json":
+            | components["schemas"]["AnswerWire"]
+            | components["schemas"]["LookupCandidatesWire"]
+            | components["schemas"]["PlaceCandidatesWire"]
+            | components["schemas"]["NotFoundWire"]
+            | components["schemas"]["RefusalWire"];
         };
       };
-      /** @description query_too_long -- query exceeds 150 characters */
+      /** @description item_too_long, location_too_long or provider_too_long */
       400: {
         headers: {
           [name: string]: unknown;
@@ -337,6 +1338,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description lookup_failed */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
         };
       };
     };
@@ -418,6 +1428,764 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_batches_admin_batches_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchListWire"];
+        };
+      };
+    };
+  };
+  get_batch_admin_batches__batch_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchDetailWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description invalid_registration */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  approve_batch_admin_batches__batch_id__approve_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["BatchApprovalWire"] | null;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchDetailWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description invalid_registration */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  reject_rule_admin_batches__batch_id__rules__rule_id__reject_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+        rule_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchDetailWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description invalid_registration */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  reject_alias_admin_batches__batch_id__aliases__alias_id__reject_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+        alias_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchDetailWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description invalid_registration */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  approve_alias_admin_batches__batch_id__aliases__alias_id__approve_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+        alias_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["AliasApprovalWire"] | null;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchDetailWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description invalid_registration */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  approve_rule_admin_batches__batch_id__rules__rule_id__approve_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+        rule_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchDetailWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description invalid_registration */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  live_rules_admin_jurisdictions__jurisdiction_slug__rules_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        jurisdiction_slug: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LiveRulesWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description invalid_registration */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  retire_rule_admin_rules__rule_id__retire_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        rule_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LiveRulesWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description invalid_registration */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  propose_correction_admin_rules__rule_id__corrections_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        rule_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RuleCorrectionWire"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchDetailWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description invalid_registration */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  list_candidates_admin_jurisdictions__jurisdiction_slug__candidates_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        jurisdiction_slug: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CandidatesWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description invalid_registration */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  approve_candidate_admin_candidates__candidate_id__approve_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        candidate_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CandidateApprovalWire"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CandidatesWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description invalid_registration */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+    };
+  };
+  list_places_admin_drop_off_places_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlacesWire"];
+        };
+      };
+    };
+  };
+  review_place_admin_drop_off_places_review_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PlaceReviewRequestWire"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlacesWire"];
+        };
+      };
+      /** @description not_found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description invalid_registration */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
+        };
+      };
+      /** @description jev_unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminErrorWire"];
         };
       };
     };

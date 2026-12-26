@@ -18,9 +18,15 @@ term marked *(proposed)* is not yet the vocabulary.
 
 **Material** *(proposed)* -- a kind of thing a person wants to get rid of, such as a glass bottle or an aluminum can. It is named by what it is made of and its form, not by what it held or how it was used: those are qualifiers. Has one canonical name, a slug, a category, and optionally a parent material. What a person types is matched to a material through its aliases.
 
+**Form** *(proposed)* -- what a material is, apart from what it is made of: "cup" for a plastic cup. Forms are a tree: a cup is a kind of container, so a note on containers reaches it.
+
+**Substance** *(proposed)* -- what a material is made of: "aluminum" for an aluminum can. Substances are a tree: aluminum is a kind of metal. Blank when the source does not say, never guessed.
+
 **Material alias** *(proposed)* -- one word or phrase people use for a material ("milk jug", "bubble mailer"), with a weight: a higher weight is a stronger match. Normalization matches a query against aliases to find the material meant. An alias may name what the item held or was used for when that never changes the answer ("milk carton" and "juice carton" for carton).
 
 **Qualifier** *(proposed)* -- a word in a query that describes the material rather than naming it: its state ("greasy", "wet", "loose", "empty") or what it held, when that may change how it is handled ("food"), and that may change the answer. A query is matched against aliases first; the words a matched alias covers are not qualifiers. A qualifier is recognized only when some rule's exception or condition mentions it; a word that matches no material, alias, or known qualifier is shown in the answer as unrecognized.
+
+**Analogy** *(proposed)* -- a material alias the owner marks, when approving it, as an item handled like its material though no source names it ("soiled gift box" on pizza box). Only an analogy's extra words are known qualifiers, and its answer names the material the rule was written for as its basis.
 
 **Material category** *(proposed)* -- the broad family a material belongs to: glass, plastic, metal, paper, organic, hazardous, electronic, textile, or other.
 
@@ -60,6 +66,12 @@ term marked *(proposed)* is not yet the vocabulary.
 
 **Grounding** *(proposed)* -- the check that every claim in an answer is backed by a rule and cites its source, before the answer reaches a person.
 
+**Layer** *(proposed)* -- one level of rules that can cover an item: `state`, `local`, or `provider`. A layer is a place, and a rule's layer is its place's type; Colorado is the state layer beneath Denver's local one. An answer states every covering layer with its own quote, source, and dated label, and one layer may appear twice when two of its rules are cited.
+
+**Catch-all line** *(proposed)* -- a source's approved line about the items it does not list, such as "if it is not on this list, it goes in the trash". Stored once per source with its quote, never as a rule on a material. An answer may state it as its place's layer when no rule names the item.
+
+**Status not stated** *(proposed)* -- the refusal given when every current rule on an item states accepted status `unknown`: the source names the item but does not say whether it is taken. Distinct from no evidence, where no current rule names the item.
+
 ### Audit and quality
 
 **Answer audit record** *(proposed)* -- the record of one answer as it was given: the query, the rules and sources retrieved, the prompt and model used, the answer, and the grounding result. Kept so any answer can be explained later.
@@ -83,6 +95,8 @@ term marked *(proposed)* is not yet the vocabulary.
 ### Ingestion
 
 **Candidate rule** *(proposed)* -- a rule that extraction proposes from one source document, carrying the source quote it rests on. It is not a rule yet: it becomes one only after it passes verification and review.
+
+**Source candidate** *(proposed)* -- a page discovery found for a place, read through the fetcher and sorted: official or not, its layer, and its domain class, whose trust weight ranks it (gov above hauler above news). Nothing is extracted from it; only the owner's approval makes it a registered source. A candidate whose address the fetcher refused keeps the refusal and nothing read from it.
 
 **Verification result** *(proposed)* -- an independent check's verdict on whether a candidate rule says what its source quote says: pass or fail, with a probability. It checks agreement with the source, not that the source is current; freshness comes from when the source was last seen and last verified.
 

@@ -1,7 +1,7 @@
 "use server";
 
-import { fetchAsk, type AskInput, type AskResult } from "@/lib/api/ask";
+import { fetchLookup, type LookupInput, type LookupResult } from "@/lib/api";
 
-export async function submitAsk(input: AskInput): Promise<AskResult> {
-  return fetchAsk(input);
+export async function submitLookup(input: LookupInput): Promise<LookupResult> {
+  return fetchLookup(input);
 }

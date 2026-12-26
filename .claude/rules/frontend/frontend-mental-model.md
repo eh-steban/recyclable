@@ -34,9 +34,8 @@ Both surfaces share the same database and the same grounding contract.
 - **Citations are mandatory.** Every definitive claim renders with a
   source link. The UI surfaces "I cannot verify this" rather than
   hedging or paraphrasing.
-- **SSG plus event-driven revalidation.** SEO pages are statically
-  generated and revalidated when ingestion applies new rules. No
-  user-perceived stale content for changed jurisdictions.
+- **SSG, refreshed hourly.** SEO pages are statically generated, and a
+  published rule change shows within the hour (D110).
 - **Server-side enforcement of grounding.** The route handler refuses
   to render an answer if grounding evidence is absent. Client-side
   validation is a UX layer, not a security layer.

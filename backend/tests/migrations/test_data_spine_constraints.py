@@ -20,8 +20,9 @@ BACKEND_DIR = os.path.join(os.path.dirname(__file__), "..", "..")
 # SQL templates used in multiple fixtures/tests.
 _INSERT_JURIS = (
     "INSERT INTO jurisdictions"
-    " (id, name, slug, type, country, supported_status)"
-    " VALUES (:id, 'Test City', :slug, 'city', 'US', 'supported')"
+    " (id, name, slug, type, country, supported_status, help_url)"
+    " VALUES (:id, 'Test City', :slug, 'city', 'US', 'supported',"
+    " 'https://example.test/help')"
 )
 _INSERT_MATERIAL = (
     "INSERT INTO materials"
@@ -60,8 +61,9 @@ _INSERT_RULE_HISTORICAL = (
 )
 _INSERT_JURIS_BAD_TYPE = (
     "INSERT INTO jurisdictions"
-    " (id, name, slug, type, country, supported_status)"
-    " VALUES (:id, 'X', :slug, 'planet', 'US', 'supported')"
+    " (id, name, slug, type, country, supported_status, help_url)"
+    " VALUES (:id, 'X', :slug, 'planet', 'US', 'supported',"
+    " 'https://example.test/help')"
 )
 _INSERT_MATERIAL_BAD_CAT = (
     "INSERT INTO materials"

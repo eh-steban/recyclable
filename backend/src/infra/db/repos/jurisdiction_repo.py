@@ -35,6 +35,8 @@ class PgJurisdictionRepo:
 
     def save(self, jurisdiction: Jurisdiction) -> None:
         logger.debug("saving jurisdiction slug=%s", jurisdiction.slug)
+        parent = jurisdiction.parent_id
+        parent_id = parent.value if parent is not None else None
         stmt = (
             insert(JurisdictionORM)
             .values(
@@ -44,6 +46,8 @@ class PgJurisdictionRepo:
                 type=jurisdiction.type.value,
                 country=jurisdiction.country,
                 supported_status=jurisdiction.supported_status.value,
+                help_url=jurisdiction.help_url,
+                parent_id=parent_id,
                 created_at=jurisdiction.created_at,
                 updated_at=jurisdiction.updated_at,
             )
@@ -54,6 +58,8 @@ class PgJurisdictionRepo:
                     "type": jurisdiction.type.value,
                     "country": jurisdiction.country,
                     "supported_status": jurisdiction.supported_status.value,
+                    "help_url": jurisdiction.help_url,
+                    "parent_id": parent_id,
                     # Only bump updated_at when content actually changed.
                     "updated_at": func.now(),
                 },
@@ -65,6 +71,8 @@ class PgJurisdictionRepo:
                         JurisdictionORM.supported_status
                         != jurisdiction.supported_status.value
                     )
+                    | (JurisdictionORM.help_url != jurisdiction.help_url)
+                    | JurisdictionORM.parent_id.is_distinct_from(parent_id)
                 ),
             )
         )
@@ -88,6 +96,16 @@ class PgJurisdictionRepo:
             return None
         return self._to_domain(row)
 
+    def find_layers(self, slug: str) -> list[Jurisdiction]:
+        logger.debug("find_layers slug=%s", slug)
+        layers: list[Jurisdiction] = []
+        place = self.find_by_slug(slug)
+        while place is not None and place.id not in {p.id for p in layers}:
+            layers.append(place)
+            parent_id = place.parent_id
+            place = None if parent_id is None else self.find_by_id(parent_id)
+        return layers
+
     # ------------------------------------------------------------------
     # Private helpers
     # ------------------------------------------------------------------
@@ -103,4 +121,10 @@ class PgJurisdictionRepo:
             supported_status=SupportedStatus(row.supported_status),
             created_at=row.created_at,
             updated_at=row.updated_at,
+            help_url=row.help_url,
+            parent_id=(
+                JurisdictionId(row.parent_id)
+                if row.parent_id is not None
+                else None
+            ),
         )

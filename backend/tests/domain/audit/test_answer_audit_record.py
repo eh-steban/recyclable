@@ -1,7 +1,6 @@
 """Tests for AnswerAuditRecord aggregate root."""
 
 import uuid
-from datetime import UTC, datetime
 from typing import cast
 
 import pytest
@@ -10,7 +9,6 @@ from src.domain.audit.answer_audit_record import (
     AnswerAuditRecordId,
 )
 from src.domain.exceptions import AnswerAuditRecordValidationError
-from src.domain.knowledge_base.jurisdiction import JurisdictionId
 from src.domain.retrieval.citation import Citation
 from src.domain.retrieval.item_verdict import (
     Accepted,
@@ -21,9 +19,7 @@ from src.domain.retrieval.item_verdict import (
 )
 from tests.utils.builders import make_answer_audit_record, make_citation
 
-_J_ID = JurisdictionId(uuid.uuid4())
 _SOURCE_URL = "https://denvergov.org/recycling"
-_NOW = datetime.now(tz=UTC)
 
 
 class TestAnswerAuditRecordConstruction:

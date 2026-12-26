@@ -1,0 +1,66 @@
+# A short accepted-items page in the extraction eval set's format, for tests of the
+# run itself; the full set is private.
+sources:
+  - url: https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+    title: Accepted for Recycling
+    checked_on: '2026-12-02'
+    layer: local
+    text: |-
+      Small items: anything smaller than your palm is too small to recycle.
+      If an item is not listed, do not put it in the recycling.
+      Metals. Accepted: Aluminum beverage cans; Tin and steel cans, like soup, fruit, vegetable, and pet food cans; Aluminum foil (clean and balled up). All items should be empty and free of food residue.
+      Metals. Not Accepted: Pots and pans.
+      Paper. Accepted: Mail: letters, envelopes.
+rules:
+  - &can
+    id: aluminum-can
+    source: &page https://www.denvergov.org/My-Property/Recycle-Compost-Trash/Recycle/Accepted-for-Recycling
+    case_types: [rule]
+    verified: false
+    material: aluminum can
+    quote: Aluminum beverage cans
+    accepted_status: accepted
+    disposition: recycling
+    preparation:
+      - quote: All items should be empty and free of food residue.
+      - quote: 'Small items: anything smaller than your palm is too small to recycle.'
+  - <<: *can
+    id: steel-can
+    material: steel can
+    quote: Tin and steel cans, like soup, fruit, vegetable, and pet food cans
+  - <<: *can
+    id: aluminum-foil
+    material: aluminum foil
+    quote: Aluminum foil (clean and balled up)
+    accepted_status: conditional
+  - id: pan
+    source: *page
+    case_types: [rule]
+    verified: false
+    material: pan
+    quote: Pots and pans
+    accepted_status: rejected
+    disposition: trash
+    preparation: []
+  - &mail
+    id: paper-letter
+    source: *page
+    case_types: [rule]
+    verified: false
+    material: paper letter
+    quote: 'Mail: letters, envelopes'
+    accepted_status: accepted
+    disposition: recycling
+    preparation: []
+  - <<: *mail
+    id: paper-envelope
+    material: paper envelope
+aliases:
+  - {id: tin-can, source: *page, case_type: alias_denver_line, verified: false, alias: tin can, material: steel can}
+  - {id: soda-can, source: *page, case_type: alias_denver_line, verified: false, alias: soda can, material: aluminum can}
+  - {id: soup-can, source: *page, case_type: alias_parent, verified: false, alias: soup can, material: metal can, children: [aluminum can, steel can]}
+catch_alls:
+  - id: catch-all
+    source: *page
+    verified: false
+    quote: If an item is not listed, do not put it in the recycling.

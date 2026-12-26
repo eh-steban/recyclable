@@ -37,6 +37,8 @@ update both `frontend/lib/domain/` types and
 | `canonical_name` | text | "Glass beverage bottle" |
 | `slug` | text unique | "glass-bottles" |
 | `category` | text | "glass" \| "plastic" \| "metal" \| "paper" \| "organic" \| "hazardous" \| "electronic" \| "textile" \| "other" |
+| `form` | text, nullable | what it is ("bottle"), read from its name (`taxonomy.py`) |
+| `made_of` | text, nullable | what it is made of ("plastic"); null when its name does not say |
 | `parent_id` | uuid null | For hierarchy ("plastic" → "PET bottle") |
 
 ### `material_aliases`
@@ -178,9 +180,10 @@ unique. Only one active rule per (jurisdiction, material).
 | `refusal_required` | bool default false | |
 | `notes` | text null | |
 
-Cases may live as JSON files under `backend/tests/regression/cases/` and
-be loaded into this table for runs against deployed instances. Either form
-is the source of truth -- pick one per project and stick to it.
+Cases may live as files under `private/eval/cases/`, since they give the
+answers and this repository is public, and be loaded into this table for
+runs against deployed instances. Either form is the source of truth -- pick
+one per project and stick to it.
 
 ## Why structured rules + source chunks
 

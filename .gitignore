@@ -28,3 +28,6 @@ logs/
 
 # CodeGraph index (local; rebuilt with `codegraph init`)
 .codegraph/
+
+# The approved rules: kept in private/, never in this public repository
+backend/approved/

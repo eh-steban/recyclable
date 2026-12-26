@@ -39,6 +39,19 @@ describe("translateJurisdictionPage", () => {
     expect(m.needsPreparation).toBe(false);
   });
 
+  it("translates each row's layered status and deciding layer", () => {
+    const wire = {
+      jurisdiction: makeWireJurisdiction(),
+      materials: [
+        makeWireMaterialSummary({ status: "conflicted", deciding_layer: null }),
+      ],
+    };
+    const m = translateJurisdictionPage(wire).materials[0];
+
+    expect(m.status).toBe("conflicted");
+    expect(m.decidingLayer).toBeNull();
+  });
+
   it("passes through jurisdiction identity fields", () => {
     const wire = {
       jurisdiction: makeWireJurisdiction({

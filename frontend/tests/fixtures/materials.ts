@@ -8,7 +8,7 @@ type WireMaterialSummary = components["schemas"]["MaterialSummaryWire"];
 type WireMaterialDetail = components["schemas"]["MaterialDetailWire"];
 type WireRule = components["schemas"]["RuleWire"];
 
-export const ALUMINUM_MATERIAL_ID = "00000000-0000-0000-0000-000000000002";
+const ALUMINUM_MATERIAL_ID = "00000000-0000-0000-0000-000000000002";
 
 export function makeMaterialSummary(
   overrides: Partial<MaterialSummary> = {},
@@ -20,11 +20,13 @@ export function makeMaterialSummary(
     acceptedStatus: "accepted",
     needsPreparation: false,
     citation: makeCitation({ quote: null }),
+    status: "accepted",
+    decidingLayer: "local",
     ...overrides,
   };
 }
 
-export function makeMaterialDetail(
+function makeMaterialDetail(
   overrides: Partial<MaterialDetail> = {},
 ): MaterialDetail {
   return {
@@ -52,6 +54,9 @@ export function makePage(overrides: Partial<MaterialPage> = {}): MaterialPage {
     material: makeMaterialDetail(),
     rule: makeRule(),
     citations: [makeCitation()],
+    status: "unknown",
+    decidingLayer: null,
+    layers: [],
     ...overrides,
   };
 }
@@ -67,6 +72,8 @@ export function makeWireMaterialSummary(
     accepted_status: "accepted",
     needs_preparation: false,
     citation: makeWireCitation(),
+    status: "accepted",
+    deciding_layer: "local",
     ...overrides,
   };
 }

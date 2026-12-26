@@ -3,9 +3,9 @@ import type { components } from "@/lib/api/types";
 
 type WireJurisdiction = components["schemas"]["JurisdictionWire"];
 
-export const DENVER_JURISDICTION_ID = "00000000-0000-0000-0000-000000000001";
-export const DENVER_NAME = "Denver, CO";
-export const DENVER_SLUG = "denver-co-us";
+const DENVER_JURISDICTION_ID = "00000000-0000-0000-0000-000000000001";
+const DENVER_NAME = "Denver, CO";
+const DENVER_SLUG = "denver-co-us";
 
 export function makeJurisdiction(
   overrides: Partial<Jurisdiction> = {},

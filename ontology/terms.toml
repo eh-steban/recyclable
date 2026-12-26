@@ -69,6 +69,33 @@ binds = [
 ]
 
 [[section.term]]
+name = "Form"
+status = "proposed"
+definition = '''
+what a material is, apart from what it is made of: "cup" for a plastic cup. Forms are a tree: a cup is a kind of container, so a note on containers reaches it.
+'''
+distinct_from = [
+  { term = "Material", note = "a material is a form made of something; the form alone says nothing of what it is made of" },
+]
+binds = [
+  { kind = "column", ref = "materials.form" },
+  { kind = "symbol", ref = "backend/src/domain/knowledge_base/taxonomy.py:Kind" },
+]
+
+[[section.term]]
+name = "Substance"
+status = "proposed"
+definition = '''
+what a material is made of: "aluminum" for an aluminum can. Substances are a tree: aluminum is a kind of metal. Blank when the source does not say, never guessed.
+'''
+distinct_from = [
+  { term = "Material", note = "a material is a thing people throw away; the substance is what the thing is made of" },
+]
+binds = [
+  { kind = "column", ref = "materials.made_of" },
+]
+
+[[section.term]]
 name = "Material alias"
 status = "proposed"
 definition = '''
@@ -87,6 +114,19 @@ a word in a query that describes the material rather than naming it: its state (
 '''
 distinct_from = [
   { term = "Material alias", note = "an alias names the material; a qualifier describes its state or use" },
+]
+
+[[section.term]]
+name = "Analogy"
+status = "proposed"
+definition = '''
+a material alias the owner marks, when approving it, as an item handled like its material though no source names it ("soiled gift box" on pizza box). Only an analogy's extra words are known qualifiers, and its answer names the material the rule was written for as its basis.
+'''
+distinct_from = [
+  { term = "Material alias", note = "every analogy is an alias; an unmarked alias picks no rule by its words and carries no basis" },
+]
+binds = [
+  { kind = "column", ref = "material_aliases.analogy" },
 ]
 
 [[section.term]]
@@ -235,7 +275,7 @@ what a person asks the assistant: their words, and the jurisdiction they ask abo
 '''
 binds = [
   { kind = "symbol", ref = "backend/src/domain/retrieval/query.py:Query" },
-  { kind = "route", ref = "POST /ask" },
+  { kind = "route", ref = "POST /lookup" },
 ]
 
 [[section.term]]
@@ -289,7 +329,40 @@ definition = '''
 the check that every claim in an answer is backed by a rule and cites its source, before the answer reaches a person.
 '''
 binds = [
-  { kind = "symbol", ref = "backend/src/domain/retrieval/grounding_validator.py:GroundingValidator" },
+  { kind = "symbol", ref = "backend/src/domain/retrieval/check_grounding.py:check_grounding" },
+]
+
+[[section.term]]
+name = "Layer"
+status = "proposed"
+definition = '''
+one level of rules that can cover an item: `state`, `local`, or `provider`. A layer is a place, and a rule's layer is its place's type; Colorado is the state layer beneath Denver's local one. An answer states every covering layer with its own quote, source, and dated label, and one layer may appear twice when two of its rules are cited.
+'''
+distinct_from = [
+  { term = "Deciding layer", note = "every covering layer is stated; at most one of them decides" },
+]
+binds = [
+  { kind = "symbol", ref = "backend/src/domain/retrieval/layered_answer.py:LayerStatement" },
+]
+
+[[section.term]]
+name = "Catch-all line"
+status = "proposed"
+definition = '''
+a source's approved line about the items it does not list, such as "if it is not on this list, it goes in the trash". Stored once per source with its quote, never as a rule on a material. An answer may state it as its place's layer when no rule names the item.
+'''
+binds = [
+  { kind = "symbol", ref = "backend/src/domain/knowledge_base/catch_all.py:CatchAllLine" },
+]
+
+[[section.term]]
+name = "Status not stated"
+status = "proposed"
+definition = '''
+the refusal given when every current rule on an item states accepted status `unknown`: the source names the item but does not say whether it is taken. Distinct from no evidence, where no current rule names the item.
+'''
+binds = [
+  { kind = "value", ref = "backend/src/domain/retrieval/evaluated_answer.py:NoEvaluationReason.STATUS_NOT_STATED" },
 ]
 
 [[section]]
@@ -398,6 +471,20 @@ distinct_from = [
   { term = "Rule", note = "a rule is current or superseded and can reach users; a candidate never reaches users" },
 ]
 pending = "feature/02-ingestion, not yet merged"
+
+[[section.term]]
+name = "Source candidate"
+status = "proposed"
+definition = '''
+a page discovery found for a place, read through the fetcher and sorted: official or not, its layer, and its domain class, whose trust weight ranks it (gov above hauler above news). Nothing is extracted from it; only the owner's approval makes it a registered source. A candidate whose address the fetcher refused keeps the refusal and nothing read from it.
+'''
+distinct_from = [
+  { term = "Candidate rule", note = "a candidate rule is proposed from a source; a source candidate is a page that may become a source" },
+]
+binds = [
+  { kind = "table", ref = "discovery_candidates" },
+  { kind = "symbol", ref = "backend/src/domain/ingestion/discovery.py:SourceCandidate" },
+]
 
 [[section.term]]
 name = "Verification result"

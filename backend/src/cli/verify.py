@@ -2,7 +2,7 @@
 
 Usage::
 
-    python -m app.cli verify --dataset denver-easy
+    python -m src.cli verify --dataset verify-fixture
 
 The verifier runs three classes of checks:
 
@@ -48,8 +48,6 @@ from src.cli._seed_parse import (
 from src.domain.exceptions import EntityNotFoundError, SeedSchemaError
 from src.domain.quote_normalize import normalize
 from src.infra.db.session import get_engine
-
-logger = logging.getLogger(__name__)
 
 # __file__ = backend/app/cli/verify.py; parents[2] = backend/
 _SEEDS_ROOT = pathlib.Path(__file__).parents[2] / "seeds"
@@ -102,6 +100,7 @@ _ACCEPTANCE_CHECKS: list[tuple[str, str, int, int | None]] = [
             SELECT id FROM jurisdictions WHERE slug = 'denver-co-us'
           )
           AND superseded_by IS NULL
+          AND retired_at IS NULL
           AND source_document_id IS NOT NULL
           AND length(source_quote) > 0
         """,

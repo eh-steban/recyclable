@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { MaterialSummary } from "@/lib/api";
+import { StatusBadge } from "./layer-statement";
 
 interface MaterialRowProps {
   material: MaterialSummary;
@@ -10,7 +11,7 @@ interface MaterialRowProps {
  * One row in the jurisdiction landing page material list.
  */
 export function MaterialRow({ material, href }: MaterialRowProps) {
-  const { canonicalName, acceptedStatus, needsPreparation, citation } =
+  const { canonicalName, needsPreparation, citation, status, decidingLayer } =
     material;
 
   return (
@@ -19,36 +20,29 @@ export function MaterialRow({ material, href }: MaterialRowProps) {
         <Link href={href} className="font-medium text-gray-900 hover:underline">
           {canonicalName}
         </Link>
-        <StatusBadge status={acceptedStatus} />
-        {needsPreparation && (
+        <StatusBadge status={status} />
+        {decidingLayer && (
+          <span className="text-xs text-gray-500">
+            {decidingLayer === "state" ? "State" : "Local"} rule decides
+          </span>
+        )}
+        {needsPreparation && decidingLayer === "local" && (
           <span className="rounded-sm bg-yellow-100 px-2 py-0.5 text-xs text-yellow-800">
             prep needed
           </span>
         )}
       </div>
-      <a
-        href={citation.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-sm text-blue-600 hover:underline"
-      >
-        {citation.title}
-      </a>
+      <p className="text-sm text-gray-500">
+        Local rule source:{" "}
+        <a
+          href={citation.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-blue-600 hover:underline"
+        >
+          {citation.title}
+        </a>
+      </p>
     </li>
-  );
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const colors: Record<string, string> = {
-    accepted: "bg-green-100 text-green-800",
-    rejected: "bg-red-100 text-red-800",
-    conditional: "bg-yellow-100 text-yellow-800",
-    unknown: "bg-gray-100 text-gray-700",
-  };
-  const cls = colors[status] ?? colors["unknown"];
-  return (
-    <span className={`rounded-sm px-2 py-0.5 text-xs font-medium ${cls}`}>
-      {status}
-    </span>
   );
 }

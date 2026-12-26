@@ -1,4 +1,5 @@
 import type { MaterialPage } from "@/lib/api";
+import { LayerBlock, StatusBadge, StepList } from "./layer-statement";
 
 interface MaterialDetailProps {
   page: MaterialPage;
@@ -8,7 +9,14 @@ interface MaterialDetailProps {
  * Full material detail body -- renders all rule fields plus citations.
  */
 export function MaterialDetail({ page }: MaterialDetailProps) {
-  const { material, rule, citations } = page;
+  const { material, rule, citations, status, decidingLayer, layers } = page;
+  // The headline gives the answer's status, as the row does; each layer's
+  // block below carries its quote, source and dated label (INV-PROD-001).
+  const deciding = layers.find((l) => l.layer === decidingLayer);
+  const action = deciding?.action ?? null;
+  // Exceptions and warnings belong to the local rule; showing them under a
+  // state or split verdict would contradict the headline (AC-47).
+  const localRule = decidingLayer === "local" ? rule : null;
 
   return (
     <article className="mx-auto max-w-2xl px-4 py-10">
@@ -16,40 +24,60 @@ export function MaterialDetail({ page }: MaterialDetailProps) {
         {material.canonicalName}
       </h1>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <StatusBadge status={rule.acceptedStatus} />
-        <DispositionBadge disposition={rule.disposition} />
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <span data-testid="headline-status" className="flex items-center gap-2">
+          <StatusBadge status={status} />
+          {deciding && (
+            <span className="text-sm text-gray-500">
+              {deciding.layer === "state" ? "State" : "Local"} rule decides
+            </span>
+          )}
+        </span>
+        {action && <DispositionBadge disposition={action.disposition} />}
       </div>
 
-      {rule.preparationSteps.length > 0 && (
+      {layers.length > 0 && (
+        <section className="mt-6 space-y-4">
+          {layers.map((l) => (
+            <LayerBlock key={l.layer} statement={l}>
+              <div className="mt-2 flex gap-2">
+                {l.status && <StatusBadge status={l.status} />}
+                {l.layer === decidingLayer && (
+                  <span className="rounded-sm bg-blue-100 px-2 py-0.5 text-sm font-medium text-blue-800">
+                    Decides
+                  </span>
+                )}
+              </div>
+            </LayerBlock>
+          ))}
+        </section>
+      )}
+
+      {action && action.preparationSteps.length > 0 && (
         <section className="mt-6">
           <h2 className="text-lg font-semibold text-gray-800">
             Preparation steps
           </h2>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-gray-700">
-            {rule.preparationSteps.map((step, i) => (
-              <li key={i}>{step}</li>
-            ))}
-          </ul>
+          <StepList action={action} />
         </section>
       )}
 
-      {rule.exceptions.length > 0 && (
+      {localRule && localRule.exceptions.length > 0 && (
         <section className="mt-6">
           <h2 className="text-lg font-semibold text-gray-800">Exceptions</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-gray-700">
-            {rule.exceptions.map((exc, i) => (
+            {localRule.exceptions.map((exc, i) => (
               <li key={i}>{exc}</li>
             ))}
           </ul>
         </section>
       )}
 
-      {rule.warnings.length > 0 && (
+      {localRule && localRule.warnings.length > 0 && (
         <section className="mt-6">
           <h2 className="text-lg font-semibold text-gray-800">Warnings</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-yellow-700">
-            {rule.warnings.map((w, i) => (
+            {localRule.warnings.map((w, i) => (
               <li key={i}>{w}</li>
             ))}
           </ul>
@@ -86,24 +114,12 @@ export function MaterialDetail({ page }: MaterialDetailProps) {
   );
 }
 
-function StatusBadge({ status }: { status: string }) {
-  const colors: Record<string, string> = {
-    accepted: "bg-green-100 text-green-800",
-    rejected: "bg-red-100 text-red-800",
-    conditional: "bg-yellow-100 text-yellow-800",
-    unknown: "bg-gray-100 text-gray-700",
-  };
-  const cls = colors[status] ?? colors["unknown"];
-  return (
-    <span className={`rounded-sm px-2 py-0.5 text-sm font-medium ${cls}`}>
-      {status}
-    </span>
-  );
-}
-
 function DispositionBadge({ disposition }: { disposition: string }) {
   return (
-    <span className="rounded-sm bg-blue-100 px-2 py-0.5 text-sm font-medium text-blue-800">
+    <span
+      data-testid="disposition"
+      className="rounded-sm bg-blue-100 px-2 py-0.5 text-sm font-medium text-blue-800"
+    >
       {disposition.replace(/_/g, " ")}
     </span>
   );

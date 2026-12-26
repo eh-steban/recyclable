@@ -17,8 +17,10 @@ import logging
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from src.domain.knowledge_base.jurisdiction import JurisdictionId
 from src.domain.knowledge_base.material import MaterialId
 from src.infra.db.models.material_alias import MaterialAliasORM
+from src.infra.db.repos.material_repo import on_place
 
 logger = logging.getLogger(__name__)
 
@@ -39,8 +41,11 @@ class PgMaterialAliasSearch:
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def search(self, query_text: str) -> list[tuple[MaterialId, float]]:
-        """Return per-material MAX(similarity) tuples, ordered descending.
+    def search(
+        self, query_text: str, place: JurisdictionId | None = None
+    ) -> list[tuple[MaterialId, float]]:
+        """Return per-material MAX(similarity) tuples, ordered descending;
+        given a place, of its materials only.
 
         Requires pg_trgm extension (migration 0004).
         """
@@ -60,6 +65,8 @@ class PgMaterialAliasSearch:
             .having(func.max(sim_col) > 0)
             .order_by(max_sim.desc())
         )
+        if place is not None:
+            stmt = stmt.where(MaterialAliasORM.material_id.in_(on_place(place)))
         rows = self._session.execute(stmt).all()
         # Row is (material_id: uuid.UUID, max_sim: Decimal|float).
         return [(MaterialId(row[0]), float(row[1])) for row in rows]

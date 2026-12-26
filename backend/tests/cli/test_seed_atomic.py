@@ -25,6 +25,7 @@ def _write_minimal_dataset(dataset_dir: pathlib.Path) -> None:
                     "type": "city",
                     "country": "US",
                     "supported_status": "supported",
+                    "help_url": "https://example.gov/help",
                 }
             ]
         ),

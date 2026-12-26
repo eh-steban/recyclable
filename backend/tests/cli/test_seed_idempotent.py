@@ -61,7 +61,7 @@ def _updated_at_snapshot(
     "dataset",
     [
         "test-fixture",  # every row carries an explicit id
-        "denver-easy",  # no row carries an id; ids derive from natural keys
+        "verify-fixture",  # no rule carries an id; ids derive from keys
     ],
 )
 def test_seed_is_idempotent(

@@ -58,3 +58,16 @@ class SourceDocument:
             raise ValueError("url must be non-empty")
         if not self.title:
             raise ValueError("title must be non-empty")
+
+
+@dataclass(frozen=True, slots=True)
+class SourceTextVersion:
+    """A text a source document held before a later reading replaced it.
+
+    Kept so a quote an approved rule took from it stays readable (TR-25).
+    """
+
+    source_document_id: SourceId
+    source_text: str
+    source_text_hash: str
+    fetched_at: datetime

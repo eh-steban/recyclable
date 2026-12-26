@@ -20,7 +20,13 @@ def _get_engine() -> Engine:
     """Return the engine, creating it on first call."""
     global _engine  # noqa: PLW0603
     if _engine is None:
-        _engine = create_engine(settings.database_url, pool_pre_ping=True)
+        # Without hide_parameters, an error logs what the caller typed.
+        _engine = create_engine(
+            settings.database_url,
+            pool_pre_ping=True,
+            hide_parameters=True,
+            connect_args={"connect_timeout": 5},
+        )
     return _engine
 
 

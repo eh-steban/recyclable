@@ -1,7 +1,7 @@
 """EvaluatedAnswer and NoEvaluation Values.
 
-These are the two top-level outcomes of the RetrievalService.
-The application layer maps them to the wire Answer shape.
+EvaluatedAnswer is what the answer audit record stores (D70);
+NoEvaluation is also the item lookup's refusal, with its reason.
 """
 
 from dataclasses import dataclass, field
@@ -50,6 +50,10 @@ class NoEvaluationReason(StrEnum):
     LLM_REJECTED = "llm_rejected"
     UNCERTAIN_MATERIAL = "uncertain_material"
     AMBIGUOUS_MATERIAL = "ambiguous_material"
+    STATUS_NOT_STATED = "status_not_stated"
+    INCOMPLETE_ANSWER = "incomplete_answer"
+    UNCOVERED_QUALIFIER = "uncovered_qualifier"
+    AMBIGUOUS_PLACE = "ambiguous_place"
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,11 +61,17 @@ class NoEvaluation:
     """The retrieval service refused to evaluate this query.
 
     reason explains why:
-    - OUT_OF_JURISDICTION: location not in the supported alias set.
-    - NO_EVIDENCE: no actionable rule for (jurisdiction, material) --
-      either no current rule exists, or the only current rule has
-      accepted_status UNKNOWN (states no disposition, so it cannot ground
-      a verdict). Both reach the user as "unknown".
+    - OUT_OF_JURISDICTION: the location is no Colorado place.
+    - AMBIGUOUS_PLACE: the location is a ZIP spanning several places;
+      the lookup lists them as PlaceCandidates, never a NoEvaluation
+      (AC-35, D22).
+    - NO_EVIDENCE: no current rule covers the item.
+    - STATUS_NOT_STATED: every current rule on the item's matched
+      materials states accepted status UNKNOWN: the source names the item
+      but not whether it is taken (D69).
+    - INCOMPLETE_ANSWER: the assembled layered answer lacks a quote,
+      source or date for a layer it states, or a layer that covers the
+      item: the stored data cannot ground it (AC-18, D29, D66).
     - VALIDATOR_REJECTED: model answered, but GroundingValidator
       hard-blocked the response (parse failure, schema mismatch, or
       grounding-citation violation). The model produced output.
@@ -69,7 +79,11 @@ class NoEvaluation:
       error, 4xx/5xx after retry exhaustion. No model output to validate.
       Per INV-PROD-004, this reason -- not VALIDATOR_REJECTED -- is the
       correct domain shape for Anthropic unavailability.
-    - UNCERTAIN_MATERIAL: normalizer could not classify the material.
+    - UNCOVERED_QUALIFIER: a word of the item is a known qualifier, and
+      no current rule on the item's matched material names it (AC-30,
+      D71).
+    - UNCERTAIN_MATERIAL: normalizer could not classify the material;
+      `closest` names the most similar materials (AC-31).
     - AMBIGUOUS_MATERIAL: normalizer matched multiple candidate materials.
       (Distinct from the rule-level `Conflicted` ItemVerdict, which means
       sources disagree on a retrieved rule -- a different layer, surfaced
@@ -83,3 +97,4 @@ class NoEvaluation:
     reason: NoEvaluationReason
     recommended_action: str = ""
     clarifying_question: str | None = None
+    closest: tuple[str, ...] = ()

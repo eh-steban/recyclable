@@ -1,8 +1,8 @@
 """Retrieval domain module.
 
-Sonnet user-path domain logic: Query, Citation, ItemVerdict sum,
-EvaluatedAnswer, NoEvaluation, GroundingValidator Specification,
-RetrievalLLM port, LocationResolver, PromptComposer, and the
-RetrievalService Domain Service that composes the user-path
-choreography.
+The item lookup's domain logic: location resolution, layer selection,
+disagreements, qualifiers and the layered answer. Query, Citation,
+ItemVerdict, EvaluatedAnswer and check_grounding remain for the answer
+audit record (D70); NoEvaluation and its reasons are the lookup's
+refusals.
 """

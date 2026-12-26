@@ -35,3 +35,6 @@ class MaterialORM(Base):
         ForeignKey("materials.id", ondelete="RESTRICT"),
         nullable=True,
     )
+    # D58: what it is, and what it is made of when its name says so.
+    form: Mapped[str | None] = mapped_column(String, nullable=True)
+    made_of: Mapped[str | None] = mapped_column(String, nullable=True)

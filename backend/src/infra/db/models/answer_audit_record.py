@@ -42,8 +42,8 @@ OutcomeKindEnum = Enum(
 )
 
 # no_evaluation_reason: cause of a NoEvaluation outcome (nullable).
-# All six NoEvaluationReason variants are represented here so the
-# write path can persist any outcome.
+# Every NoEvaluationReason the old answer path can return is represented
+# here so its write path can persist any outcome.
 NoEvaluationReasonEnum = Enum(
     "out_of_jurisdiction",
     "no_evidence",
@@ -51,6 +51,7 @@ NoEvaluationReasonEnum = Enum(
     "llm_rejected",
     "uncertain_material",
     "ambiguous_material",
+    "status_not_stated",
     name="answer_no_evaluation_reason",
 )
 

@@ -1,233 +1,265 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { AnswerCard } from "@/components/answer-card";
-import { makeAnswer } from "@/tests/fixtures/answers";
-import { makeCitation, DENVER_RECYCLING_URL } from "@/tests/fixtures/citations";
+import {
+  makeItemAnswer,
+  makeLayerStatement,
+  makeNotFound,
+} from "@/tests/fixtures/answers";
+import { DENVER_RECYCLING_URL } from "@/tests/fixtures/citations";
 
-describe("AnswerCard -- short-answer badge", () => {
-  it("renders yes badge for yes short_answer", () => {
-    render(<AnswerCard answer={makeAnswer({ shortAnswer: "yes" })} />);
-    expect(screen.getByText("yes")).toBeInTheDocument();
-  });
+const STATE_URL = "https://cdphe.colorado.gov/recycling";
 
-  it("renders no badge for no short_answer", () => {
-    render(<AnswerCard answer={makeAnswer({ shortAnswer: "no" })} />);
-    expect(screen.getByText("no")).toBeInTheDocument();
-  });
-
-  it("renders conditional badge", () => {
-    render(<AnswerCard answer={makeAnswer({ shortAnswer: "conditional" })} />);
-    expect(screen.getByText("conditional")).toBeInTheDocument();
-  });
-
-  it("renders unknown badge for refusal", () => {
+describe("AnswerCard -- answer", () => {
+  it("shows each layer's quote, source and dated label", () => {
     render(
       <AnswerCard
-        answer={makeAnswer({
-          shortAnswer: "unknown",
-          refusalReason: "no_evidence",
-          citations: [],
-        })}
-      />,
-    );
-    expect(screen.getByText("unknown")).toBeInTheDocument();
-  });
-});
-
-describe("AnswerCard -- recommended action", () => {
-  it("renders recommended_action text", () => {
-    render(
-      <AnswerCard
-        answer={makeAnswer({
-          recommendedAction: "Place in your blue recycling cart.",
-        })}
-      />,
-    );
-    expect(
-      screen.getByText("Place in your blue recycling cart."),
-    ).toBeInTheDocument();
-  });
-});
-
-describe("AnswerCard -- preparation_steps hidden when empty", () => {
-  it("renders no preparation steps section when array is empty", () => {
-    render(<AnswerCard answer={makeAnswer({ preparationSteps: [] })} />);
-    expect(screen.queryByText(/preparation steps/i)).not.toBeInTheDocument();
-  });
-
-  it("renders preparation steps when non-empty", () => {
-    render(
-      <AnswerCard
-        answer={makeAnswer({
-          preparationSteps: ["Rinse the can", "Remove the lid"],
-        })}
-      />,
-    );
-    expect(screen.getByText(/preparation steps/i)).toBeInTheDocument();
-    expect(screen.getByText("Rinse the can")).toBeInTheDocument();
-  });
-});
-
-describe("AnswerCard -- do_not_do hidden when empty", () => {
-  it("renders no do-not-do section when array is empty", () => {
-    render(<AnswerCard answer={makeAnswer({ doNotDo: [] })} />);
-    expect(screen.queryByText(/do not/i)).not.toBeInTheDocument();
-  });
-
-  it("renders do_not_do items when non-empty", () => {
-    render(
-      <AnswerCard answer={makeAnswer({ doNotDo: ["Do not crush cans"] })} />,
-    );
-    // Section heading exists (use heading role for specificity)
-    expect(
-      screen.getByRole("heading", { name: /do not/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Do not crush cans")).toBeInTheDocument();
-  });
-});
-
-describe("AnswerCard -- citations", () => {
-  it("renders a citation link with title and url", () => {
-    render(
-      <AnswerCard
-        answer={makeAnswer({
-          citations: [
-            makeCitation({
-              title: "Denver Recycling Guide",
-              url: DENVER_RECYCLING_URL,
+        lookup={makeItemAnswer({
+          layers: [
+            makeLayerStatement({
+              layer: "state",
+              place: { name: "Colorado", slug: "colorado" },
+              quote: "Aluminum containers are on the Minimum List.",
+              source: { title: "Colorado MRL", url: STATE_URL },
+              dateLabel: "effective",
+              date: "2024-01-01",
+            }),
+            makeLayerStatement({
+              quote: "Aluminum cans are accepted curbside.",
+              source: {
+                title: "Denver Recycling Guide",
+                url: DENVER_RECYCLING_URL,
+              },
+              dateLabel: "verified_on",
+              date: "2025-06-01",
             }),
           ],
         })}
       />,
     );
-    const link = screen.getByRole("link", { name: "Denver Recycling Guide" });
-    expect(link).toHaveAttribute("href", "https://www.denvergov.org/recycling");
-    expect(link).toHaveAttribute("target", "_blank");
-    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+
+    expect(
+      screen.getByText("Aluminum containers are on the Minimum List."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Aluminum cans are accepted curbside."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Colorado MRL" })).toHaveAttribute(
+      "href",
+      STATE_URL,
+    );
+    const denver = screen.getByRole("link", { name: "Denver Recycling Guide" });
+    expect(denver).toHaveAttribute("href", DENVER_RECYCLING_URL);
+    expect(denver).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByText("Effective 2024-01-01")).toBeInTheDocument();
+    expect(screen.getByText("Verified on 2025-06-01")).toBeInTheDocument();
   });
 
-  it("renders a blockquote when citation has a quote", () => {
+  it("names each layer's place", () => {
     render(
       <AnswerCard
-        answer={makeAnswer({
-          citations: [
-            makeCitation({ quote: "Aluminum cans are accepted curbside." }),
+        lookup={makeItemAnswer({
+          layers: [
+            makeLayerStatement({
+              layer: "state",
+              place: { name: "Colorado", slug: "colorado" },
+            }),
+            makeLayerStatement(),
           ],
         })}
       />,
     );
-    const blockquote = screen.getByRole("blockquote");
-    expect(blockquote).toHaveTextContent(
-      "Aluminum cans are accepted curbside.",
-    );
+    expect(screen.getByText("State: Colorado")).toBeInTheDocument();
+    expect(screen.getByText("Local: Denver")).toBeInTheDocument();
   });
 
-  it("renders no blockquote when citation has no quote", () => {
+  it("shows the status and the deciding action with its steps", () => {
     render(
       <AnswerCard
-        answer={makeAnswer({
-          citations: [{ title: "No quote", url: "https://example.com" }],
+        lookup={makeItemAnswer({
+          status: "accepted",
+          action: {
+            disposition: "recycling",
+            preparationSteps: ["Rinse the can"],
+            stepSources: [],
+          },
+          layers: [makeLayerStatement({ action: null })],
         })}
       />,
     );
-    expect(screen.queryByRole("blockquote")).not.toBeInTheDocument();
-  });
-});
-
-describe("AnswerCard -- confidence badge", () => {
-  it("renders high confidence badge", () => {
-    render(<AnswerCard answer={makeAnswer({ confidence: "high" })} />);
-    expect(screen.getByText("high")).toBeInTheDocument();
+    expect(screen.getByText("Accepted")).toBeInTheDocument();
+    expect(screen.getByText("What to do: recycling")).toBeInTheDocument();
+    expect(screen.getByText("Rinse the can")).toBeInTheDocument();
   });
 
-  it("renders medium confidence badge", () => {
-    render(<AnswerCard answer={makeAnswer({ confidence: "medium" })} />);
-    expect(screen.getByText("medium")).toBeInTheDocument();
-  });
-
-  it("renders low confidence badge", () => {
-    render(<AnswerCard answer={makeAnswer({ confidence: "low" })} />);
-    expect(screen.getByText("low")).toBeInTheDocument();
-  });
-});
-
-describe("AnswerCard -- clarifying_question", () => {
-  it("renders the clarifying question when non-null", () => {
+  it("links a step from another page to that page, and no other step", () => {
     render(
       <AnswerCard
-        answer={makeAnswer({
-          shortAnswer: "unknown",
-          clarifyingQuestion: "Did you mean cardboard or plastic?",
-          citations: [],
-          preparationSteps: [],
-          doNotDo: [],
+        lookup={makeItemAnswer({
+          action: {
+            disposition: "recycling",
+            preparationSteps: ["Rinse the can", "Empty it."],
+            stepSources: [
+              {
+                step: "Empty it.",
+                source: { title: "Denver FAQ", url: "https://denver.gov/faq" },
+              },
+            ],
+          },
+          layers: [makeLayerStatement({ action: null })],
         })}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Denver FAQ" })).toHaveAttribute(
+      "href",
+      "https://denver.gov/faq",
+    );
+    expect(screen.getByText("Rinse the can").querySelector("a")).toBeNull();
+  });
+
+  it("shows no action when none decides", () => {
+    render(
+      <AnswerCard
+        lookup={makeItemAnswer({
+          status: "not_confirmed",
+          decidingLayer: null,
+          action: null,
+          layers: [makeLayerStatement({ status: null, action: null })],
+          notes: [{ code: "not_confirmed" }],
+        })}
+      />,
+    );
+    expect(screen.getByText("Not confirmed")).toBeInTheDocument();
+    expect(screen.queryByText(/^What to do/)).not.toBeInTheDocument();
+  });
+
+  it("words each note", () => {
+    render(
+      <AnswerCard
+        lookup={makeItemAnswer({
+          notes: [
+            { code: "hauler_may_differ" },
+            { code: "state_requires_collection", by: "2030-01-01" },
+            { code: "unverified_word", word: "greasy" },
+            { code: "city_help", url: "https://denvergov.org/help" },
+          ],
+        })}
+      />,
+    );
+    expect(screen.getByText(/private hauler/i)).toBeInTheDocument();
+    expect(screen.getByText(/2030-01-01/)).toBeInTheDocument();
+    expect(screen.getByText(/"greasy"/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /ask your city/i }),
+    ).toHaveAttribute("href", "https://denvergov.org/help");
+  });
+});
+
+describe("AnswerCard -- not found", () => {
+  it("shows the closest items as suggestions", () => {
+    render(
+      <AnswerCard lookup={makeNotFound(["Aluminum Cans", "Aluminum Foil"])} />,
+    );
+    expect(screen.getByText(/did you mean/i)).toBeInTheDocument();
+    const items = screen.getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual([
+      "Aluminum Cans",
+      "Aluminum Foil",
+    ]);
+  });
+
+  it("says no item matched when nothing is close", () => {
+    render(<AnswerCard lookup={makeNotFound([])} />);
+    expect(screen.getByText(/no known item matched/i)).toBeInTheDocument();
+    expect(screen.queryByText(/did you mean/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("AnswerCard -- refusal", () => {
+  it("words an out-of-jurisdiction refusal with no source link", () => {
+    render(
+      <AnswerCard
+        lookup={{ kind: "refusal", reason: "out_of_jurisdiction" }}
       />,
     );
     expect(
-      screen.getByText("Did you mean cardboard or plastic?"),
+      screen.getByText(/only cover places in colorado/i),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
-  it("does not render recommended_action when clarifying question is present", () => {
+  it("falls back to cannot-verify for any other reason", () => {
+    render(
+      <AnswerCard lookup={{ kind: "refusal", reason: "incomplete_answer" }} />,
+    );
+    expect(screen.getByText(/cannot verify/i)).toBeInTheDocument();
+  });
+});
+
+describe("AnswerCard -- candidates", () => {
+  it("lists each candidate material with its own cited status", () => {
     render(
       <AnswerCard
-        answer={makeAnswer({
-          shortAnswer: "unknown",
-          clarifyingQuestion: "Did you mean cardboard or plastic?",
-          recommendedAction: "Should not appear",
-        })}
+        lookup={{
+          kind: "candidates",
+          place: { name: "Denver", slug: "denver-co-us" },
+          candidates: [
+            {
+              material: { name: "Plastic Bags", slug: "plastic-bags" },
+              qualifier: null,
+              answer: makeItemAnswer({
+                status: "rejected",
+                layers: [
+                  makeLayerStatement({
+                    quote: "Plastic bags are not accepted curbside.",
+                    source: {
+                      title: "Denver Recycling Guide",
+                      url: DENVER_RECYCLING_URL,
+                    },
+                    dateLabel: "verified_on",
+                    date: "2025-06-01",
+                  }),
+                ],
+              }),
+            },
+            {
+              material: { name: "Plastic Bottles", slug: "plastic-bottles" },
+              qualifier: "with cap",
+              answer: { kind: "refusal", reason: "no_evidence" },
+            },
+          ],
+        }}
       />,
     );
-    expect(screen.queryByText("Should not appear")).not.toBeInTheDocument();
-  });
-});
-
-describe("AnswerCard -- OOJ refusal (Aurora)", () => {
-  const oojAnswer = makeAnswer({
-    shortAnswer: "unknown",
-    refusalReason: "out_of_jurisdiction",
-    citations: [],
-    jurisdiction: { id: null, name: "Aurora" },
-    recommendedAction: "",
-  });
-
-  it("renders unknown badge for OOJ refusal", () => {
-    render(<AnswerCard answer={oojAnswer} />);
-    expect(screen.getByText("unknown")).toBeInTheDocument();
-  });
-
-  it("names the location (Aurora) in the refusal text", () => {
-    render(<AnswerCard answer={oojAnswer} />);
-    expect(screen.getByText(/Aurora/)).toBeInTheDocument();
-  });
-
-  it("renders NO citation link for OOJ refusal (INV-PROD-001)", () => {
-    render(<AnswerCard answer={oojAnswer} />);
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
-  });
-});
-
-describe("AnswerCard -- no_evidence refusal", () => {
-  const noEvidenceAnswer = makeAnswer({
-    shortAnswer: "unknown",
-    refusalReason: "no_evidence",
-    clarifyingQuestion: null,
-    citations: [],
-    recommendedAction: "",
-  });
-
-  it("renders fallback refusal text (INV-PROD-001)", () => {
-    render(<AnswerCard answer={noEvidenceAnswer} />);
+    expect(screen.getByText("Plastic Bags")).toBeInTheDocument();
+    expect(screen.getByText("Not accepted")).toBeInTheDocument();
     expect(
-      screen.getByText(
-        /no verified recycling rule was found for this question/i,
-      ),
+      screen.getByText("Plastic bags are not accepted curbside."),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Denver Recycling Guide" }),
+    ).toHaveAttribute("href", DENVER_RECYCLING_URL);
+    expect(screen.getByText("Verified on 2025-06-01")).toBeInTheDocument();
+    expect(screen.getByText("Plastic Bottles (with cap)")).toBeInTheDocument();
+    expect(screen.getByText(/no verified answer/i)).toBeInTheDocument();
   });
+});
 
-  it("renders NO citation link for no_evidence refusal (INV-PROD-001)", () => {
-    render(<AnswerCard answer={noEvidenceAnswer} />);
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+describe("AnswerCard -- place candidates", () => {
+  it("asks which place the ZIP means", () => {
+    render(
+      <AnswerCard
+        lookup={{
+          kind: "place_candidates",
+          places: [
+            { name: "Denver", slug: "denver-co-us" },
+            { name: "Aurora", slug: "aurora-co-us" },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByText(/which place/i)).toBeInTheDocument();
+    expect(screen.getByText("Denver")).toBeInTheDocument();
+    expect(screen.getByText("Aurora")).toBeInTheDocument();
   });
 });

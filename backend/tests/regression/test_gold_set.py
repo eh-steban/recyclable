@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 from tests.regression.gold_set import (
+    CASES_DIR,
     GoldSet,
     GoldSetError,
     check_answer_or_refusal,
@@ -497,15 +498,25 @@ def test_conflicted_answer_with_layer_statuses_has_no_violation(
     assert violations == []
 
 
-def test_conflicted_answer_with_deciding_layer_or_action_names_question_id(
-    tmp_path: Path,
+def test_an_unconfirmed_answer_needs_no_deciding_layer(tmp_path: Path) -> None:
+    case = _answer_case(
+        "silent-city-denver",
+        answer={"accepted_status": "not_confirmed", "layers": [_layer()]},
+    )
+
+    assert check_gold_answers(_load(tmp_path, [case])) == []
+
+
+@pytest.mark.parametrize("status", ["conflicted", "not_confirmed"])
+def test_undecided_answer_with_deciding_layer_or_action_names_question_id(
+    tmp_path: Path, status: str
 ) -> None:
     state = {**_layer(layer="state", source=_OTHER_URL), "status": "accepted"}
     local = {**_layer(layer="local"), "status": "rejected"}
     case = _answer_case(
         "split-but-decided-denver",
         answer={
-            "accepted_status": "conflicted",
+            "accepted_status": status,
             "deciding_layer": "local",
             "layers": [state, local],
             "action": {"disposition": "trash"},
@@ -763,3 +774,46 @@ def test_real_gold_cases_name_query_and_material(
     real_gold_set: GoldSet,
 ) -> None:
     assert check_query_and_material(real_gold_set) == []
+
+
+def test_the_owner_verified_every_newer_question() -> None:
+    unverified = [
+        violation
+        for file in ("colorado-gold-new.yaml", "colorado-gold-held-out.yaml")
+        for violation in check_verified(load_gold_set(CASES_DIR / file))
+    ]
+
+    assert unverified == []
+
+
+@pytest.mark.parametrize(
+    "file",
+    [
+        "colorado-gold-new.yaml",
+        "colorado-gold-held-out.yaml",
+        "colorado-gold-revised.yaml",
+    ],
+)
+def test_the_other_gold_files_are_sound(
+    file: str,
+) -> None:
+    gold_set = load_gold_set(CASES_DIR / file)
+
+    assert [
+        violation
+        for check in (
+            check_answer_or_refusal,
+            check_gold_answers,
+            check_query_and_material,
+            check_quotes_in_sources,
+            check_verified_on_dates,
+        )
+        for violation in check(gold_set)
+    ] == []
+
+
+def test_every_revised_answer_stands_in_for_one_of_the_owners() -> None:
+    owners = {q.id for q in load_gold_set().questions}
+    revised = load_gold_set(CASES_DIR / "colorado-gold-revised.yaml")
+
+    assert {q.id for q in revised.questions} <= owners

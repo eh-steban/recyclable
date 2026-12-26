@@ -2,7 +2,7 @@
 
 Usage::
 
-    python -m app.cli seed --dataset denver-easy
+    python -m src.cli seed --dataset verify-fixture
 
 The ``--dataset`` argument resolves to ``backend/seeds/<dataset>/``.
 All YAML files are loaded into Pydantic domain models (schema errors
@@ -13,7 +13,8 @@ Upsert semantics:
 
 - ``jurisdictions``    -- ``ON CONFLICT (slug) DO UPDATE``
 - ``materials``        -- ``ON CONFLICT (slug) DO UPDATE``
-- ``material_aliases`` -- ``ON CONFLICT (material_id, alias) DO NOTHING``
+- ``material_aliases`` -- ``ON CONFLICT (material_id, alias) DO UPDATE``
+  of the analogy mark only (a hand-seeded alias is unmarked)
 - ``source_documents`` -- ``ON CONFLICT (id) DO UPDATE``
 - ``rules``            -- conflict on partial unique index (active rules)
 - ``regression_cases`` -- ``ON CONFLICT (id) DO UPDATE``

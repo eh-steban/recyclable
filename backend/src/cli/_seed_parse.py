@@ -68,6 +68,7 @@ class JurisdictionRow(TypedDict):
     type: str
     country: str
     supported_status: str
+    help_url: str
     id: NotRequired[str]  # UUID string; Pydantic parses it
     created_at: NotRequired[str]  # ISO timestamp; Pydantic parses it
     updated_at: NotRequired[str]
@@ -350,6 +351,7 @@ def parse_jurisdictions(data: object, dataset: str) -> list[Jurisdiction]:
                     supported_status=SupportedStatus(row["supported_status"]),
                     created_at=created_at,
                     updated_at=updated_at,
+                    help_url=row["help_url"],
                 )
             )
         except (KeyError, ValueError) as exc:

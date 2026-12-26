@@ -2,7 +2,15 @@
 
 import uuid
 
-from sqlalchemy import ForeignKey, Integer, String, UniqueConstraint, text
+from sqlalchemy import (
+    Boolean,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    false,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -32,4 +40,15 @@ class MaterialAliasORM(Base):
     alias: Mapped[str] = mapped_column(String, nullable=False)
     weight: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default=text("1")
+    )
+    # The alias proposal approval wrote this alias from; None on a
+    # hand-seeded alias.
+    alias_proposal_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("alias_proposals.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
+    # Set when the owner approved it as an analogy (D72).
+    analogy: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=false()
     )

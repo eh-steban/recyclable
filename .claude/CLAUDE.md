@@ -35,11 +35,15 @@ This is the only way schema knowledge flows between services.
 # Full local stack (api + worker + frontend + Postgres)
 docker compose up
 
-# Backend FastAPI dev server (localhost:8000)
-cd backend && uv run uvicorn src.main:app --reload
+# Backend FastAPI dev server (localhost:8000); without WEB_API_ENABLED it
+# serves MCP alone, and the frontend and codegen get 404s
+cd backend && WEB_API_ENABLED=true uv run uvicorn src.main:app --reload
 
 # Backend ingestion worker (one-off CLI job)
 cd backend && python -m src.cli ingest --source <url>
+
+# Put the locally approved rules on the hosted server (backend/HOSTING.md)
+bin/publish-rules
 
 # Frontend dev (localhost:3000; expects backend at BACKEND_URL)
 cd frontend && npm run dev
@@ -104,6 +108,10 @@ recyclable/
   Language, translation at boundaries -- per
   `.claude/docs/ddd/principles-hub.md`. Tactical patterns (Aggregates,
   Repositories, etc.) are backend-only by default.
+- **Rules and answers stay private:** this repository is public. Exported
+  rules live in `private/approved/`, test answers and model outputs in
+  `private/eval/`, the drop-off list in `private/places/`; never commit
+  them here. Tests that read them are skipped where `private/` is absent.
 - **Fail fast:** detect errors at boundaries (HTTP request, ingestion
   source, LLM response), refuse to answer on missing evidence.
 

@@ -9,6 +9,7 @@ source_document_id has no matching SourceDocument in the repo).
 """
 
 import uuid
+from datetime import date
 
 import pytest
 from syrupy.assertion import SnapshotAssertion
@@ -16,19 +17,26 @@ from syrupy.assertion import SnapshotAssertion
 from src.application.get_jurisdiction_page import GetJurisdictionPage
 from src.domain.knowledge_base.jurisdiction import JurisdictionId
 from src.domain.knowledge_base.material import MaterialId
+from src.domain.knowledge_base.material_normalizer import (
+    MaterialNormalizerService,
+)
 from src.domain.knowledge_base.rule import (
     AcceptedStatus,
     Disposition,
     RuleId,
 )
 from src.domain.knowledge_base.source import SourceId
+from src.domain.retrieval.layered_answer import AnswerStatus, Layer
 from tests.utils.builders import (
     make_jurisdiction,
     make_material,
     make_rule,
     make_source_document,
 )
+from tests.utils.builders.lookup_world import LookupWorld, make_lookup_world
+from tests.utils.fakes.catch_all_repo import MemCatchAllRepo
 from tests.utils.fakes.jurisdiction_repo import MemJurisdictionRepo
+from tests.utils.fakes.material_alias_search import MemMaterialAliasSearch
 from tests.utils.fakes.material_repo import MemMaterialRepo
 from tests.utils.fakes.rule_repo import MemRuleRepo
 from tests.utils.fakes.source_repo import MemSourceRepo
@@ -156,9 +164,92 @@ class TestGetJurisdictionPageGolden:
             material_repo=material_repo,
             rule_repo=rule_repo,
             source_repo=source_repo,
+            catch_all_repo=MemCatchAllRepo(),
+            material_normalizer=MaterialNormalizerService(
+                alias_search=MemMaterialAliasSearch([]),
+                material_lookup=material_repo,
+            ),
+            today=lambda: date(2026, 12, 14),
         )
 
         page = use_case.execute("denver-co-us")
         assert page is not None
 
         assert page.model_dump() == snapshot(name="jurisdiction_page_wire")
+
+
+def _rows(world: LookupWorld) -> list[tuple[str, str, str, Layer | None]]:
+    page = world.jurisdiction_page().execute("denver-co-us")
+    assert page is not None
+    return [
+        (m.slug, m.accepted_status, m.status, m.deciding_layer)
+        for m in page.materials
+    ]
+
+
+def test_row_status_comes_from_layer_selection() -> None:
+    world = make_lookup_world()
+    bag = world.material("plastic-bag", "plastic bag")
+    _ = world.rule(
+        world.denver_page, bag, AcceptedStatus.REJECTED, "No plastic bags"
+    )
+    _ = world.rule(
+        world.state_list, bag, AcceptedStatus.ACCEPTED, "Plastic film"
+    )
+
+    assert _rows(world) == [
+        ("plastic-bag", "rejected", AnswerStatus.REJECTED, Layer.LOCAL)
+    ]
+
+
+def test_contradicted_material_lists_conflicted() -> None:
+    world = make_lookup_world()
+    cup = world.material("coffee-cup", "coffee cup")
+    _ = world.rule(
+        world.denver_page, cup, AcceptedStatus.ACCEPTED, "Coffee cups"
+    )
+    _ = world.rule(
+        world.state_list, cup, AcceptedStatus.REJECTED, "No coffee cups"
+    )
+
+    assert _rows(world) == [
+        ("coffee-cup", "accepted", AnswerStatus.CONFLICTED, None)
+    ]
+
+
+def test_material_with_two_qualified_rules_is_listed_once() -> None:
+    world = make_lookup_world()
+    box = world.material("cardboard", "cardboard")
+    for qualifier, status in (
+        ("wet", AcceptedStatus.REJECTED),
+        ("dry", AcceptedStatus.ACCEPTED),
+    ):
+        world.rules.save(
+            make_rule(
+                jurisdiction_id=world.denver.id,
+                material_id=box.id,
+                source_document_id=world.denver_page.id,
+                accepted_status=status,
+                qualifier=qualifier,
+                source_quote=f"{qualifier} cardboard",
+            )
+        )
+
+    assert [
+        (slug, status, layer) for slug, _, status, layer in _rows(world)
+    ] == [("cardboard", "unknown", None)]
+
+
+def test_refused_answer_lists_unknown() -> None:
+    world = make_lookup_world()
+    tin = world.material("tin-can", "tin can")
+    world.rules.save(
+        make_rule(
+            jurisdiction_id=world.denver.id,
+            material_id=tin.id,
+            accepted_status=AcceptedStatus.ACCEPTED,
+            source_quote="Tin cans",
+        )
+    )
+
+    assert _rows(world) == [("tin-can", "accepted", "unknown", None)]

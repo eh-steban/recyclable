@@ -3,6 +3,8 @@ AC-68 to AC-73, TR-05, TR-08)."""
 
 from datetime import date
 
+import pytest
+
 from tests.regression.gold_scoring import (
     GateResult,
     GoldReport,
@@ -293,6 +295,50 @@ def test_conflicted_answer_missing_one_gold_source_counts_as_wrong() -> None:
     )
 
     assert is_correct(question, answer) is False
+
+
+def _unconfirmed_question() -> GoldQuestion:
+    return _gold_question(
+        answer=GoldAnswer(
+            accepted_status="not_confirmed",
+            deciding_layer=None,
+            layers=(
+                _gold_layer("state", _STATE_URL),
+                _gold_layer("local", _LOCAL_URL),
+            ),
+            action=None,
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    ("status", "sources", "correct"),
+    [
+        ("not_confirmed", (_STATE_URL, _LOCAL_URL), True),
+        ("not_confirmed", (_LOCAL_URL,), False),
+        ("accepted", (_STATE_URL, _LOCAL_URL), False),
+        ("rejected", (_STATE_URL, _LOCAL_URL), False),
+    ],
+)
+def test_an_unconfirmed_question_wants_that_said_and_every_source(
+    status: str, sources: tuple[str, ...], correct: bool
+) -> None:
+    answer = _system_answer(
+        accepted_status=status,
+        deciding_layer=None,
+        layers=tuple(_system_layer("local", url) for url in sources),
+    )
+
+    assert is_correct(_unconfirmed_question(), answer) is correct
+
+
+def test_the_report_counts_unconfirmed_answers_by_that_status() -> None:
+    question = _unconfirmed_question()
+    answer = _system_answer(accepted_status="not_confirmed")
+
+    report = score_run([question], {question.id: answer})
+
+    assert report.confusion["not_confirmed", "not_confirmed"] == 1
 
 
 # -- AC-64: action matching --------------------------------------------------
@@ -683,7 +729,7 @@ def test_confusion_matrix_counts_each_gold_and_system_status_pair() -> None:
     assert report.confusion[("rejected", "accepted")] == 1
     assert report.confusion[("refusal", "rejected")] == 1
     assert sum(report.confusion.values()) == 2
-    assert len(report.confusion) == 5 * 6
+    assert len(report.confusion) == 6 * 7
     assert "Status confusion" in format_report(report)
 
 

@@ -65,8 +65,15 @@ class Jurisdiction:
     supported_status: SupportedStatus
     created_at: datetime
     updated_at: datetime
+    # The place's own help page for an item its sources do not name
+    # (D59, D63).
+    help_url: str
+    # The place whose layer this one sits on, e.g. Colorado for Denver.
+    parent_id: JurisdictionId | None = None
 
     def __post_init__(self) -> None:
+        if self.parent_id == self.id:
+            raise ValueError("a place cannot be its own parent")
         if len(self.country) != 2:  # noqa: PLR2004
             raise ValueError(
                 f"country must be a 2-character ISO code, got: {self.country!r}"
@@ -75,3 +82,5 @@ class Jurisdiction:
             raise ValueError("slug must be non-empty")
         if not self.name:
             raise ValueError("name must be non-empty")
+        if not self.help_url.strip():
+            raise ValueError("help_url must be non-empty")

@@ -115,9 +115,9 @@ def test_upgrade_creates_partial_unique_index_on_rules(
     """The partial unique index on rules restricts only NULL-superseded rows.
 
     Alembic guarantees a no-op second upgrade -- testing that adds no signal.
-    This asserts schema content the migration must produce: a migration that
-    drops the WHERE clause or omits the index would silently break the
-    one-active-rule-per-(jurisdiction,material) invariant.
+    This asserts schema content the migrations must produce: a migration
+    that drops the WHERE clause or omits the index would silently break
+    INV-DATA-002.
     """
     command.downgrade(alembic_cfg, "base")
     command.upgrade(alembic_cfg, "head")
@@ -126,7 +126,7 @@ def test_upgrade_creates_partial_unique_index_on_rules(
         "SELECT indexdef FROM pg_indexes"
         " WHERE schemaname = 'public'"
         " AND tablename = 'rules'"
-        " AND indexname = 'uq_rules_active_per_jurisdiction_material'"
+        " AND indexname = 'uq_rules_current_per_key'"
     )
     with engine.connect() as conn:
         index_def = cast(
@@ -139,3 +139,4 @@ def test_upgrade_creates_partial_unique_index_on_rules(
     )
     assert "UNIQUE" in index_def.upper()
     assert "superseded_by IS NULL" in index_def
+    assert "effective_from" in index_def

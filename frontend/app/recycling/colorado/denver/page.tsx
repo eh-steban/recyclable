@@ -4,7 +4,8 @@ import { DENVER_SLUG, fetchJurisdictionPage } from "@/lib/api";
 import { MaterialRow } from "@/components/material-row";
 
 export const dynamic = "force-static";
-export const revalidate = false;
+// Rules change without a deploy, so a retired one must leave the page.
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: "Denver, CO Recycling Guide -- Recyclable",

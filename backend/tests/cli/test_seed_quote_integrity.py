@@ -70,6 +70,7 @@ def _make_dataset(
                     "type": "city",
                     "country": "US",
                     "supported_status": "supported",
+                    "help_url": "https://example.gov/help",
                 }
             ]
         ),

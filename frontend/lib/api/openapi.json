@@ -5,16 +5,15 @@
     "version": "0.1.0"
   },
   "paths": {
-    "/ask": {
+    "/lookup": {
       "post": {
-        "summary": "Ask",
-        "description": "Answer a recycling question grounded in jurisdiction rules.\n\nReturns HTTP 200 for all retrieval outcomes including refusals.\nReturns HTTP 400 with error='query_too_long' when query exceeds\n150 characters.",
-        "operationId": "ask_ask_post",
+        "summary": "Lookup",
+        "operationId": "lookup_lookup_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AskRequest"
+                "$ref": "#/components/schemas/LookupRequest"
               }
             }
           },
@@ -26,13 +25,40 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Answer"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AnswerWire"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LookupCandidatesWire"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlaceCandidatesWire"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NotFoundWire"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RefusalWire"
+                    }
+                  ],
+                  "title": "Response Lookup Lookup Post",
+                  "discriminator": {
+                    "propertyName": "kind",
+                    "mapping": {
+                      "answer": "#/components/schemas/AnswerWire",
+                      "candidates": "#/components/schemas/LookupCandidatesWire",
+                      "place_candidates": "#/components/schemas/PlaceCandidatesWire",
+                      "not_found": "#/components/schemas/NotFoundWire",
+                      "refusal": "#/components/schemas/RefusalWire"
+                    }
+                  }
                 }
               }
             }
           },
           "400": {
-            "description": "query_too_long -- query exceeds 150 characters",
+            "description": "item_too_long, location_too_long or provider_too_long",
             "content": {
               "application/json": {
                 "schema": {
@@ -47,6 +73,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "lookup_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -163,6 +199,1014 @@
         }
       }
     },
+    "/admin/batches": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List Batches",
+        "operationId": "list_batches_admin_batches_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchListWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/batches/{batch_id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Get Batch",
+        "operationId": "get_batch_admin_batches__batch_id__get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetailWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/batches/{batch_id}/approve": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Approve Batch",
+        "operationId": "approve_batch_admin_batches__batch_id__approve_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/BatchApprovalWire"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetailWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/batches/{batch_id}/rules/{rule_id}/reject": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Reject Rule",
+        "operationId": "reject_rule_admin_batches__batch_id__rules__rule_id__reject_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetailWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/batches/{batch_id}/aliases/{alias_id}/reject": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Reject Alias",
+        "operationId": "reject_alias_admin_batches__batch_id__aliases__alias_id__reject_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "alias_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alias Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetailWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/batches/{batch_id}/aliases/{alias_id}/approve": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Approve Alias",
+        "operationId": "approve_alias_admin_batches__batch_id__aliases__alias_id__approve_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "alias_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alias Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AliasApprovalWire"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetailWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/batches/{batch_id}/rules/{rule_id}/approve": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Approve Rule",
+        "operationId": "approve_rule_admin_batches__batch_id__rules__rule_id__approve_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetailWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/jurisdictions/{jurisdiction_slug}/rules": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Live Rules",
+        "operationId": "live_rules_admin_jurisdictions__jurisdiction_slug__rules_get",
+        "parameters": [
+          {
+            "name": "jurisdiction_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Jurisdiction Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveRulesWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/rules/{rule_id}/retire": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Retire Rule",
+        "operationId": "retire_rule_admin_rules__rule_id__retire_post",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveRulesWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/rules/{rule_id}/corrections": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Propose Correction",
+        "operationId": "propose_correction_admin_rules__rule_id__corrections_post",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleCorrectionWire"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetailWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/jurisdictions/{jurisdiction_slug}/candidates": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List Candidates",
+        "operationId": "list_candidates_admin_jurisdictions__jurisdiction_slug__candidates_get",
+        "parameters": [
+          {
+            "name": "jurisdiction_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Jurisdiction Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidatesWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/candidates/{candidate_id}/approve": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Approve Candidate",
+        "operationId": "approve_candidate_admin_candidates__candidate_id__approve_post",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidateApprovalWire"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidatesWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/drop-off-places": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List Places",
+        "operationId": "list_places_admin_drop_off_places_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacesWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/drop-off-places/review": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Review Place",
+        "operationId": "review_place_admin_drop_off_places_review_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceReviewRequestWire"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacesWire"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "batch_wrong_state, run_not_finished, alias_not_rejected, rule_not_pending, rule_not_current, approval_conflict, candidate_not_listed, registration_refused or place_changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "jev_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminErrorWire"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -188,50 +1232,19 @@
   },
   "components": {
     "schemas": {
-      "Answer": {
+      "ActionWire": {
         "properties": {
-          "audit_record_id": {
+          "disposition": {
             "type": "string",
-            "title": "Audit Record Id"
-          },
-          "citations": {
-            "items": {
-              "$ref": "#/components/schemas/CitationWire"
-            },
-            "type": "array",
-            "title": "Citations"
-          },
-          "clarifying_question": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "recycling",
+              "drop-off",
+              "compost",
+              "trash",
+              "hazardous waste",
+              "donation"
             ],
-            "title": "Clarifying Question"
-          },
-          "confidence": {
-            "type": "string",
-            "title": "Confidence"
-          },
-          "do_not_do": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Do Not Do"
-          },
-          "dropoff_options": {
-            "items": {
-              "$ref": "#/components/schemas/FacilityWire"
-            },
-            "type": "array",
-            "title": "Dropoff Options"
-          },
-          "jurisdiction": {
-            "$ref": "#/components/schemas/JurisdictionRefWire"
+            "title": "Disposition"
           },
           "preparation_steps": {
             "items": {
@@ -240,11 +1253,45 @@
             "type": "array",
             "title": "Preparation Steps"
           },
-          "recommended_action": {
+          "step_sources": {
+            "items": {
+              "$ref": "#/components/schemas/StepSourceWire"
+            },
+            "type": "array",
+            "title": "Step Sources"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "disposition",
+          "preparation_steps",
+          "step_sources"
+        ],
+        "title": "ActionWire"
+      },
+      "AdminErrorWire": {
+        "properties": {
+          "error": {
             "type": "string",
-            "title": "Recommended Action"
+            "enum": [
+              "not_found",
+              "batch_wrong_state",
+              "run_not_finished",
+              "alias_not_rejected",
+              "rule_not_pending",
+              "rule_not_current",
+              "approval_conflict",
+              "candidate_not_listed",
+              "place_changed",
+              "registration_refused",
+              "not_anchored",
+              "invalid_registration",
+              "jev_unavailable"
+            ],
+            "title": "Error"
           },
-          "refusal_reason": {
+          "detail": {
             "anyOf": [
               {
                 "type": "string"
@@ -253,50 +1300,842 @@
                 "type": "null"
               }
             ],
-            "title": "Refusal Reason"
-          },
-          "short_answer": {
-            "type": "string",
-            "title": "Short Answer"
+            "title": "Detail"
           }
         },
         "type": "object",
         "required": [
-          "audit_record_id",
-          "citations",
-          "clarifying_question",
-          "confidence",
-          "do_not_do",
-          "dropoff_options",
-          "jurisdiction",
-          "preparation_steps",
-          "recommended_action",
-          "refusal_reason",
-          "short_answer"
+          "error"
         ],
-        "title": "Answer",
-        "description": "POST /ask response body per answer.md § Response.\n\nHTTP 200 for all retrieval outcomes including refusals."
+        "title": "AdminErrorWire",
+        "description": "`{\"error\": code}`; `detail` names the conflicting key."
       },
-      "AskRequest": {
+      "AliasApprovalWire": {
         "properties": {
-          "query": {
+          "analogy": {
+            "type": "boolean",
+            "title": "Analogy",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AliasApprovalWire",
+        "description": "Whether an alias approved alone is written as an analogy (D72)."
+      },
+      "AliasProposalWire": {
+        "properties": {
+          "id": {
             "type": "string",
-            "title": "Query",
-            "description": "Free-text user question, max 150 chars"
+            "title": "Id"
           },
-          "location": {
+          "alias": {
             "type": "string",
-            "title": "Location",
-            "description": "City name, 'Denver, CO', or ZIP"
+            "title": "Alias"
+          },
+          "material": {
+            "type": "string",
+            "title": "Material"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "jev_read": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JevReadWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changed": {
+            "type": "boolean",
+            "title": "Changed"
           }
         },
         "type": "object",
         "required": [
-          "query",
-          "location"
+          "id",
+          "alias",
+          "material",
+          "reason",
+          "state",
+          "jev_read",
+          "changed"
         ],
-        "title": "AskRequest",
-        "description": "POST /ask request body per answer.md § Request."
+        "title": "AliasProposalWire"
+      },
+      "AnswerBodyWire": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "answer",
+            "title": "Kind",
+            "default": "answer"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceWire"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AnswerStatus"
+          },
+          "deciding_layer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Layer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/LayerWire"
+            },
+            "type": "array",
+            "title": "Layers"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NotConfirmedNote"
+                },
+                {
+                  "$ref": "#/components/schemas/StateRequiresCollectionNote"
+                },
+                {
+                  "$ref": "#/components/schemas/CityHelpNote"
+                },
+                {
+                  "$ref": "#/components/schemas/TiebreakFollowedNote"
+                },
+                {
+                  "$ref": "#/components/schemas/OptionsNote"
+                },
+                {
+                  "$ref": "#/components/schemas/UnverifiedWordNote"
+                },
+                {
+                  "$ref": "#/components/schemas/BasisNote"
+                },
+                {
+                  "$ref": "#/components/schemas/ProgramMayDifferNote"
+                },
+                {
+                  "$ref": "#/components/schemas/LeftToCityNote"
+                },
+                {
+                  "$ref": "#/components/schemas/HaulerMayDifferNote"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "basis": "#/components/schemas/BasisNote",
+                  "city_help": "#/components/schemas/CityHelpNote",
+                  "hauler_may_differ": "#/components/schemas/HaulerMayDifferNote",
+                  "left_to_city": "#/components/schemas/LeftToCityNote",
+                  "not_confirmed": "#/components/schemas/NotConfirmedNote",
+                  "options": "#/components/schemas/OptionsNote",
+                  "program_may_differ": "#/components/schemas/ProgramMayDifferNote",
+                  "state_requires_collection": "#/components/schemas/StateRequiresCollectionNote",
+                  "tiebreak_followed": "#/components/schemas/TiebreakFollowedNote",
+                  "unverified_word": "#/components/schemas/UnverifiedWordNote"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "changed": {
+            "type": "null",
+            "title": "Changed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "place",
+          "status",
+          "deciding_layer",
+          "layers",
+          "action",
+          "notes"
+        ],
+        "title": "AnswerBodyWire",
+        "description": "An answer, without its reading: a candidate's own answer."
+      },
+      "AnswerStatus": {
+        "type": "string",
+        "enum": [
+          "accepted",
+          "rejected",
+          "conditional",
+          "conflicted",
+          "not_confirmed"
+        ],
+        "title": "AnswerStatus"
+      },
+      "AnswerWire": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "answer",
+            "title": "Kind",
+            "default": "answer"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceWire"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AnswerStatus"
+          },
+          "deciding_layer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Layer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/LayerWire"
+            },
+            "type": "array",
+            "title": "Layers"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NotConfirmedNote"
+                },
+                {
+                  "$ref": "#/components/schemas/StateRequiresCollectionNote"
+                },
+                {
+                  "$ref": "#/components/schemas/CityHelpNote"
+                },
+                {
+                  "$ref": "#/components/schemas/TiebreakFollowedNote"
+                },
+                {
+                  "$ref": "#/components/schemas/OptionsNote"
+                },
+                {
+                  "$ref": "#/components/schemas/UnverifiedWordNote"
+                },
+                {
+                  "$ref": "#/components/schemas/BasisNote"
+                },
+                {
+                  "$ref": "#/components/schemas/ProgramMayDifferNote"
+                },
+                {
+                  "$ref": "#/components/schemas/LeftToCityNote"
+                },
+                {
+                  "$ref": "#/components/schemas/HaulerMayDifferNote"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "basis": "#/components/schemas/BasisNote",
+                  "city_help": "#/components/schemas/CityHelpNote",
+                  "hauler_may_differ": "#/components/schemas/HaulerMayDifferNote",
+                  "left_to_city": "#/components/schemas/LeftToCityNote",
+                  "not_confirmed": "#/components/schemas/NotConfirmedNote",
+                  "options": "#/components/schemas/OptionsNote",
+                  "program_may_differ": "#/components/schemas/ProgramMayDifferNote",
+                  "state_requires_collection": "#/components/schemas/StateRequiresCollectionNote",
+                  "tiebreak_followed": "#/components/schemas/TiebreakFollowedNote",
+                  "unverified_word": "#/components/schemas/UnverifiedWordNote"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "changed": {
+            "type": "null",
+            "title": "Changed"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/ReadingWire"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "place",
+          "status",
+          "deciding_layer",
+          "layers",
+          "action",
+          "notes",
+          "reading"
+        ],
+        "title": "AnswerWire"
+      },
+      "BasisNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "basis",
+            "title": "Code",
+            "default": "basis"
+          },
+          "material": {
+            "$ref": "#/components/schemas/MaterialWire"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "material"
+        ],
+        "title": "BasisNote"
+      },
+      "BatchApprovalWire": {
+        "properties": {
+          "analogies": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Analogies",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "BatchApprovalWire",
+        "description": "The pending aliases a batch approval writes marked as analogies\n(D72)."
+      },
+      "BatchCountsWire": {
+        "properties": {
+          "rules": {
+            "type": "integer",
+            "title": "Rules"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "dropped": {
+            "type": "integer",
+            "title": "Dropped"
+          },
+          "aliases": {
+            "type": "integer",
+            "title": "Aliases"
+          },
+          "parents": {
+            "type": "integer",
+            "title": "Parents"
+          },
+          "catch_alls": {
+            "type": "integer",
+            "title": "Catch Alls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rules",
+          "failed",
+          "dropped",
+          "aliases",
+          "parents",
+          "catch_alls"
+        ],
+        "title": "BatchCountsWire"
+      },
+      "BatchDetailWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatchSourceWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "run_state": {
+            "type": "string",
+            "title": "Run State"
+          },
+          "model_id": {
+            "type": "string",
+            "title": "Model Id"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleProposalWire"
+            },
+            "type": "array",
+            "title": "Rules"
+          },
+          "dropped": {
+            "items": {
+              "$ref": "#/components/schemas/RuleProposalWire"
+            },
+            "type": "array",
+            "title": "Dropped"
+          },
+          "aliases": {
+            "items": {
+              "$ref": "#/components/schemas/AliasProposalWire"
+            },
+            "type": "array",
+            "title": "Aliases"
+          },
+          "parents": {
+            "items": {
+              "$ref": "#/components/schemas/ParentProposalWire"
+            },
+            "type": "array",
+            "title": "Parents"
+          },
+          "catch_alls": {
+            "items": {
+              "$ref": "#/components/schemas/CatchAllProposalWire"
+            },
+            "type": "array",
+            "title": "Catch Alls"
+          },
+          "replaced_rule_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Replaced Rule Ids"
+          },
+          "compared_with": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparedWithWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "origin",
+          "source",
+          "state",
+          "run_state",
+          "model_id",
+          "prompt_version",
+          "started_at",
+          "finished_at",
+          "rules",
+          "dropped",
+          "aliases",
+          "parents",
+          "catch_alls",
+          "replaced_rule_ids",
+          "compared_with"
+        ],
+        "title": "BatchDetailWire"
+      },
+      "BatchListWire": {
+        "properties": {
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/BatchSummaryWire"
+            },
+            "type": "array",
+            "title": "Batches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "batches"
+        ],
+        "title": "BatchListWire"
+      },
+      "BatchSourceWire": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "place": {
+            "type": "string",
+            "title": "Place"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "place"
+        ],
+        "title": "BatchSourceWire"
+      },
+      "BatchSummaryWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatchSourceWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "run_state": {
+            "type": "string",
+            "title": "Run State"
+          },
+          "model_id": {
+            "type": "string",
+            "title": "Model Id"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BatchCountsWire"
+          },
+          "proposed_name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposedNameWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "origin",
+          "source",
+          "state",
+          "run_state",
+          "model_id",
+          "started_at",
+          "finished_at",
+          "counts",
+          "proposed_name"
+        ],
+        "title": "BatchSummaryWire"
+      },
+      "CandidateApprovalWire": {
+        "properties": {
+          "region": {
+            "type": "string",
+            "title": "Region"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "drop_off": {
+            "type": "boolean",
+            "title": "Drop Off",
+            "default": false
+          },
+          "in_columns": {
+            "type": "boolean",
+            "title": "In Columns",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "region"
+        ],
+        "title": "CandidateApprovalWire"
+      },
+      "CandidateWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "listed",
+              "refused",
+              "approved"
+            ],
+            "title": "State"
+          },
+          "official": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Official"
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "state",
+                  "local"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer"
+          },
+          "domain_class": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "gov",
+                  "hauler",
+                  "news",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain Class"
+          },
+          "trust_weight": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trust Weight"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal"
+          },
+          "found_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Found At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "url",
+          "title",
+          "state",
+          "official",
+          "layer",
+          "domain_class",
+          "trust_weight",
+          "refusal",
+          "found_at"
+        ],
+        "title": "CandidateWire"
+      },
+      "CandidatesWire": {
+        "properties": {
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateWire"
+            },
+            "type": "array",
+            "title": "Candidates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "place",
+          "candidates"
+        ],
+        "title": "CandidatesWire"
+      },
+      "CatchAllProposalWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "quote",
+          "source_url",
+          "state"
+        ],
+        "title": "CatchAllProposalWire"
       },
       "CitationWire": {
         "properties": {
@@ -326,7 +2165,68 @@
           "url"
         ],
         "title": "CitationWire",
-        "description": "A source citation in the wire response.\n\nquote is optional -- omitted when no source quote is available.\nPer answer.md § Citation."
+        "description": "A source citation; `quote` is omitted when no quote is held."
+      },
+      "CityHelpNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "city_help",
+            "title": "Code",
+            "default": "city_help"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "CityHelpNote"
+      },
+      "ComparedWithWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "gone": {
+            "items": {
+              "$ref": "#/components/schemas/PreviousRuleWire"
+            },
+            "type": "array",
+            "title": "Gone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "started_at",
+          "state",
+          "gone"
+        ],
+        "title": "ComparedWithWire",
+        "description": "The source's previous batch, which the changes are measured from."
+      },
+      "DateLabel": {
+        "type": "string",
+        "enum": [
+          "effective",
+          "verified_on"
+        ],
+        "title": "DateLabel"
       },
       "ErrorEnvelope": {
         "properties": {
@@ -340,31 +2240,7 @@
           "error"
         ],
         "title": "ErrorEnvelope",
-        "description": "Typed error envelope for application-level errors.\n\nAll non-2xx application errors use this shape:\n  { \"error\": \"<machine_code>\" }\n\nKnown codes per answer.md § Known error codes:\n  query_too_long  -- 400, POST /ask, query > 150 chars\n  not_found       -- 404, page routes, slug miss\n  internal_error  -- 500, all routes, unhandled server error"
-      },
-      "FacilityWire": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "address": {
-            "type": "string",
-            "title": "Address"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "address"
-        ],
-        "title": "FacilityWire",
-        "description": "A dropoff facility.\n\nAlways [] in Step 2. Shape defined so consumers can type the\nfield ahead of Step 3."
+        "description": "The body of every application error: `{ \"error\": \"<code>\" }`."
       },
       "HTTPValidationError": {
         "properties": {
@@ -378,6 +2254,63 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HaulerMayDifferNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "hauler_may_differ",
+            "title": "Code",
+            "default": "hauler_may_differ"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "HaulerMayDifferNote"
+      },
+      "JevAnswerWire": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "choice": {
+            "type": "string",
+            "title": "Choice"
+          },
+          "probability": {
+            "type": "number",
+            "title": "Probability"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "choice",
+          "probability"
+        ],
+        "title": "JevAnswerWire"
+      },
+      "JevReadWire": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/JevAnswerWire"
+            },
+            "type": "array",
+            "title": "Answers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "answers"
+        ],
+        "title": "JevReadWire"
       },
       "JurisdictionPageWire": {
         "properties": {
@@ -399,32 +2332,6 @@
         ],
         "title": "JurisdictionPageWire",
         "description": "Response body for GET /pages/jurisdiction/{slug}."
-      },
-      "JurisdictionRefWire": {
-        "properties": {
-          "id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "JurisdictionRefWire",
-        "description": "A resolved jurisdiction reference. id is always a non-empty UUID."
       },
       "JurisdictionWire": {
         "properties": {
@@ -449,6 +2356,470 @@
         ],
         "title": "JurisdictionWire",
         "description": "Jurisdiction shape for SEO pages.\n\nRicher than JurisdictionRefWire from answer.md: includes slug for\nin-page link construction."
+      },
+      "Layer": {
+        "type": "string",
+        "enum": [
+          "state",
+          "local"
+        ],
+        "title": "Layer"
+      },
+      "LayerReadingWire": {
+        "properties": {
+          "layer": {
+            "$ref": "#/components/schemas/Layer"
+          },
+          "material": {
+            "$ref": "#/components/schemas/MaterialWire"
+          },
+          "alias": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alias"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "layer",
+          "material",
+          "alias"
+        ],
+        "title": "LayerReadingWire"
+      },
+      "LayerWire": {
+        "properties": {
+          "layer": {
+            "$ref": "#/components/schemas/Layer"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceWire"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MaterialWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "accepted",
+                  "rejected",
+                  "conditional"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceWire"
+          },
+          "date_label": {
+            "$ref": "#/components/schemas/DateLabel"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "catch_all": {
+            "type": "boolean",
+            "title": "Catch All"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "layer",
+          "place",
+          "material",
+          "status",
+          "quote",
+          "source",
+          "date_label",
+          "date",
+          "catch_all",
+          "action"
+        ],
+        "title": "LayerWire"
+      },
+      "LeftToCityNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "left_to_city",
+            "title": "Code",
+            "default": "left_to_city"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LeftToCityNote"
+      },
+      "ListedPlaceWire": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "mark": {
+            "type": "string",
+            "title": "Mark"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Who"
+          },
+          "fee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "takes": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceTakesWire"
+            },
+            "type": "array",
+            "title": "Takes"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceReviewWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changed": {
+            "type": "boolean",
+            "title": "Changed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "mark",
+          "place",
+          "address",
+          "phone",
+          "who",
+          "fee",
+          "hours",
+          "takes",
+          "review",
+          "changed"
+        ],
+        "title": "ListedPlaceWire",
+        "description": "A listed drop-off place, or a home pickup in `place`. `mark` stands\nfor what the listing says, and `review` is the owner's last."
+      },
+      "LiveRuleWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "material": {
+            "type": "string",
+            "title": "Material"
+          },
+          "material_slug": {
+            "type": "string",
+            "title": "Material Slug"
+          },
+          "qualifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualifier"
+          },
+          "accepted_status": {
+            "type": "string",
+            "title": "Accepted Status"
+          },
+          "disposition": {
+            "type": "string",
+            "title": "Disposition"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "effective_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective From"
+          },
+          "confidence": {
+            "type": "string",
+            "title": "Confidence"
+          },
+          "extraction_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraction Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "material",
+          "material_slug",
+          "qualifier",
+          "accepted_status",
+          "disposition",
+          "quote",
+          "source_url",
+          "steps",
+          "effective_from",
+          "confidence",
+          "extraction_id"
+        ],
+        "title": "LiveRuleWire"
+      },
+      "LiveRulesWire": {
+        "properties": {
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/LiveRuleWire"
+            },
+            "type": "array",
+            "title": "Rules"
+          }
+        },
+        "type": "object",
+        "required": [
+          "place",
+          "rules"
+        ],
+        "title": "LiveRulesWire"
+      },
+      "LookupCandidateWire": {
+        "properties": {
+          "material": {
+            "$ref": "#/components/schemas/MaterialWire"
+          },
+          "qualifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualifier"
+          },
+          "answer": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AnswerBodyWire"
+              },
+              {
+                "$ref": "#/components/schemas/RefusalBodyWire"
+              }
+            ],
+            "title": "Answer",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "answer": "#/components/schemas/AnswerBodyWire",
+                "refusal": "#/components/schemas/RefusalBodyWire"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "material",
+          "qualifier",
+          "answer"
+        ],
+        "title": "LookupCandidateWire"
+      },
+      "LookupCandidatesWire": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "candidates",
+            "title": "Kind",
+            "default": "candidates"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceWire"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/ReadingWire"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/LookupCandidateWire"
+            },
+            "type": "array",
+            "title": "Candidates"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "place",
+          "reading",
+          "candidates"
+        ],
+        "title": "LookupCandidatesWire"
+      },
+      "LookupRequest": {
+        "properties": {
+          "item": {
+            "type": "string",
+            "title": "Item"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item",
+          "location"
+        ],
+        "title": "LookupRequest",
+        "description": "POST /lookup's body: `check_item`'s arguments. The bounds are\nchecked by the route, so an over-length value is a 400, not a 422."
       },
       "MaterialDetailWire": {
         "properties": {
@@ -491,6 +2862,35 @@
             },
             "type": "array",
             "title": "Citations"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerStatus"
+              },
+              {
+                "type": "string",
+                "const": "unknown"
+              }
+            ],
+            "title": "Status"
+          },
+          "deciding_layer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Layer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/LayerWire"
+            },
+            "type": "array",
+            "title": "Layers"
           }
         },
         "type": "object",
@@ -498,7 +2898,10 @@
           "jurisdiction",
           "material",
           "rule",
-          "citations"
+          "citations",
+          "status",
+          "deciding_layer",
+          "layers"
         ],
         "title": "MaterialPageWire",
         "description": "Response body for GET /pages/jurisdiction/{j}/material/{m}."
@@ -527,6 +2930,28 @@
           },
           "citation": {
             "$ref": "#/components/schemas/CitationWire"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerStatus"
+              },
+              {
+                "type": "string",
+                "const": "unknown"
+              }
+            ],
+            "title": "Status"
+          },
+          "deciding_layer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Layer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -536,10 +2961,756 @@
           "canonical_name",
           "accepted_status",
           "needs_preparation",
-          "citation"
+          "citation",
+          "status",
+          "deciding_layer"
         ],
         "title": "MaterialSummaryWire",
         "description": "List element in JurisdictionPage.materials."
+      },
+      "MaterialWire": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "slug"
+        ],
+        "title": "MaterialWire"
+      },
+      "NoEvaluationReason": {
+        "type": "string",
+        "enum": [
+          "out_of_jurisdiction",
+          "no_evidence",
+          "validator_rejected",
+          "llm_rejected",
+          "uncertain_material",
+          "ambiguous_material",
+          "status_not_stated",
+          "incomplete_answer",
+          "uncovered_qualifier",
+          "ambiguous_place"
+        ],
+        "title": "NoEvaluationReason",
+        "description": "Reason the retrieval service could not produce an evaluated answer."
+      },
+      "NotConfirmedNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "not_confirmed",
+            "title": "Code",
+            "default": "not_confirmed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "NotConfirmedNote"
+      },
+      "NotFoundWire": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "not_found",
+            "title": "Kind",
+            "default": "not_found"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/ReadingWire"
+          },
+          "closest": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Closest"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reading",
+          "closest"
+        ],
+        "title": "NotFoundWire"
+      },
+      "OptionsNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "options",
+            "title": "Code",
+            "default": "options"
+          },
+          "layer": {
+            "$ref": "#/components/schemas/Layer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "layer"
+        ],
+        "title": "OptionsNote"
+      },
+      "ParentProposalWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "children": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Children"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "children",
+          "state"
+        ],
+        "title": "ParentProposalWire"
+      },
+      "PlaceCandidatesWire": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "place_candidates",
+            "title": "Kind",
+            "default": "place_candidates"
+          },
+          "reason": {
+            "type": "string",
+            "const": "ambiguous_place",
+            "title": "Reason",
+            "default": "ambiguous_place"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/ReadingWire"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceWire"
+            },
+            "type": "array",
+            "title": "Places"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reading",
+          "places"
+        ],
+        "title": "PlaceCandidatesWire",
+        "description": "A ZIP spanning several places: none is chosen (AC-35, D22)."
+      },
+      "PlaceReviewRequestWire": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "right",
+              "wrong"
+            ],
+            "title": "Verdict"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "mark": {
+            "type": "string",
+            "title": "Mark"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "verdict",
+          "name",
+          "mark"
+        ],
+        "title": "PlaceReviewRequestWire"
+      },
+      "PlaceReviewWire": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "right",
+              "wrong"
+            ],
+            "title": "Verdict"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict"
+        ],
+        "title": "PlaceReviewWire"
+      },
+      "PlaceTakesWire": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "only": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Only"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "only",
+          "limit",
+          "quote",
+          "source_url"
+        ],
+        "title": "PlaceTakesWire"
+      },
+      "PlaceWire": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "slug"
+        ],
+        "title": "PlaceWire"
+      },
+      "PlacesWire": {
+        "properties": {
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/ListedPlaceWire"
+            },
+            "type": "array",
+            "title": "Places"
+          }
+        },
+        "type": "object",
+        "required": [
+          "places"
+        ],
+        "title": "PlacesWire"
+      },
+      "PreviousRuleWire": {
+        "properties": {
+          "material": {
+            "type": "string",
+            "title": "Material"
+          },
+          "qualifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualifier"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "accepted_status": {
+            "type": "string",
+            "title": "Accepted Status"
+          },
+          "disposition": {
+            "type": "string",
+            "title": "Disposition"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepWire"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "effective_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective From"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material",
+          "qualifier",
+          "quote",
+          "accepted_status",
+          "disposition",
+          "steps",
+          "effective_from"
+        ],
+        "title": "PreviousRuleWire",
+        "description": "The rule as the source's previous batch proposed it."
+      },
+      "ProgramMayDifferNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "program_may_differ",
+            "title": "Code",
+            "default": "program_may_differ"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ProgramMayDifferNote"
+      },
+      "ProposedNameWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "alias": {
+            "type": "string",
+            "title": "Alias"
+          },
+          "material": {
+            "type": "string",
+            "title": "Material"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "alias",
+          "material",
+          "reason",
+          "state"
+        ],
+        "title": "ProposedNameWire"
+      },
+      "ReadingWire": {
+        "properties": {
+          "item": {
+            "type": "string",
+            "title": "Item"
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/LayerReadingWire"
+            },
+            "type": "array",
+            "title": "Layers"
+          },
+          "qualifiers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Qualifiers"
+          },
+          "unrecognized": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unrecognized"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item",
+          "layers",
+          "qualifiers",
+          "unrecognized"
+        ],
+        "title": "ReadingWire"
+      },
+      "RefusalBodyWire": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "refusal",
+            "title": "Kind",
+            "default": "refusal"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/NoEvaluationReason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "RefusalBodyWire",
+        "description": "A refusal, without its reading: a candidate's own refusal."
+      },
+      "RefusalWire": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "refusal",
+            "title": "Kind",
+            "default": "refusal"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/NoEvaluationReason"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/ReadingWire"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason",
+          "reading"
+        ],
+        "title": "RefusalWire"
+      },
+      "RuleChangeWire": {
+        "properties": {
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviousRuleWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "differences": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Differences"
+          }
+        },
+        "type": "object",
+        "required": [
+          "previous",
+          "differences"
+        ],
+        "title": "RuleChangeWire"
+      },
+      "RuleCorrectionWire": {
+        "properties": {
+          "accepted_status": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "rejected",
+              "conditional",
+              "unknown"
+            ],
+            "title": "Accepted Status"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "curbside_recycle",
+              "dropoff",
+              "compost",
+              "landfill",
+              "hazardous_waste",
+              "donate",
+              "unknown"
+            ],
+            "title": "Disposition"
+          },
+          "qualifier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/_Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effective_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective From"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/_Text"
+            },
+            "type": "array",
+            "title": "Steps",
+            "default": []
+          },
+          "stated_support": {
+            "$ref": "#/components/schemas/_Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "accepted_status",
+          "disposition",
+          "stated_support"
+        ],
+        "title": "RuleCorrectionWire",
+        "description": "The owner's corrected version of a live rule."
+      },
+      "RuleProposalWire": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "material": {
+            "type": "string",
+            "title": "Material"
+          },
+          "material_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Slug"
+          },
+          "qualifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualifier"
+          },
+          "source_wording": {
+            "type": "string",
+            "title": "Source Wording"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "accepted_status": {
+            "type": "string",
+            "title": "Accepted Status"
+          },
+          "disposition": {
+            "type": "string",
+            "title": "Disposition"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepWire"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "effective_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective From"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "jev_read": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JevReadWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "jev_failures": {
+            "type": "integer",
+            "title": "Jev Failures"
+          },
+          "replaces_rule_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces Rule Id"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleChangeWire"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "material",
+          "material_slug",
+          "qualifier",
+          "source_wording",
+          "quote",
+          "source_url",
+          "accepted_status",
+          "disposition",
+          "steps",
+          "effective_from",
+          "state",
+          "jev_read",
+          "jev_failures",
+          "replaces_rule_id",
+          "change"
+        ],
+        "title": "RuleProposalWire"
       },
       "RuleWire": {
         "properties": {
@@ -584,6 +3755,146 @@
         "title": "RuleWire",
         "description": "Rule block for the material page.\n\nShaped to the page's use case, not to the full rules row."
       },
+      "SourceWire": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "url"
+        ],
+        "title": "SourceWire"
+      },
+      "StateRequiresCollectionNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "state_requires_collection",
+            "title": "Code",
+            "default": "state_requires_collection"
+          },
+          "by": {
+            "type": "string",
+            "format": "date",
+            "title": "By"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "by"
+        ],
+        "title": "StateRequiresCollectionNote"
+      },
+      "StepSourceWire": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceWire"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "step",
+          "source"
+        ],
+        "title": "StepSourceWire"
+      },
+      "StepWire": {
+        "properties": {
+          "stated_support": {
+            "type": "string",
+            "title": "Stated Support"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stated_support",
+          "quote",
+          "source_url"
+        ],
+        "title": "StepWire"
+      },
+      "TiebreakFollowedNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "tiebreak_followed",
+            "title": "Code",
+            "default": "tiebreak_followed"
+          },
+          "rule": {
+            "type": "string",
+            "const": "safer_step",
+            "title": "Rule",
+            "default": "safer_step"
+          },
+          "layer": {
+            "$ref": "#/components/schemas/Layer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "layer"
+        ],
+        "title": "TiebreakFollowedNote"
+      },
+      "UnverifiedWordNote": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "unverified_word",
+            "title": "Code",
+            "default": "unverified_word"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "word"
+        ],
+        "title": "UnverifiedWordNote"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -623,6 +3934,10 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "_Text": {
+        "type": "string",
+        "minLength": 1
       }
     }
   }

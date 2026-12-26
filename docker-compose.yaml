@@ -24,7 +24,7 @@ services:
     # network; each worktree gets its own databases in it.
     networks: [default, shared-db]
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-recyclable} -d ${POSTGRES_DB:-recyclable}"]
       interval: 5s
@@ -41,13 +41,17 @@ services:
       NODE_ENV: development
       BACKEND_URL: http://app-backend:8000
       NEXT_TELEMETRY_DISABLED: "1"
+      # Builds the admin pages; local stack only (INV-AUTH-003, D16).
+      ADMIN_ENABLED: "true"
     volumes:
       # Hot reload: mount source, isolate node_modules and .next
       - ./frontend:/app
       - /app/node_modules
       - /app/.next
     ports:
-      - "${FRONTEND_HOST_PORT:-3000}:3000"
+      # Loopback only: the admin pages forward writes to the /admin routes,
+      # which have no authentication (INV-AUTH-003, D16).
+      - "127.0.0.1:${FRONTEND_HOST_PORT:-3000}:3000"
     depends_on:
       app-db:
         condition: service_healthy
@@ -61,18 +65,35 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-recyclable}:${POSTGRES_PASSWORD:-recyclable_dev}@app-db:5432/${POSTGRES_DB:-recyclable}
       TEST_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-recyclable}:${POSTGRES_PASSWORD:-recyclable_dev}@app-db:5432/${POSTGRES_TEST_DB:-recyclable_test}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set ANTHROPIC_API_KEY in .env}
+      # Optional: only the ingestion commands call Claude; they and the admin
+      # page's rule corrections call Jev.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
+      # Optional: only source discovery searches with Exa.
+      EXA_API_KEY: ${EXA_API_KEY:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Optional: all four turn on sign-in and `find_drop_off` (DO-11).
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      SIGN_IN_KEY: ${SIGN_IN_KEY:-}
+      # Mounts the /admin routes; local stack only (INV-AUTH-003, D16).
+      ADMIN_ENABLED: "true"
+      # Mounts the routes the frontend calls (D104).
+      WEB_API_ENABLED: "true"
     volumes:
       - ./backend:/app
+      # The drop-off list and test answers, not in this public repository.
+      - ./private:/private
     depends_on:
       app-db:
         condition: service_healthy
     # Worker stays up for CLI invocations + optional admin FastAPI server.
     # Override with `docker compose run app-backend python -m src.cli ingest --source ...`
-    command: ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    command: ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--no-access-log"]
     ports:
-      - "${BACKEND_HOST_PORT:-8000}:8000"
+      # Loopback only: the /admin routes have no authentication (INV-AUTH-003).
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8000}:8000"
     restart: unless-stopped
 
 volumes:

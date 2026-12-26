@@ -45,6 +45,8 @@ def make_jurisdiction(
     supported_status: SupportedStatus = SupportedStatus.SUPPORTED,
     created_at: datetime | None = None,
     updated_at: datetime | None = None,
+    help_url: str = "https://denvergov.org/trash-and-recycling",
+    parent_id: JurisdictionId | None = None,
 ) -> Jurisdiction:
     now = datetime.now(tz=UTC)
     return Jurisdiction(
@@ -56,6 +58,8 @@ def make_jurisdiction(
         supported_status=supported_status,
         created_at=created_at or now,
         updated_at=updated_at or now,
+        help_url=help_url,
+        parent_id=parent_id,
     )
 
 
@@ -90,7 +94,9 @@ def make_rule(
     warnings: tuple[str, ...] = (),
     confidence: Confidence = Confidence.HIGH,
     effective_from: date | None = None,
+    qualifier: str | None = None,
     superseded_by: RuleId | None = None,
+    extraction_id: uuid.UUID | None = None,
 ) -> Rule:
     return Rule(
         id=id or RuleId(uuid.uuid4()),
@@ -105,7 +111,9 @@ def make_rule(
         warnings=warnings,
         confidence=confidence,
         effective_from=effective_from,
+        qualifier=qualifier,
         superseded_by=superseded_by,
+        extraction_id=extraction_id,
     )
 
 

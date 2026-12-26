@@ -30,6 +30,9 @@ export interface MaterialSummary {
   acceptedStatus: string;
   needsPreparation: boolean;
   citation: Citation;
+  /** The layered answer's status; `accepted_status` stays Denver's own rule's. */
+  status: WireMaterialSummary["status"];
+  decidingLayer: WireMaterialSummary["deciding_layer"];
 }
 
 export interface JurisdictionPage {
@@ -53,6 +56,8 @@ function translateMaterialSummary(w: WireMaterialSummary): MaterialSummary {
     acceptedStatus: w.accepted_status,
     needsPreparation: w.needs_preparation,
     citation: translateCitation(w.citation),
+    status: w.status,
+    decidingLayer: w.deciding_layer,
   };
 }
 

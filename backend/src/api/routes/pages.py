@@ -18,7 +18,7 @@ from src.api.deps import (
     get_jurisdiction_page_service,
     get_material_page_service,
 )
-from src.api.schemas.answer import ErrorEnvelope
+from src.api.schemas.common import ErrorEnvelope
 from src.api.schemas.jurisdiction_page import (
     JurisdictionPageWire,
     MaterialPageWire,
