@@ -44,9 +44,9 @@ _SIGN_IN = f"""<li>Finding a drop-off place near you asks you to sign in with
 Google. This app does not ask Google for your name or email, and discards the
 account number Google sends.</li>
 <li>To sign in you give a ZIP code or share your location. It is rounded to
-about a kilometer, held in memory until sign-in finishes, and sealed into the
-pass your own app keeps for {TOKEN_SECONDS // 3600} hours. This app never
-saves it.</li>
+about a kilometer. While you sign in it is in an encrypted cookie and in this
+app's memory; after that your own app keeps it, encrypted, in a pass that lasts
+{TOKEN_SECONDS // 3600} hours. This app never saves it.</li>
 """
 
 _END_OF_PRIVACY = "</ul>\n"

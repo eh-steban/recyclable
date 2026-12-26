@@ -30,14 +30,14 @@ _LOCAL_BODY_BYTES: Final = 1024 * 1024
 _BODY_SECONDS: Final = 10.0
 # A client sends about three messages before its first tool call.
 REQUESTS_PER_CALL: Final = 4
-_BODILESS: Final = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
 class RequestGate:
-    """Caps the size and time of each body and limits its callers, except a
-    GET, HEAD or OPTIONS outside /mcp, which passes. /mcp takes POST alone.
-    Routes under `unlimited` or `local` have no caller limit; `local` ones,
-    which only this machine reaches, also take larger bodies."""
+    """Caps the size and time of every body, whatever the method: the SDK
+    also reads one sent with a GET or OPTIONS. Limits callers, except for a
+    GET, a HEAD or a browser's preflight. /mcp takes POST alone. Routes
+    under `unlimited` or `local` have no caller limit; `local` ones, which
+    only this machine reaches, also take larger bodies."""
 
     _app: ASGIApp
     _path: str
@@ -82,9 +82,6 @@ class RequestGate:
             return
         path = cast(str, scope["path"])
         is_mcp = self._served.match(path.rstrip("/")) is not None
-        if not is_mcp and scope["method"] in _BODILESS:
-            await self._app(scope, receive, send)
-            return
         most = MAX_BODY_BYTES
         if not is_mcp and path.startswith(self._local):
             most = _LOCAL_BODY_BYTES
@@ -113,8 +110,11 @@ class RequestGate:
         if is_mcp and scope["method"] != "POST":
             return _error(405, "method_not_allowed", {"Allow": "POST"})
         limit = self._rate_limit if is_mcp else self._other_rate_limit
-        exempt = not is_mcp and cast(str, scope["path"]).startswith(
-            self._unlimited
+        headers = Headers(scope=scope)
+        exempt = not is_mcp and (
+            scope["method"] in ("GET", "HEAD")
+            or _is_preflight(scope, headers)
+            or cast(str, scope["path"]).startswith(self._unlimited)
         )
         if not exempt and not limit.allow(
             client_key(Request(scope), self._client_ip_header)
@@ -122,10 +122,19 @@ class RequestGate:
             return _error(
                 429, "rate_limited", {"Retry-After": str(RATE_WINDOW_SECONDS)}
             )
-        declared = Headers(scope=scope).get("content-length", "")
+        declared = headers.get("content-length", "")
         if declared.isdecimal() and int(declared) > most:
             return _error(413, "body_too_large")
         return None
+
+
+def _is_preflight(scope: Scope, headers: Headers) -> bool:
+    """By the CORS middleware's own test: any other OPTIONS runs the route."""
+    return (
+        scope["method"] == "OPTIONS"
+        and "origin" in headers
+        and "access-control-request-method" in headers
+    )
 
 
 def _error(

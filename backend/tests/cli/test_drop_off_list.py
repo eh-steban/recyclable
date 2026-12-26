@@ -3,10 +3,11 @@
 import json
 import traceback
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from sqlalchemy import Engine, delete, func, select
+from sqlalchemy import Engine, create_engine, delete, func, select
 from sqlalchemy.orm import Session
 
 from src.api import deps
@@ -23,7 +24,10 @@ from src.infra.db.repos.drop_off_list_repo import (
 )
 from src.infra.places.census_places import PlacesFileError, load_places
 from src.infra.places.site_directory_json import from_json, to_json
-from tests.utils.places import load_example_sites
+from tests.utils.places import EXAMPLE_SITES, load_example_sites
+
+# Were a refusal to fail, this is no database to write to.
+_NO_DATABASE = create_engine("postgresql+psycopg://nobody@127.0.0.1:1/none")
 
 
 @pytest.fixture
@@ -51,7 +55,7 @@ def _exported(monkeypatch: pytest.MonkeyPatch, out: Path) -> str:
 
 
 def test_an_export_reads_back_as_the_same_list() -> None:
-    listed = load_example_sites()
+    listed = replace(load_example_sites(), reviewed=True)
 
     assert from_json(json.loads(json.dumps(to_json(listed)))) == listed
 
@@ -86,12 +90,22 @@ def test_a_published_list_is_what_the_next_question_reads(
     assert {site.name for site in sites().sites} == names - {wrong}
 
 
+def test_the_owners_server_answers_from_the_reviewed_list(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reviewed = replace(load_example_sites(), reviewed=True)
+    monkeypatch.setattr(deps, "DROP_OFF_SITES", EXAMPLE_SITES)
+    monkeypatch.setattr(deps, "load_reviewed_sites", lambda: reviewed)
+
+    assert deps.drop_off_sites()() == reviewed
+
+
 @pytest.mark.integration
 def test_loading_again_replaces_the_list(hosted: Engine) -> None:
     listed = load_example_sites()
     with Session(hosted) as session, session.begin():
         repo = PgDropOffListRepo(session)
-        repo.replace(as_reviewed(listed, {}))
+        repo.replace(replace(listed, sites=listed.sites[:1]))
         repo.replace(listed)
         assert repo.get() == listed
         rows = select(func.count()).select_from(DropOffListORM)
@@ -165,7 +179,7 @@ def test_only_a_hosted_copys_list_is_replaced(
     _ = _exported(monkeypatch, out)
 
     with pytest.raises(SystemExit):
-        cli.load_main(["--file", str(out)])
+        cli.load_main(["--file", str(out)], engine=_NO_DATABASE)
 
     assert "not a hosted copy" in capsys.readouterr().err
 
@@ -183,4 +197,4 @@ def test_an_unreadable_or_empty_list_is_refused(
     _ = path.write_text(content, encoding="utf-8")
 
     with pytest.raises(SystemExit):
-        cli.load_main(["--file", str(path)])
+        cli.load_main(["--file", str(path)], engine=_NO_DATABASE)
