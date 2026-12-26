@@ -266,5 +266,7 @@ async def test_pages_and_preflights_have_no_caller_limit() -> None:
     async with _http(_app()) as http:
         for _ in range(RATE_LIMIT + 1):
             page = await http.get("/health")
+            head = await http.head("/register")
             asked = await http.options("/register", headers=preflight)
-            assert (page.status_code, asked.status_code) == (200, 404)
+            assert page.status_code == 200
+            assert (head.status_code, asked.status_code) == (404, 404)

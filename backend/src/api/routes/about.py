@@ -46,7 +46,9 @@ account number Google sends.</li>
 <li>To sign in you give a ZIP code or share your location. It is rounded to
 about a kilometer. While you sign in it is in an encrypted cookie and in this
 app's memory; after that your own app keeps it, encrypted, in a pass that lasts
-{TOKEN_SECONDS // 3600} hours. This app never saves it.</li>
+{TOKEN_SECONDS // 3600} hours. If your app never collects that pass, the
+location stays in memory until someone else signs in or this app restarts.
+This app never saves it.</li>
 """
 
 _END_OF_PRIVACY = "</ul>\n"
