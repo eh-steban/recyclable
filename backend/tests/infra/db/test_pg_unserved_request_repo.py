@@ -116,9 +116,9 @@ def test_ranked_counts_items_and_places_most_requested_first(
 ) -> None:
     repo = _repo(db_session, _AT)
     for item, location in (
-        ("tinfoyl", "Denver"),
-        ("bubble mailer", "Boulder"),
-        ("bubble mailer", "80202"),
+        ("tinfoyl", "Denver, CO"),
+        ("bubble mailer", "Denver, CO 80202"),
+        ("bubble mailer", "80012"),
         ("bubble mailer", None),
     ):
         repo.record(_request(item, location=location))
@@ -126,7 +126,8 @@ def test_ranked_counts_items_and_places_most_requested_first(
     ranked = repo.ranked()
 
     assert ranked.items == (("bubble mailer", 3), ("tinfoyl", 1))
-    assert ranked.places == (("80202", 1), ("Boulder", 1), ("Denver", 1))
+    # A city counts once over its ZIPs.
+    assert ranked.places == (("Denver, CO", 2), ("80012", 1))
 
 
 @pytest.mark.integration

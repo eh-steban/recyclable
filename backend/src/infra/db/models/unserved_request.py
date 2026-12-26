@@ -1,7 +1,7 @@
 """ORM model for the unserved-request log (D66).
 
 No column names the caller: a record holds the item text, the city,
-state or ZIP, the reason and the time alone (AC-48, AC-49).
+state and ZIP, the reason and the time alone (AC-48, AC-49).
 """
 
 from datetime import datetime

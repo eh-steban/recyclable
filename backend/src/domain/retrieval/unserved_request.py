@@ -1,9 +1,9 @@
 """A request the lookup did not serve, kept as usage data (D7, D66).
 
-A record holds the item text, the city, state or ZIP, the reason and the time,
-never a street address or anything naming the caller. The reason tells
-demand (an item, place or qualifier to add) apart from broken stored
-data.
+A record holds the item text, the city, state and ZIP, the reason and
+the time, never a street address or anything naming the caller. The
+reason tells demand (an item, place or qualifier to add) apart from
+broken stored data.
 """
 
 import re
@@ -83,10 +83,10 @@ def unserved_reason(
     return None
 
 
-def recorded_location(location: str, city: str | None) -> str | None:
-    """TR-23: a five-digit ZIP alone when the location holds one; else the
-    known city or state it names, or nothing. Other text may be a street or
-    a person (D105, D109).
+def recorded_location(location: str, place: str | None) -> str | None:
+    """TR-23: the known city and state a location names, `place`, and its
+    five-digit ZIP, as "Austin, TX 78701"; whichever it holds, or nothing.
+    Other text may be a street or a person (D105, D111).
 
     A number anywhere but the end of a comma-separated part may be a house
     number, so "14500 W Colfax Ave" never yields a ZIP."""
@@ -94,11 +94,15 @@ def recorded_location(location: str, city: str | None) -> str | None:
     for part in reversed(parts):
         whole = _WHOLE_ZIP.fullmatch(part)
         if whole is not None:
-            return whole.group(1)
+            return _joined(place, whole.group(1))
         ending = _ENDING_ZIP.search(part)
         if ending is not None:
-            return ending.group(1)
-    return city
+            return _joined(place, ending.group(1))
+    return place
+
+
+def _joined(place: str | None, zip_code: str) -> str:
+    return zip_code if place is None else f"{place} {zip_code}"
 
 
 @dataclass(frozen=True, slots=True)

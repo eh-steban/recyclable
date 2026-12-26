@@ -274,8 +274,7 @@ class LookUpItem:
                 UnservedRequest(
                     item=item,
                     location=recorded_location(
-                        location,
-                        self._city(location) or self._us_places.find(location),
+                        location, self._known_place(location)
                     ),
                     reason=unserved,
                     requested_at=self._now(),
@@ -294,9 +293,12 @@ class LookUpItem:
         )
         return result
 
-    def _city(self, location: str) -> str | None:
+    def _known_place(self, location: str) -> str | None:
+        """The city and state a location names, a ZIP's city included."""
         places = resolve_location(location, self._directory)
-        return places[0].name if len(places) == 1 else None
+        if len(places) == 1:
+            return f"{places[0].name}, CO"
+        return self._us_places.find(location)
 
     def _look_up(self, item: str, location: str) -> ItemLookup:
         places = resolve_location(location, self._directory)

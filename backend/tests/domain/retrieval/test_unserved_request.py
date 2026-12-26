@@ -1,5 +1,5 @@
-"""An unserved request keeps the caller's city or ZIP, never their street
-address (TR-23)."""
+"""An unserved request keeps the caller's city, state and ZIP, never
+their street address (TR-23)."""
 
 import pytest
 
@@ -7,11 +7,12 @@ from src.domain.retrieval.unserved_request import recorded_location
 
 
 @pytest.mark.parametrize(
-    ("location", "city", "kept"),
+    ("location", "place", "kept"),
     [
         ("1600 Main St, Denver, CO 80202", None, "80202"),
-        ("80202-1234", "Denver", "80202"),
-        ("denver, co", "Denver", "Denver"),
+        ("80202-1234", "Denver, CO", "Denver, CO 80202"),
+        ("denver, co", "Denver, CO", "Denver, CO"),
+        ("1 Main St, Austin, TX 78701", "Austin, TX", "Austin, TX 78701"),
         ("1600 Main St, Springfield", None, None),
         ("1600 Main St", None, None),
         ("14500 W Colfax Ave, Lakewood, CO 80401", None, "80401"),
@@ -27,7 +28,7 @@ from src.domain.retrieval.unserved_request import recorded_location
         ("", None, None),
     ],
 )
-def test_street_address_keeps_only_city_or_zip(
-    location: str, city: str | None, kept: str | None
+def test_street_address_keeps_only_city_state_and_zip(
+    location: str, place: str | None, kept: str | None
 ) -> None:
-    assert recorded_location(location, city) == kept
+    assert recorded_location(location, place) == kept

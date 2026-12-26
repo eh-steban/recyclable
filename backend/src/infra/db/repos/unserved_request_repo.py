@@ -10,7 +10,7 @@ import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import ColumnElement, String, delete, func, insert, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from src.domain.ingestion.unserved_search_log import UnservedSearch
@@ -78,11 +78,16 @@ class PgUnservedRequestRepo:
         self._purge()
         return UnservedRanking(
             items=self._counts(UnservedRequestORM.item),
-            places=self._counts(UnservedRequestORM.location),
+            # A city counts once, whichever of its ZIPs came with it.
+            places=self._counts(
+                func.regexp_replace(
+                    UnservedRequestORM.location, r" \d{5}$", "", type_=String
+                )
+            ),
         )
 
     def _counts[T: str | None](
-        self, column: InstrumentedAttribute[T]
+        self, column: ColumnElement[T] | InstrumentedAttribute[T]
     ) -> tuple[tuple[str, int], ...]:
         count = func.count().label("count")
         rows = self._session.execute(

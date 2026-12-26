@@ -1990,7 +1990,7 @@ def test_unknown_item_is_recorded_as_unknown_item() -> None:
     _ = world.look_up().execute("tinfoyl", "Denver")
 
     assert world.unserved.records == _recorded(
-        "tinfoyl", "Denver", UnservedReason.UNKNOWN_ITEM
+        "tinfoyl", "Denver, CO", UnservedReason.UNKNOWN_ITEM
     )
 
 
@@ -2001,7 +2001,7 @@ def test_item_no_layer_covers_is_recorded_as_uncovered_item() -> None:
     _ = world.look_up().execute("aluminum can", "Boulder")
 
     assert world.unserved.records == _recorded(
-        "aluminum can", "Boulder", UnservedReason.UNCOVERED_ITEM
+        "aluminum can", "Boulder, CO", UnservedReason.UNCOVERED_ITEM
     )
 
 
@@ -2029,7 +2029,9 @@ def test_uncovered_qualifier_is_recorded_as_uncovered_qualifier() -> None:
     _ = world.look_up().execute("wet shipping box", "80202")
 
     assert world.unserved.records == _recorded(
-        "wet shipping box", "80202", UnservedReason.UNCOVERED_QUALIFIER
+        "wet shipping box",
+        "Denver, CO 80202",
+        UnservedReason.UNCOVERED_QUALIFIER,
     )
 
 
@@ -2044,7 +2046,7 @@ def test_status_not_stated_is_recorded_as_status_not_stated() -> None:
     _ = world.look_up().execute("aluminum can", "Denver")
 
     assert world.unserved.records == _recorded(
-        "aluminum can", "Denver", UnservedReason.STATUS_NOT_STATED
+        "aluminum can", "Denver, CO", UnservedReason.STATUS_NOT_STATED
     )
 
 
@@ -2068,7 +2070,7 @@ def test_incomplete_answer_is_recorded_as_incomplete_answer() -> None:
         reason=NoEvaluationReason.INCOMPLETE_ANSWER
     )
     assert world.unserved.records == _recorded(
-        "aluminum can", "Denver", UnservedReason.INCOMPLETE_ANSWER
+        "aluminum can", "Denver, CO", UnservedReason.INCOMPLETE_ANSWER
     )
 
 
@@ -2082,7 +2084,7 @@ def test_partly_unserved_request_is_recorded() -> None:
     _ = world.look_up().execute("chipped glass jar", "Denver")
 
     assert world.unserved.records == _recorded(
-        "chipped glass jar", "Denver", UnservedReason.PARTLY_UNSERVED
+        "chipped glass jar", "Denver, CO", UnservedReason.PARTLY_UNSERVED
     )
 
 
@@ -2096,7 +2098,7 @@ def test_repeated_unknown_item_is_recorded_twice() -> None:
     _ = lookup.execute("tinfoyl", "Denver")
 
     assert world.unserved.records == 2 * _recorded(
-        "tinfoyl", "Denver", UnservedReason.UNKNOWN_ITEM
+        "tinfoyl", "Denver, CO", UnservedReason.UNKNOWN_ITEM
     )
 
 
