@@ -675,7 +675,9 @@ def test_a_step_that_cannot_be_saved_is_not_answered_as_done(
     factory = sessionmaker(bind=db_engine, class_=_CommitFails)
     monkeypatch.setattr(db_session_module, "_SessionLocal", factory)
     client = TestClient(
-        create_app(admin_enabled=True), raise_server_exceptions=False
+        create_app(admin_enabled=True),
+        base_url="http://localhost",
+        raise_server_exceptions=False,
     )
 
     assert client.get("/admin/batches").status_code == 500
