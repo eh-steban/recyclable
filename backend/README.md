@@ -11,6 +11,7 @@ one-off CLI commands:
 
 ```bash
 # Load the approved data (what a fresh worktree starts with)
+# (the file is in private/approved/; copy it to backend/approved/ first)
 python -m src.cli load-approved --file approved/knowledge-base.json
 
 # Export the approved data after an approval on the admin page
@@ -32,17 +33,18 @@ alembic downgrade base
 | `DATABASE_URL` | Postgres connection string |
 | `ANTHROPIC_API_KEY` | Anthropic API key (ingestion only) |
 | `WEB_API_ENABLED` | `true` serves the frontend's routes and `/docs` |
-| `HOSTED_COPY` | Hosted server only, see `HOSTING.md` |
+| `HOSTED_COPY` | Set by `bin/publish-rules` only |
+| `CONTACT_URL` | The contact form the front page links to |
 | `LOG_LEVEL` | Log level |
 
 ## Approved data and seed datasets
 
-Denver's rules come from ingestion: the owner approves a batch on the
-admin page, and `export-approved` writes what approval wrote to
-`approved/knowledge-base.json`, which is committed and never edited by
-hand. `load-approved` reads it into a fresh database and only inserts,
-so it never writes over approved data (D39). The hosted copy uses
-`--replace` instead; [HOSTING.md](HOSTING.md) covers the launch.
+Denver's rules come from ingestion: the owner approves a batch on the admin
+page, and `export-approved` writes what approval wrote to
+`approved/knowledge-base.json`, which is gitignored, kept in `private/` and
+never edited by hand. `load-approved` reads it into a fresh database and
+only inserts, so it never writes over approved data (D39). The hosted copy
+uses `--replace` instead; [HOSTING.md](HOSTING.md) covers the launch.
 
 Seed datasets under `backend/seeds/<dataset>/` are synthetic test data:
 `test-fixture` and `verify-fixture` (a synthetic place on the

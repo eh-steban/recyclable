@@ -22,8 +22,11 @@ class Settings(BaseSettings):
     # Mounts the website's routes and the API docs. They have no rate limit,
     # so a server hosted for MCP alone leaves them off (D104).
     web_api_enabled: bool = False
-    # Marks the database as a copy that each deploy may replace (D103).
+    # Marks the database as a copy that publishing may replace (D103).
     hosted_copy: bool = False
+    # An https form or page where callers can reach the owner. Empty leaves
+    # the contact section off the front page.
+    contact_url: str = ""
     # The header the hosting edge sets to the caller's address and
     # overwrites on every request (Railway: X-Real-IP). Empty keys the
     # MCP rate limit on the socket peer, as in local dev.

@@ -1,14 +1,15 @@
 """The public page at the server's root: what it is and what it keeps."""
 
+from html import escape
+
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
 from src.api.mcp.server import MCP_PATH
+from src.config import settings
 from src.infra.db.repos.unserved_request_repo import UNSERVED_RETENTION
 
 router = APIRouter()
-
-_REPO = "https://github.com/eh-steban/recyclable"
 
 _PAGE = f"""<!doctype html>
 <html lang="en">
@@ -36,9 +37,13 @@ details out of the item.</li>
 heavy use, and is never saved by this app. The hosting company may keep its
 own connection logs.</li>
 </ul>
-<h2>Contact</h2>
-<p><a href="{_REPO}/issues">Report a problem on GitHub</a>.</p>
-</body>
+"""
+
+_CONTACT = """<h2>Contact</h2>
+<p><a href="{url}">Report a wrong answer or ask about your data</a>.</p>
+"""
+
+_END = """</body>
 </html>
 """
 
@@ -50,4 +55,7 @@ _HEADERS = {
 
 @router.get("/", include_in_schema=False)
 def about() -> HTMLResponse:
-    return HTMLResponse(_PAGE, headers=_HEADERS)
+    contact = ""
+    if settings.contact_url.startswith("https://"):
+        contact = _CONTACT.format(url=escape(settings.contact_url))
+    return HTMLResponse(f"{_PAGE}{contact}{_END}", headers=_HEADERS)

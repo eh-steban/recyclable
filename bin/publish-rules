@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Puts the locally approved rules in place of the hosted server's.
+#
+#   HOSTED_DATABASE_URL=... bin/publish-rules
+#
+# The URL can also sit in .env.hosted (gitignored). A copy of what was
+# published stays in private/approved/, to go back to or to reload:
+#
+#   bin/publish-rules --file private/approved/knowledge-base.json
+
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+kept=private/approved/knowledge-base.json
+staged=backend/approved/knowledge-base.json
+from="${2:-}"
+if [[ $# -gt 0 && ("$1" != --file || ! -f "$from") ]]; then
+  echo "usage: bin/publish-rules [--file FILE]" >&2
+  exit 2
+fi
+if [[ -z "${HOSTED_DATABASE_URL:-}" && -f .env.hosted ]]; then
+  # shellcheck source=/dev/null
+  source .env.hosted
+fi
+url="${HOSTED_DATABASE_URL:?set it, or put it in .env.hosted}"
+host="$(sed -E 's#^[^:]+://([^/]*@)?([^/:?]+).*#\2#' <<<"$url")"
+case "$host" in
+app-db | localhost | 127.0.0.1)
+  echo "$host is a local database; this command is for the hosted one" >&2
+  exit 1
+  ;;
+esac
+
+mkdir -p "$(dirname "$staged")"
+if [[ -n "$from" ]]; then
+  cp "$from" "$staged"
+else
+  # Without /dev/null, exec takes the answer typed for the question below.
+  docker compose exec -T app-backend \
+    python -m src.cli export-approved \
+    --out approved/knowledge-base.json </dev/null
+fi
+
+read -r -p "Replace the rules on $host? [y/N] " answer
+[[ "$answer" == [yY] ]] || exit 1
+
+# Passed by name, so the password never shows in the process list.
+DATABASE_URL="$url" docker compose exec -T \
+  -e DATABASE_URL -e HOSTED_COPY=true -e ADMIN_ENABLED=false app-backend \
+  python -m src.cli load-approved \
+  --file approved/knowledge-base.json --replace </dev/null
+
+mkdir -p "$(dirname "$kept")"
+[[ -n "$from" ]] || cp "$staged" "$kept"
+echo "Published. Commit $kept in private/ to keep this version."
