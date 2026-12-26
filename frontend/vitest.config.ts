@@ -13,7 +13,7 @@ export default defineConfig({
     alias: {
       "@": resolve(__dirname, "."),
       // Allow tests to import server-only modules without the runtime guard.
-      "server-only": resolve(__dirname, "tests/setup/server-only-mock.ts"),
+      "server-only": resolve(__dirname, "node_modules/server-only/empty.js"),
     },
   },
 });

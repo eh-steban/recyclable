@@ -7,7 +7,7 @@ import json
 import logging
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
-from typing import cast
+from typing import cast, override
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -15,7 +15,7 @@ import pytest
 from cryptography.fernet import Fernet
 from fastapi import FastAPI
 from mcp import ClientSession
-from mcp.client.auth import OAuthClientProvider
+from mcp.client.auth import OAuthClientProvider, TokenStorage
 from mcp.client.streamable_http import streamable_http_client
 from mcp.server.fastmcp import FastMCP
 from mcp.shared.auth import (
@@ -75,21 +75,25 @@ def _app(login: FakeLogin, clock: Callable[[], float]) -> FastAPI:
     )
 
 
-class _Storage:
+class _Storage(TokenStorage):
     """Where an MCP client keeps its registration and token."""
 
     tokens: OAuthToken | None = None
     client: OAuthClientInformationFull | None = None
 
+    @override
     async def get_tokens(self) -> OAuthToken | None:
         return self.tokens
 
+    @override
     async def set_tokens(self, tokens: OAuthToken) -> None:
         self.tokens = tokens
 
+    @override
     async def get_client_info(self) -> OAuthClientInformationFull | None:
         return self.client
 
+    @override
     async def set_client_info(
         self, client_info: OAuthClientInformationFull
     ) -> None:

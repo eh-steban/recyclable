@@ -1,6 +1,6 @@
 """Static conformance probes: each fake satisfies its domain port.
 
-basedpyright checks these assignments; nothing runs (the `TYPE_CHECKING`
+basedpyright checks these arguments; nothing runs (the `TYPE_CHECKING`
 guard is false at runtime). If a fake drifts from its port -- a finder
 signature, a return type, a missing method -- the mismatch surfaces here
 as a type error instead of passing silently.
@@ -28,13 +28,25 @@ if TYPE_CHECKING:
     from tests.utils.fakes.rule_repo import MemRuleRepo
     from tests.utils.fakes.source_repo import MemSourceRepo
 
-    _rule: RuleRepo = MemRuleRepo()
-    _material: MaterialRepo = MemMaterialRepo()
-    _jurisdiction: JurisdictionRepo = MemJurisdictionRepo()
-    _source: SourceRepo = MemSourceRepo()
-    _audit: AnswerAuditRecordRepo = MemAnswerAuditRecordRepo()
-    _alias_search: MaterialAliasSearch = MemMaterialAliasSearch([])
-    _catch_all: CatchAllRepo = MemCatchAllRepo()
+    def _knowledge_base_ports(
+        rule: RuleRepo,
+        material: MaterialRepo,
+        jurisdiction: JurisdictionRepo,
+        source: SourceRepo,
+        audit: AnswerAuditRecordRepo,
+        alias_search: MaterialAliasSearch,
+        catch_all: CatchAllRepo,
+    ) -> None: ...
+
+    _knowledge_base_ports(
+        rule=MemRuleRepo(),
+        material=MemMaterialRepo(),
+        jurisdiction=MemJurisdictionRepo(),
+        source=MemSourceRepo(),
+        audit=MemAnswerAuditRecordRepo(),
+        alias_search=MemMaterialAliasSearch([]),
+        catch_all=MemCatchAllRepo(),
+    )
 
 if TYPE_CHECKING:
     from src.domain.ingestion.candidate_repo import CandidateRepo
@@ -45,6 +57,14 @@ if TYPE_CHECKING:
         MemCandidateRepo,
     )
 
-    _candidate: CandidateRepo = MemCandidateRepo()
-    _search: SourceSearch = FakeSourceSearch([])
-    _sorter: CandidateSorter = FakeCandidateSorter({})
+    def _ingestion_ports(
+        candidate: CandidateRepo,
+        search: SourceSearch,
+        sorter: CandidateSorter,
+    ) -> None: ...
+
+    _ingestion_ports(
+        candidate=MemCandidateRepo(),
+        search=FakeSourceSearch([]),
+        sorter=FakeCandidateSorter({}),
+    )
