@@ -111,6 +111,19 @@ front page says what the server keeps and how to get in touch.
 For `find_drop_off`, connect an app that supports MCP and ask where to take a
 couch. It should ask you to sign in, then name places near your ZIP code.
 
+## Read the logs
+
+In the Railway project, open **Observability** and search every log, or open
+the service's latest deployment for that deploy's alone. From a terminal in
+this folder, `railway logs` prints the latest deployment's.
+
+Railway keeps them 7 days on the trial and on Hobby, and 3 days on Free. They
+hold how each question ended, how long it took and how long the item's text
+was, never the item, a ZIP code or an address.
+
+Ingestion does not run on the server. Its logs and traces are on the owner's
+machine, in Grafana, when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+
 ## Update the rules or the drop-off places
 
 1. Approve the changes on the local admin pages.

@@ -13,9 +13,13 @@ import urllib.request
 from collections.abc import Callable, Mapping
 from typing import Final, cast
 
+from opentelemetry import trace
+from opentelemetry.trace import StatusCode
+
 from src.domain.ingestion.jev import JevAnswer, JevQuestion, JevUnavailable
 
 logger = logging.getLogger(__name__)
+tracer = trace.get_tracer(__name__)
 
 JEV_API_URL: Final = "https://api.typesafe.ai/v1/systemone"
 # Pinned, not `jev-latest`: the threshold is calibrated to one model, and
@@ -73,6 +77,16 @@ def _answer(key: str, raw: object) -> JevAnswer:
         raise JevUnavailable(f"unreadable answer to {key!r}: {exc!r}") from exc
 
 
+def _answers(
+    body: Mapping[str, object], questions: Mapping[str, JevQuestion]
+) -> Mapping[str, JevAnswer]:
+    try:
+        raw = cast(Mapping[str, object], body["answers"])
+        return {key: _answer(key, raw[key]) for key in questions}
+    except (KeyError, TypeError) as exc:
+        raise JevUnavailable(f"reply has no answer: {exc!r}") from exc
+
+
 class TypesafeJevClient:
     _key: str
     _url: str
@@ -101,6 +115,11 @@ class TypesafeJevClient:
     def model(self) -> str:
         return JEV_MODEL
 
+    # Jev's error text can echo the passage, so the span keeps only that it
+    # failed.
+    @tracer.start_as_current_span(
+        "ask_jev", record_exception=False, set_status_on_exception=False
+    )
     def ask(
         self, state: Mapping[str, str], questions: Mapping[str, JevQuestion]
     ) -> Mapping[str, JevAnswer]:
@@ -109,13 +128,16 @@ class TypesafeJevClient:
             "state": dict(state),
             "questions": {k: _question(q) for k, q in questions.items()},
         }
+        span = trace.get_current_span()
+        span.set_attributes(
+            {"jev.model": JEV_MODEL, "jev.questions": len(questions)}
+        )
         started = time.monotonic()
-        body = self._post(payload)
         try:
-            raw = cast(Mapping[str, object], body["answers"])
-            answers = {key: _answer(key, raw[key]) for key in questions}
-        except (KeyError, TypeError) as exc:
-            raise JevUnavailable(f"reply has no answer: {exc!r}") from exc
+            answers = _answers(self._post(payload), questions)
+        except JevUnavailable:
+            span.set_status(StatusCode.ERROR)
+            raise
         logger.info(
             "jev: asked questions=%d duration_s=%.1f",
             len(questions),
@@ -130,6 +152,7 @@ class TypesafeJevClient:
             if not exc.transient:
                 raise
             logger.warning("jev: retrying once after: %s", exc)
+            trace.get_current_span().set_attribute("jev.retried", True)
             self._sleep(RETRY_AFTER_S)
             return self._post_once(payload)
 

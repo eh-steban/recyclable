@@ -37,9 +37,12 @@ from http.client import HTTPMessage
 from typing import IO, Final, cast, final, override
 from urllib.error import URLError
 
+from opentelemetry import trace
+
 from src.domain.ingestion.source_fetcher import FetchError, SourceFetchResult
 
 logger = logging.getLogger(__name__)
+tracer = trace.get_tracer(__name__)
 
 FETCH_MAX_BYTES: Final[int] = 5 * 1024 * 1024
 FETCH_TIMEOUT_S: Final[int] = 30
@@ -447,7 +450,10 @@ def _http_get(
 class HttpSourceFetcher:
     """The SourceFetcher adapter; every check runs before any connection."""
 
+    @tracer.start_as_current_span("fetch_source")
     def fetch(self, url: str) -> SourceFetchResult:
+        span = trace.get_current_span()
+        span.set_attribute("url.full", url)
         parsed = urllib.parse.urlparse(url)
 
         if parsed.scheme not in ("http", "https"):
@@ -472,6 +478,12 @@ class HttpSourceFetcher:
                 + f" exceeds cap {FETCH_MAX_BYTES} (too large)"
             )
 
+        span.set_attributes(
+            {
+                "http.response.body.size": len(raw),
+                "source.content_type": content_type,
+            }
+        )
         logger.info(
             "fetch_source: completed url=%r bytes=%d content_type=%s",
             url,
