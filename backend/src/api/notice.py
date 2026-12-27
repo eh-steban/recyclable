@@ -1,5 +1,5 @@
-"""What each tool answer tells the person besides the rule: check it, where
-to report it, and what is kept (D117)."""
+"""What each tool answer tells the person besides the rule: check it, and
+where the terms, the privacy page and the contact form are (D118)."""
 
 from typing import Final
 
@@ -7,22 +7,22 @@ from pydantic import BaseModel
 
 from src.config import settings
 
-PRIVACY_ANCHOR: Final = "privacy"
+TERMS_PATH: Final = "/terms"
+PRIVACY_PATH: Final = "/privacy"
 
-_TEXT: Final = (
-    "This may be wrong or out of date, so check the linked source before"
-    " acting. If this answer gives no rule or place for the item, any advice"
-    " on it is not from this app. Take extra care with anything hazardous,"
-    " such as batteries, paint, chemicals, medicine or needles: ask the city"
-    " first."
+_CHECK: Final = (
+    "Check the linked source before acting, and ask your city about anything"
+    " hazardous."
 )
+_TERMS: Final = " Using Recyclable means accepting its terms."
 
 
 class NoticeWire(BaseModel):
     text: str
     # Absent on a server set up without them.
-    report_url: str | None = None
+    terms_url: str | None = None
     privacy_url: str | None = None
+    report_url: str | None = None
 
 
 def contact_url() -> str | None:
@@ -34,7 +34,8 @@ def contact_url() -> str | None:
 def notice() -> dict[str, object]:
     site = settings.public_url.rstrip("/")
     return NoticeWire(
-        text=_TEXT,
+        text=_CHECK + _TERMS if site else _CHECK,
+        terms_url=f"{site}{TERMS_PATH}" if site else None,
+        privacy_url=f"{site}{PRIVACY_PATH}" if site else None,
         report_url=contact_url(),
-        privacy_url=f"{site}/#{PRIVACY_ANCHOR}" if site else None,
     ).model_dump(exclude_none=True)

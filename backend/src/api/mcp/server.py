@@ -164,6 +164,7 @@ def build_mcp_server(
     server.add_tool(
         check_item,
         name="check_item",
+        title="Check an item",
         description=_DESCRIPTION + _NOTICE_USE,
         annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False),
     )
@@ -215,6 +216,7 @@ def _add_find_drop_off(
     server.add_tool(
         find_drop_off,
         name=FIND_DROP_OFF,
+        title="Find a drop-off place",
         description=_DROP_OFF_DESCRIPTION + _NOTICE_USE,
         annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False),
     )
