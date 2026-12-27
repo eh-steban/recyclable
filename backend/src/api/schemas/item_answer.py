@@ -1,7 +1,7 @@
 """Wire models for the `check_item` MCP tool and POST /lookup (contract:
 item-answer.md v1).
 
-The server writes no prose: statuses, labels and notes are codes, and
+These hold no prose: statuses, labels and notes are codes, and
 every quote and URL is copied from stored data.
 """
 

@@ -61,7 +61,7 @@ from tests.utils.fakes.material_repo import MemMaterialRepo
 from tests.utils.fakes.rule_repo import MemRuleRepo
 from tests.utils.fakes.source_repo import MemSourceRepo
 from tests.utils.fakes.unserved_request_log import MemUnservedRequestLog
-from tests.utils.mcp_client import mcp_session
+from tests.utils.mcp_client import answer_of, mcp_session
 
 DENVER = PlaceRef(name="Denver", slug="denver-co-us")
 COLORADO = PlaceRef(name="Colorado", slug="colorado-us")
@@ -143,6 +143,8 @@ async def test_tool_is_served_at_mcp() -> None:
     assert set(tool.inputSchema["required"]) == {"item", "location"}
     assert tool.annotations is not None
     assert tool.annotations.readOnlyHint is True
+    # Only the calling app can show the notice to the person.
+    assert "`notice`" in (tool.description or "")
 
 
 async def test_over_length_item_is_rejected_before_lookup() -> None:
@@ -223,12 +225,13 @@ async def test_denver_item_returns_layered_answer() -> None:
 
     assert look_up.calls == [("aluminum can", "Denver", None)]
     assert result.isError is False
-    content = result.structuredContent
-    assert content is not None
+    content = answer_of(result)
     assert content["kind"] == "answer"
+    assert content["place"] == {"name": "Denver", "slug": "denver-co-us"}
     assert content["status"] == "accepted"
     assert content["deciding_layer"] == "local"
-    assert [(s["layer"], s["quote"]) for s in content["layers"]] == [
+    layers = cast(list[dict[str, object]], content["layers"])
+    assert [(s["layer"], s["quote"]) for s in layers] == [
         ("local", "Aluminum cans"),
         ("state", "Metal cans"),
     ]
@@ -251,7 +254,7 @@ async def test_refusal_carries_its_reason() -> None:
             "check_item", {"item": "moon rock", "location": "Denver"}
         )
 
-    assert result.structuredContent == {
+    assert answer_of(result) == {
         "kind": "refusal",
         "reason": "no_evidence",
         "reading": {
@@ -295,9 +298,10 @@ async def _content(lookup: ItemLookup) -> dict[str, object]:
             "check_item", {"item": lookup.reading.item, "location": "Denver"}
         )
     assert result.isError is False
-    assert result.structuredContent is not None
-    _ = TypeAdapter(ItemAnswerWire).validate_python(result.structuredContent)
-    return result.structuredContent
+    answer = answer_of(result)
+    assert answer
+    _ = TypeAdapter(ItemAnswerWire).validate_python(answer)
+    return answer
 
 
 async def test_answer_candidates_and_not_found_carry_the_reading() -> None:
@@ -434,7 +438,7 @@ async def test_response_validates_against_the_wire_model() -> None:
             "check_item", {"item": "aluminum can", "location": "Denver"}
         )
 
-    wire = TypeAdapter(ItemAnswerWire).validate_python(result.structuredContent)
+    wire = TypeAdapter(ItemAnswerWire).validate_python(answer_of(result))
     assert wire.kind == "answer"
 
 

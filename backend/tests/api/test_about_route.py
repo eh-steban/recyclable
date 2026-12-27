@@ -20,6 +20,15 @@ def test_the_root_says_what_the_server_is_and_what_it_keeps() -> None:
     assert f"{UNSERVED_RETENTION.days} days" in page
 
 
+def test_the_root_tells_people_to_check_the_source() -> None:
+    page = _page()
+
+    assert "official page" in page
+    assert "batteries" in page
+    # The tools' notice links here.
+    assert 'id="privacy"' in page
+
+
 def test_the_contact_form_is_linked_when_set(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

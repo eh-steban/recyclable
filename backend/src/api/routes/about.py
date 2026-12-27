@@ -6,6 +6,7 @@ from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
 from src.api.mcp.server import MCP_PATH
+from src.api.notice import PRIVACY_ANCHOR, contact_url
 from src.api.sign_in.provider import TOKEN_SECONDS
 from src.config import settings
 from src.infra.db.repos.unserved_request_repo import UNSERVED_RETENTION
@@ -28,7 +29,18 @@ independent project, not a City of Denver service.</p>
 <p>This is an MCP server. Add this site's address followed by
 <code>{MCP_PATH}</code> to an app that supports MCP. Asking about an item
 needs no account.</p>
-<h2>Privacy</h2>
+<h2>Check before you act</h2>
+<p>Answers can be wrong, incomplete or out of date. Rules change, and the app
+you ask through may misread an answer or add its own. Each rule links to the
+official page it quotes: read it before you act, and if they differ, follow the
+official page. When there is no rule for an item, any advice you get on it is
+not from Recyclable.</p>
+<p>Take extra care with anything hazardous, such as batteries, paint,
+chemicals, medicine or needles. Ask your city how to get rid of it, and do not
+rely on this app alone.</p>
+<p>This is general information, offered as is and with no guarantee. It is not
+legal, safety or environmental advice.</p>
+<h2 id="{PRIVACY_ANCHOR}">Privacy</h2>
 <ul>
 <li>When a question can't be fully answered, the item as typed, the city,
 state and ZIP code and the time are kept, so the gap can be fixed. Entries
@@ -69,9 +81,8 @@ _HEADERS = {
 
 @router.get("/", include_in_schema=False)
 def about() -> HTMLResponse:
-    contact = ""
-    if settings.contact_url.startswith("https://"):
-        contact = _CONTACT.format(url=escape(settings.contact_url))
+    url = contact_url()
+    contact = _CONTACT.format(url=escape(url)) if url else ""
     # Set only when sign-in is on: the app starts with all of its settings or
     # none.
     sign_in = _SIGN_IN if settings.public_url else ""

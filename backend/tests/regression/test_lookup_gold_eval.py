@@ -9,15 +9,13 @@ Prints the gold-set report; a missed gate is recorded, not a test
 failure (D65).
 """
 
-from typing import cast
-
 from src.api.deps import get_place_directory
 from src.api.rate_limit import RATE_LIMIT
 from src.main import create_app
 from tests.regression.gold_scoring import SystemAnswer, format_report, score_run
 from tests.regression.gold_set import load_gold_set
 from tests.regression.lookup_gold import map_check_item
-from tests.utils.mcp_client import mcp_session
+from tests.utils.mcp_client import answer_of, mcp_session
 
 
 async def test_lookup_gold_scores_every_question() -> None:
@@ -36,15 +34,14 @@ async def test_lookup_gold_scores_every_question() -> None:
                 if question.provider is not None:
                     arguments["provider"] = question.provider
                 result = await session.call_tool("check_item", arguments)
-                content = cast(
-                    dict[str, object], result.structuredContent or {}
-                )
                 if result.isError:
-                    print(f"FAILED {question.id}: {content}")
+                    print(f"FAILED {question.id}: {result.structuredContent}")
                     answers[question.id] = None
                     continue
                 answers[question.id] = map_check_item(
-                    content, location=question.location, directory=directory
+                    answer_of(result),
+                    location=question.location,
+                    directory=directory,
                 )
 
     report = score_run(gold_set.questions, answers)

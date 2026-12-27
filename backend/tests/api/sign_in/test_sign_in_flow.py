@@ -35,7 +35,7 @@ from src.infra.places.census_places import load_places
 from src.infra.places.drop_off_sites import load_zip_points
 from src.main import create_app
 from tests.utils.fakes.login import GOOD_CODE, FakeLogin
-from tests.utils.mcp_client import mcp_session
+from tests.utils.mcp_client import answer_of, mcp_session
 from tests.utils.places import load_example_sites
 
 _URL = "http://localhost:8000"
@@ -201,10 +201,11 @@ async def test_a_person_signs_in_and_gets_the_nearest_places(
         opened_before_the_call = person.opened
         result = await session.call_tool("find_drop_off", {"item": "a couch"})
 
-    answer = _content(result)
+    answer = answer_of(result)
     places = cast(list[dict[str, object]], answer["places"])
     miles = [cast(float, p["straight_line_miles"]) for p in places]
     assert {t.name for t in tools.tools} == {"check_item", "find_drop_off"}
+    assert all("`notice`" in (t.description or "") for t in tools.tools)
     assert opened_before_the_call == 0
     assert person.opened == 1
     assert len(places) == 3

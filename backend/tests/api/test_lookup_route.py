@@ -20,7 +20,7 @@ from src.main import create_app
 from tests.utils.builders.knowledge_base import make_rule
 from tests.utils.builders.lookup_world import make_lookup_world
 from tests.utils.fakes.ingestion_repo import MemIngestionRepo
-from tests.utils.mcp_client import mcp_session
+from tests.utils.mcp_client import answer_of, mcp_session
 
 
 class _NeverLookUp:
@@ -201,6 +201,6 @@ async def test_web_and_mcp_share_one_answer_cache() -> None:
             "check_item", {"item": "aluminum can", "location": "Denver"}
         )
 
-    assert mcp.structuredContent == web.json()
+    assert answer_of(mcp) == web.json()
     assert len(lookups) == 2
     assert lookups[0] is lookups[1] is app.state.answer_cache
