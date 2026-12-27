@@ -1,0 +1,8 @@
+id: layer-domain-never-imports-application
+valid:
+  - from src.domain.exceptions import DomainError
+invalid:
+  - from src.application.look_up_item import LayerReads
+  - from src import application
+  - import os, src.application.deps
+  - from ..application import deps

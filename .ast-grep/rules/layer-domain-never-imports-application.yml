@@ -1,0 +1,11 @@
+id: layer-domain-never-imports-application
+language: python
+severity: error
+message: domain/ never imports application/ or the settings (architecture.md).
+files:
+  - backend/src/domain/**
+rule:
+  any:
+    - kind: import_from_statement
+    - kind: import_statement
+  regex: \bsrc\.(application|config)\b|^from\s+src\s+import\b.*\b(application|config)\b|^from\s+\.

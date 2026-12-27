@@ -1,0 +1,26 @@
+id: layer-adapters-stay-apart
+snapshots:
+  from ..api import deps:
+    labels:
+    - source: from ..api import deps
+      style: primary
+      start: 0
+      end: 22
+  from src import api:
+    labels:
+    - source: from src import api
+      style: primary
+      start: 0
+      end: 19
+  from src.api.deps import get_db:
+    labels:
+    - source: from src.api.deps import get_db
+      style: primary
+      start: 0
+      end: 31
+  "import os, src.api.deps":
+    labels:
+    - source: import os, src.api.deps
+      style: primary
+      start: 0
+      end: 23

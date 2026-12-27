@@ -15,11 +15,12 @@ from datetime import UTC, date, datetime
 import pytest
 from syrupy.assertion import SnapshotAssertion
 
+from src.api.mappers.item_answer_to_wire import item_answer_to_wire
+from src.api.mappers.pages_to_wire import material_page_to_wire
 from src.api.schemas.item_answer import AnswerWire, LookupCandidatesWire
 from src.api.schemas.jurisdiction_page import MaterialPageWire
 from src.application.answer_cache import AnswerCache
 from src.application.get_material_page import GetMaterialPage
-from src.application.mappers.item_answer_to_wire import item_answer_to_wire
 from src.domain.ingestion.proposals import IngestionBatch, RunState
 from src.domain.knowledge_base.jurisdiction import JurisdictionId
 from src.domain.knowledge_base.material import MaterialId
@@ -163,13 +164,15 @@ class TestGetMaterialPageGolden:
         page = use_case.execute("denver-co-us", "cardboard")
         assert page is not None
 
-        assert page.model_dump() == snapshot(name="material_page_wire")
+        assert material_page_to_wire(page).model_dump() == snapshot(
+            name="material_page_wire"
+        )
 
 
 def _page(world: LookupWorld, material_slug: str) -> MaterialPageWire:
     page = world.material_page().execute("denver-co-us", material_slug)
     assert page is not None
-    return page
+    return material_page_to_wire(page)
 
 
 def test_page_shows_state_layer_with_quote_source_and_date() -> None:

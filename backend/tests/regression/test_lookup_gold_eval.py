@@ -9,9 +9,9 @@ Prints the gold-set report; a missed gate is recorded, not a test
 failure (D65).
 """
 
-from src.api.deps import get_place_directory
 from src.api.rate_limit import RATE_LIMIT
 from src.main import create_app
+from src.wiring import get_place_directory
 from tests.regression.gold_scoring import SystemAnswer, format_report, score_run
 from tests.regression.gold_set import load_gold_set
 from tests.regression.lookup_gold import map_check_item

@@ -12,7 +12,6 @@ from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 from starlette.requests import Request
 
-from src.api.deps import get_place_directory
 from src.api.rate_limit import RateLimit, client_key
 from src.application.answer_cache import AnswerCache
 from src.application.look_up_item import LookUpItem
@@ -28,6 +27,7 @@ from src.infra.db.repos.material_repo import PgMaterialRepo
 from src.infra.db.repos.rule_repo import PgRuleRepo
 from src.infra.db.repos.source_document_repo import PgSourceDocumentRepo
 from src.main import create_app
+from src.wiring import get_place_directory
 from tests.api.test_mcp_check_item import DENVER_CAN
 from tests.utils.fakes.unserved_request_log import MemUnservedRequestLog
 from tests.utils.mcp_client import mcp_session

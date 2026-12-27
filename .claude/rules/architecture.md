@@ -126,6 +126,8 @@ backend/src/
 ├── api/                      # FastAPI driving adapter (HTTP)
 │   ├── main.py
 │   ├── deps.py
+│   ├── mcp/                  # MCP server: the tools apps call
+│   ├── mappers/              # domain -> wire
 │   ├── schemas/              # Pydantic wire types (flat at MVP)
 │   └── routes/               # Thin handlers; delegate to use cases
 │
@@ -140,9 +142,7 @@ backend/src/
 │   ├── answer_query.py       # user path use case
 │   ├── ingest_source.py      # ingestion use case
 │   ├── apply_report.py       # ingestion use case
-│   ├── record_feedback.py    # audit use case
-│   └── mappers/              # ORM <-> domain, domain <-> wire,
-│                             #   wire-request <-> domain-input
+│   └── record_feedback.py    # audit use case
 │
 ├── domain/                   # Pure: no framework, no persistence,
 │   │                         #   no transport. Module-organized.
@@ -201,6 +201,11 @@ backend/src/
   `worker/`).
 - `infra/` depends on `domain/` (to implement ports) and on its
   external libraries (SQLAlchemy, Anthropic SDK).
+- `wiring.py` puts together what more than one driving adapter needs, so
+  `cli/` never imports `api/`.
+
+The `layer-*` rules in `.ast-grep/rules/` fail a commit that breaks
+these.
 
 This is `ddd/architecture.md` Principle 2 applied. A refactor that
 inverts a dependency direction is forbidden by `refactoring.md`
@@ -320,8 +325,9 @@ source of bugs.
 | **ORM rows** | `infra/db/models/` | Persistence: rows, columns, indexes. Knows the schema. |
 | **Wire schemas** | `api/schemas/` | The HTTP/OpenAPI contract: request/response shapes. Knows JSON. |
 
-**Mappers** (in `application/mappers/`) translate across each
-boundary:
+**Mappers** translate across each boundary, and live with the adapter
+whose types they know: `api/mappers/` for wire schemas, `infra/db/` for
+rows. Use cases return domain types or plain views of them.
 
 - ORM row → domain Entity / Value (load path).
 - Domain Entity / Value → ORM row (write path).

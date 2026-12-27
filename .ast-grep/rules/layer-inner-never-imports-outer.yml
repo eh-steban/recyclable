@@ -1,0 +1,15 @@
+id: layer-inner-never-imports-outer
+language: python
+severity: error
+message: domain/ and application/ never import an outer layer (architecture.md).
+note: >-
+  Return a domain type or a plain view, and let the adapter in api/ or cli/
+  shape it. Reach a database or service through a port in domain/.
+files:
+  - backend/src/domain/**
+  - backend/src/application/**
+rule:
+  any:
+    - kind: import_from_statement
+    - kind: import_statement
+  regex: \bsrc\.(api|cli|infra|wiring|main)\b|^from\s+src\s+import\b.*\b(api|cli|infra|wiring|main)\b|^from\s+\.

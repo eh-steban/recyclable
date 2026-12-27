@@ -1,6 +1,5 @@
 """The page routes, on fake page services: no Postgres."""
 
-import uuid
 from typing import final
 
 from fastapi.testclient import TestClient
@@ -9,100 +8,70 @@ from src.api.deps import (
     get_jurisdiction_page_service,
     get_material_page_service,
 )
-from src.api.schemas.common import CitationWire
-from src.api.schemas.jurisdiction_page import (
-    JurisdictionPageWire,
-    JurisdictionWire,
-    MaterialDetailWire,
-    MaterialPageWire,
-    MaterialSummaryWire,
-    RuleWire,
-)
-from src.domain.retrieval.layered_answer import AnswerStatus, Layer
+from src.application.get_jurisdiction_page import JurisdictionPage, MaterialRow
+from src.application.get_material_page import MaterialPage
+from src.application.page_answer import QualifiedLinesOnly
+from src.domain.knowledge_base.rule import AcceptedStatus
 from src.main import create_app
+from tests.utils.builders import make_jurisdiction, make_material, make_rule
 
 app = create_app(admin_enabled=False)
 
 
 @final
 class _FakeGetJurisdictionPage:
-    """Returns a pre-canned JurisdictionPageWire or None."""
+    """Returns a pre-canned JurisdictionPage or None."""
 
-    def __init__(self, result: JurisdictionPageWire | None) -> None:
+    def __init__(self, result: JurisdictionPage | None) -> None:
         self._result = result
 
-    def execute(self, _slug: str) -> JurisdictionPageWire | None:
+    def execute(self, _slug: str) -> JurisdictionPage | None:
         return self._result
 
 
 @final
 class _FakeGetMaterialPage:
-    """Returns a pre-canned MaterialPageWire or None."""
+    """Returns a pre-canned MaterialPage or None."""
 
-    def __init__(self, result: MaterialPageWire | None) -> None:
+    def __init__(self, result: MaterialPage | None) -> None:
         self._result = result
 
     def execute(
         self, _jurisdiction_slug: str, _material_slug: str
-    ) -> MaterialPageWire | None:
+    ) -> MaterialPage | None:
         return self._result
 
 
-def _jurisdiction_page() -> JurisdictionPageWire:
-    return JurisdictionPageWire(
-        jurisdiction=JurisdictionWire(
-            id=str(uuid.uuid4()),
-            name="Denver",
-            slug="denver-co-us",
+_DENVER = make_jurisdiction(name="Denver", slug="denver-co-us")
+_CANS = make_material(slug="aluminum-cans", canonical_name="Aluminum Cans")
+_RULE = make_rule(
+    jurisdiction_id=_DENVER.id,
+    material_id=_CANS.id,
+    accepted_status=AcceptedStatus.ACCEPTED,
+)
+
+
+def _jurisdiction_page() -> JurisdictionPage:
+    return JurisdictionPage(
+        jurisdiction=_DENVER,
+        materials=(
+            MaterialRow(
+                material=_CANS,
+                rule=_RULE,
+                source=None,
+                answer=QualifiedLinesOnly(),
+            ),
         ),
-        materials=[
-            MaterialSummaryWire(
-                id=str(uuid.uuid4()),
-                slug="aluminum-cans",
-                canonical_name="Aluminum Cans",
-                accepted_status="accepted",
-                needs_preparation=False,
-                citation=CitationWire(
-                    title="Denver Recycling Guide",
-                    url="https://denvergov.org/recycling",
-                    quote=None,
-                ),
-                status=AnswerStatus.ACCEPTED,
-                deciding_layer=Layer.LOCAL,
-            )
-        ],
     )
 
 
-def _material_page() -> MaterialPageWire:
-    return MaterialPageWire(
-        jurisdiction=JurisdictionWire(
-            id=str(uuid.uuid4()),
-            name="Denver",
-            slug="denver-co-us",
-        ),
-        material=MaterialDetailWire(
-            id=str(uuid.uuid4()),
-            slug="aluminum-cans",
-            canonical_name="Aluminum Cans",
-        ),
-        rule=RuleWire(
-            disposition="curbside_recycle",
-            accepted_status="accepted",
-            preparation_steps=[],
-            exceptions=[],
-            warnings=[],
-        ),
-        citations=[
-            CitationWire(
-                title="Denver Recycling Guide",
-                url="https://denvergov.org/recycling",
-                quote=None,
-            )
-        ],
-        status="unknown",
-        deciding_layer=None,
-        layers=[],
+def _material_page() -> MaterialPage:
+    return MaterialPage(
+        jurisdiction=_DENVER,
+        material=_CANS,
+        rule=_RULE,
+        source=None,
+        answer=QualifiedLinesOnly(),
     )
 
 

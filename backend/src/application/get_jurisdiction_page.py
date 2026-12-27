@@ -4,38 +4,50 @@ Composes Jurisdiction, Material, Rule, and Source via their repo ports.
 Shaped to the page use case per integrating-bounded-contexts.md Principle 4.
 Superseded rules (superseded_by IS NOT NULL) are excluded (INV-AUTH-002).
 
-MaterialSummary selection, one row per material holding a current rule:
-  - accepted_status taken from the rule the material page shows.
-  - needs_preparation: True when that rule's preparation_steps is non-empty.
-  - citation: lowest-authority-level SourceDocument row that backs the rule
-    (per jurisdiction-page.md § MaterialSummary). When no source found,
-    uses an empty CitationWire.
-  - status and deciding_layer: from the layered answer `check_item` gives
-    (D15, INV-PROD-003).
+One row per material holding a current rule:
+  - rule: the one the material page shows.
+  - source: the document that backs it, None when it is not stored.
+  - answer: the layered answer `check_item` gives (D15, INV-PROD-003).
 """
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date
 from typing import final
 
-from src.api.schemas.common import CitationWire
-from src.api.schemas.jurisdiction_page import (
-    JurisdictionPageWire,
-    JurisdictionWire,
-    MaterialSummaryWire,
-)
 from src.application.look_up_item import LayerReads
-from src.application.page_answer import PageReads, build_page_answer
+from src.application.page_answer import (
+    PageAnswer,
+    PageReads,
+    build_page_answer,
+)
 from src.domain.knowledge_base.catch_all_repo import CatchAllRepo
+from src.domain.knowledge_base.jurisdiction import Jurisdiction
 from src.domain.knowledge_base.jurisdiction_repo import JurisdictionRepo
+from src.domain.knowledge_base.material import Material
 from src.domain.knowledge_base.material_normalizer import MaterialNormalizer
 from src.domain.knowledge_base.material_repo import MaterialRepo
+from src.domain.knowledge_base.rule import Rule
 from src.domain.knowledge_base.rule_repo import RuleRepo
+from src.domain.knowledge_base.source import SourceDocument
 from src.domain.knowledge_base.source_repo import SourceRepo
-from src.domain.retrieval.layered_answer import LayeredAnswer
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class MaterialRow:
+    material: Material
+    rule: Rule
+    source: SourceDocument | None
+    answer: PageAnswer
+
+
+@dataclass(frozen=True, slots=True)
+class JurisdictionPage:
+    jurisdiction: Jurisdiction
+    materials: tuple[MaterialRow, ...]
 
 
 @final
@@ -68,7 +80,7 @@ class GetJurisdictionPage:
             normalizer=material_normalizer,
         )
 
-    def execute(self, slug: str) -> JurisdictionPageWire | None:
+    def execute(self, slug: str) -> JurisdictionPage | None:
         """Return the jurisdiction page or None when slug not found."""
         jurisdiction = self._jurisdiction_repo.find_by_slug(slug)
         if jurisdiction is None:
@@ -85,7 +97,7 @@ class GetJurisdictionPage:
         )
 
         today = self._today()
-        materials: list[MaterialSummaryWire] = []
+        materials: list[MaterialRow] = []
         for material_id in dict.fromkeys(r.material_id for r in rules):
             material = self._material_repo.find_by_id(material_id)
             if material is None:
@@ -96,40 +108,19 @@ class GetJurisdictionPage:
                 continue
             rule = self._rule_repo.find_for(jurisdiction.id, material_id)[0]
 
-            source = self._source_repo.find_by_id(rule.source_document_id)
-            if source is not None:
-                citation = CitationWire(
-                    title=source.title,
-                    url=source.url,
-                    quote=rule.source_quote[:200]
-                    if rule.source_quote
-                    else None,
-                )
-            else:
-                citation = CitationWire(title="", url="", quote=None)
-
-            answer = build_page_answer(
-                jurisdiction, material, today, self._reads
-            )
-            refused = not isinstance(answer, LayeredAnswer)
             materials.append(
-                MaterialSummaryWire(
-                    id=str(material.id.value),
-                    slug=material.slug,
-                    canonical_name=material.canonical_name,
-                    accepted_status=rule.accepted_status.value,
-                    needs_preparation=bool(rule.preparation_steps),
-                    citation=citation,
-                    status="unknown" if refused else answer.status,
-                    deciding_layer=None if refused else answer.deciding_layer,
+                MaterialRow(
+                    material=material,
+                    rule=rule,
+                    source=self._source_repo.find_by_id(
+                        rule.source_document_id
+                    ),
+                    answer=build_page_answer(
+                        jurisdiction, material, today, self._reads
+                    ),
                 )
             )
 
-        return JurisdictionPageWire(
-            jurisdiction=JurisdictionWire(
-                id=str(jurisdiction.id.value),
-                name=jurisdiction.name,
-                slug=jurisdiction.slug,
-            ),
-            materials=materials,
+        return JurisdictionPage(
+            jurisdiction=jurisdiction, materials=tuple(materials)
         )

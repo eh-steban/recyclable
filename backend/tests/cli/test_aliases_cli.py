@@ -8,8 +8,8 @@ import pytest
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-import src.api.deps as deps
 import src.cli.aliases as aliases_cli
+from src import wiring
 from src.config import settings
 from src.domain.ingestion.extraction_llm import MissMaterial
 from src.domain.ingestion.proposals import AliasProposalState, BatchOrigin
@@ -83,7 +83,7 @@ def test_unknown_slug_exits_1_and_writes_nothing(
 def test_suggest_proposes_only_the_items_the_place_misses(
     aliases_db: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(deps, "get_engine", lambda: aliases_db)
+    monkeypatch.setattr(wiring, "get_engine", lambda: aliases_db)
     place = make_jurisdiction(slug="denver-co-us", name="Denver")
     page = make_source_document(jurisdiction_id=place.id)
     can = make_material(slug="aluminum-can", canonical_name="aluminum can")

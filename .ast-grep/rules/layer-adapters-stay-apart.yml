@@ -1,0 +1,13 @@
+id: layer-adapters-stay-apart
+language: python
+severity: error
+message: cli/ and infra/ never import api/ (architecture.md).
+note: Share what both need through src/wiring.py or application/.
+files:
+  - backend/src/cli/**
+  - backend/src/infra/**
+rule:
+  any:
+    - kind: import_from_statement
+    - kind: import_statement
+  regex: \bsrc\.(api)\b|^from\s+src\s+import\b.*\b(api)\b|^from\s+\.

@@ -8,28 +8,37 @@ The layers are the ones `check_item` gives (AC-47, INV-PROD-003).
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date
 from typing import final
 
-from src.api.schemas.common import CitationWire
-from src.api.schemas.jurisdiction_page import (
-    JurisdictionWire,
-    MaterialDetailWire,
-    MaterialPageWire,
-    RuleWire,
-)
 from src.application.look_up_item import LayerReads
-from src.application.mappers.item_answer_to_wire import layers_to_wire
-from src.application.page_answer import PageReads, build_page_answer
+from src.application.page_answer import (
+    PageAnswer,
+    PageReads,
+    build_page_answer,
+)
 from src.domain.knowledge_base.catch_all_repo import CatchAllRepo
+from src.domain.knowledge_base.jurisdiction import Jurisdiction
 from src.domain.knowledge_base.jurisdiction_repo import JurisdictionRepo
+from src.domain.knowledge_base.material import Material
 from src.domain.knowledge_base.material_normalizer import MaterialNormalizer
 from src.domain.knowledge_base.material_repo import MaterialRepo
+from src.domain.knowledge_base.rule import Rule
 from src.domain.knowledge_base.rule_repo import RuleRepo
+from src.domain.knowledge_base.source import SourceDocument
 from src.domain.knowledge_base.source_repo import SourceRepo
-from src.domain.retrieval.layered_answer import LayeredAnswer
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class MaterialPage:
+    jurisdiction: Jurisdiction
+    material: Material
+    rule: Rule
+    source: SourceDocument | None
+    answer: PageAnswer
 
 
 @final
@@ -64,7 +73,7 @@ class GetMaterialPage:
 
     def execute(
         self, jurisdiction_slug: str, material_slug: str
-    ) -> MaterialPageWire | None:
+    ) -> MaterialPage | None:
         """Return the material page or None when either slug not found."""
         jurisdiction = self._jurisdiction_repo.find_by_slug(jurisdiction_slug)
         if jurisdiction is None:
@@ -94,43 +103,12 @@ class GetMaterialPage:
         # Take the first (most recent by effective_from) active rule.
         rule = rules[0]
 
-        source = self._source_repo.find_by_id(rule.source_document_id)
-        citations: list[CitationWire] = []
-        if source is not None:
-            citations.append(
-                CitationWire(
-                    title=source.title,
-                    url=source.url,
-                    quote=rule.source_quote[:200]
-                    if rule.source_quote
-                    else None,
-                )
-            )
-
-        answer = build_page_answer(
-            jurisdiction, material, self._today(), self._reads
-        )
-        refused = not isinstance(answer, LayeredAnswer)
-        return MaterialPageWire(
-            jurisdiction=JurisdictionWire(
-                id=str(jurisdiction.id.value),
-                name=jurisdiction.name,
-                slug=jurisdiction.slug,
+        return MaterialPage(
+            jurisdiction=jurisdiction,
+            material=material,
+            rule=rule,
+            source=self._source_repo.find_by_id(rule.source_document_id),
+            answer=build_page_answer(
+                jurisdiction, material, self._today(), self._reads
             ),
-            material=MaterialDetailWire(
-                id=str(material.id.value),
-                slug=material.slug,
-                canonical_name=material.canonical_name,
-            ),
-            rule=RuleWire(
-                disposition=rule.disposition.value,
-                accepted_status=rule.accepted_status.value,
-                preparation_steps=list(rule.preparation_steps),
-                exceptions=list(rule.exceptions),
-                warnings=list(rule.warnings),
-            ),
-            citations=citations,
-            status="unknown" if refused else answer.status,
-            deciding_layer=None if refused else answer.deciding_layer,
-            layers=[] if refused else layers_to_wire(answer),
         )

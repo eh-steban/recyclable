@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
+from src.api.mappers.item_answer_to_wire import item_answer_to_wire
 from src.api.mcp.server import LookUpProvider
 from src.api.schemas.common import ErrorEnvelope
 from src.api.schemas.item_answer import (
@@ -16,7 +17,6 @@ from src.api.schemas.item_answer import (
     ItemAnswerWire,
     LookupRequest,
 )
-from src.application.mappers.item_answer_to_wire import item_answer_to_wire
 
 logger = logging.getLogger(__name__)
 
