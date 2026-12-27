@@ -23,7 +23,6 @@ from typing import NoReturn, cast
 
 from sqlalchemy.orm import Session
 
-from src.api.deps import open_look_up_item
 from src.application.answer_cache import AnswerCache
 from src.application.listed_items import ListedItems, PlaceNotSettledError
 from src.application.propose_demand_aliases import ProposeDemandAliases
@@ -39,6 +38,7 @@ from src.infra.db.repos.rule_repo import PgRuleRepo
 from src.infra.db.session import get_engine
 from src.infra.external.extraction_client import AnthropicExtractionClient
 from src.infra.external.jev_client import TypesafeJevClient
+from src.wiring import open_look_up_item
 
 
 def _fail(message: str) -> NoReturn:

@@ -24,6 +24,16 @@ from src.api.deps import (
     get_review_candidates,
     get_review_places,
 )
+from src.api.mappers.batch_to_wire import (
+    batch_detail_to_wire,
+    batch_summary_to_wire,
+)
+from src.api.mappers.candidates_to_wire import candidates_to_wire
+from src.api.mappers.live_rules_to_wire import (
+    correction_from_wire,
+    live_rules_to_wire,
+)
+from src.api.mappers.places_to_wire import places_to_wire
 from src.api.schemas.admin import (
     AdminErrorWire,
     AliasApprovalWire,
@@ -38,16 +48,6 @@ from src.api.schemas.admin import (
     RuleCorrectionWire,
 )
 from src.application.change_rule import ChangeRule
-from src.application.mappers.batch_to_wire import (
-    batch_detail_to_wire,
-    batch_summary_to_wire,
-)
-from src.application.mappers.candidates_to_wire import candidates_to_wire
-from src.application.mappers.live_rules_to_wire import (
-    correction_from_wire,
-    live_rules_to_wire,
-)
-from src.application.mappers.places_to_wire import places_to_wire
 from src.application.read_batches import ReadBatches
 from src.application.review_batch import ReviewBatch
 from src.application.review_candidates import (

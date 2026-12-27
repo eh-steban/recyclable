@@ -11,7 +11,7 @@ from src.api.rate_limit import RATE_LIMIT
 from src.application.answer_cache import AnswerCache
 from src.main import create_app
 from tests.regression.gold_set import load_gold_set
-from tests.utils.mcp_client import mcp_session
+from tests.utils.mcp_client import answer_of, mcp_session
 
 type Request = Mapping[str, str]
 type LookUp = Callable[[AnswerCache], AbstractContextManager[ItemLookUp]]
@@ -41,7 +41,7 @@ async def ask_web(
 async def ask_mcp(
     look_up: LookUp, requests: Iterable[Request]
 ) -> list[tuple[bool, object]]:
-    """Each call's (isError, structuredContent). Each app takes at most
+    """Each call's (isError, content without the notice). Each app takes at most
     the rate limit's calls, so every request is answered."""
     results: list[tuple[bool, object]] = []
     for chunk in batched(requests, RATE_LIMIT, strict=False):
@@ -49,5 +49,12 @@ async def ask_mcp(
         async with mcp_session(app) as session:
             for request in chunk:
                 result = await session.call_tool("check_item", dict(request))
-                results.append((result.isError, result.structuredContent))
+                results.append(
+                    (
+                        result.isError,
+                        result.structuredContent
+                        if result.isError
+                        else answer_of(result),
+                    )
+                )
     return results

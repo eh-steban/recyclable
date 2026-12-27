@@ -14,6 +14,9 @@ from fastapi import FastAPI
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.server.fastmcp import FastMCP
+from mcp.types import CallToolResult
+
+from src.api.notice import notice
 
 _BASE = "http://testserver"
 
@@ -35,3 +38,10 @@ async def mcp_session(app: FastAPI) -> AsyncGenerator[ClientSession]:
     ):
         _ = await session.initialize()
         yield session
+
+
+def answer_of(result: CallToolResult) -> dict[str, object]:
+    """The answer without its notice, which every answer must carry."""
+    content = dict(result.structuredContent or {})
+    assert content.pop("notice", None) == notice()
+    return content

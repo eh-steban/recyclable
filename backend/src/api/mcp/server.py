@@ -21,6 +21,9 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from starlette.requests import Request
 
+from src.api.mappers.drop_off_to_wire import drop_off_to_wire
+from src.api.mappers.item_answer_to_wire import item_answer_to_wire
+from src.api.notice import notice
 from src.api.rate_limit import RateLimit, client_key
 from src.api.request_gate import MAX_BODY_BYTES
 from src.api.schemas.drop_off import SignInNeededWire
@@ -35,8 +38,6 @@ from src.api.schemas.item_answer import (
     RateLimitedWire,
 )
 from src.application.find_drop_off import FindDropOff
-from src.application.mappers.drop_off_to_wire import drop_off_to_wire
-from src.application.mappers.item_answer_to_wire import item_answer_to_wire
 from src.domain.drop_off.site import Point
 from src.domain.retrieval.layered_answer import ItemLookup
 
@@ -54,13 +55,19 @@ class ItemLookUp(Protocol):
 # Opens a lookup on its own read-only session, closed when the call ends.
 LookUpProvider = Callable[[], AbstractContextManager[ItemLookUp]]
 
+_NOTICE_USE = (
+    " The first time you answer from this tool, tell the person what `notice`"
+    " says and give its links. Link the source of each rule or place you give."
+)
+
 _DESCRIPTION = (
     "What to do with an item in a Colorado city or ZIP, optionally with"
     " the hauler: each layer's rule (state, local) with its quote, source"
     " and dated label, which layer decides, and the action; the candidates"
     " for a vague item; the candidate places for a ZIP spanning several;"
     " the closest known items for one not found; or a refusal with its"
-    " reason. Each carries how the item was read. Codes only, no prose."
+    " reason. Each carries how the item was read. Codes, not prose, besides"
+    " the notice."
     " One item per call: for a thing whose parts differ, such as a glass jar"
     " with a metal lid, call once for each part."
 )
@@ -152,12 +159,13 @@ def build_mcp_server(
                 len(location),
             )
             return _result(LookupFailedWire().model_dump(), is_error=True)
-        return _result(wire)
+        return _result({**wire, "notice": notice()})
 
     server.add_tool(
         check_item,
         name="check_item",
-        description=_DESCRIPTION,
+        title="Check an item",
+        description=_DESCRIPTION + _NOTICE_USE,
         annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False),
     )
     if drop_off is not None:
@@ -203,12 +211,13 @@ def _add_find_drop_off(
         logger.info(
             "find_drop_off: kind=%s places=%d", answer.kind, len(answer.sites)
         )
-        return _result(wire)
+        return _result({**wire, "notice": notice()})
 
     server.add_tool(
         find_drop_off,
         name=FIND_DROP_OFF,
-        description=_DROP_OFF_DESCRIPTION,
+        title="Find a drop-off place",
+        description=_DROP_OFF_DESCRIPTION + _NOTICE_USE,
         annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False),
     )
 

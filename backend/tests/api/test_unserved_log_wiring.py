@@ -10,7 +10,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import QueuePool
 
-from src.api import deps
+from src import wiring
 from src.application.answer_cache import AnswerCache
 from src.config import settings
 from src.domain.retrieval.evaluated_answer import NoEvaluation
@@ -24,21 +24,21 @@ from src.infra.db.repos.unserved_request_repo import PgUnservedRequestRepo
 def empty_log(
     db_engine: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> Generator[Engine]:
-    monkeypatch.setattr(deps, "get_engine", lambda: db_engine)
+    monkeypatch.setattr(wiring, "get_engine", lambda: db_engine)
     with Session(db_engine) as session, session.begin():
         _ = session.execute(delete(UnservedRequestORM))
     yield db_engine
-    deps.unserved_writes.flush()
+    wiring.unserved_writes.flush()
     with Session(db_engine) as session, session.begin():
         _ = session.execute(delete(UnservedRequestORM))
 
 
 @pytest.mark.integration
 def test_a_refused_lookup_is_committed_to_the_log(empty_log: Engine) -> None:
-    with deps.open_look_up_item(AnswerCache()) as look_up:
+    with wiring.open_look_up_item(AnswerCache()) as look_up:
         _ = look_up.execute("tinfoyl", "1100 Congress Ave, Austin")
 
-    deps.unserved_writes.flush()
+    wiring.unserved_writes.flush()
     with Session(empty_log) as session:
         rows = session.execute(
             select(
@@ -63,15 +63,15 @@ def test_a_refused_lookup_is_logged_on_a_one_connection_pool(
         max_overflow=0,
         pool_timeout=1,
     )
-    monkeypatch.setattr(deps, "get_engine", lambda: single)
+    monkeypatch.setattr(wiring, "get_engine", lambda: single)
     try:
-        with deps.open_look_up_item(AnswerCache()) as look_up:
+        with wiring.open_look_up_item(AnswerCache()) as look_up:
             _ = look_up.execute("tinfoyl", "1100 Congress Ave, Austin")
-        deps.unserved_writes.flush()
+        wiring.unserved_writes.flush()
     finally:
         single.dispose()
 
-    deps.unserved_writes.flush()
+    wiring.unserved_writes.flush()
     with Session(empty_log) as session:
         items = session.scalars(select(UnservedRequestORM.item)).all()
     assert items == ["tinfoyl"]
@@ -90,11 +90,11 @@ def test_a_log_that_cannot_be_written_does_not_lose_the_answer(
 
     monkeypatch.setattr(PgUnservedRequestRepo, "record", fail)
 
-    with deps.open_look_up_item(AnswerCache()) as look_up:
+    with wiring.open_look_up_item(AnswerCache()) as look_up:
         lookup = look_up.execute("tinfoyl", "Austin, TX")
 
     assert isinstance(lookup.outcome, NoEvaluation)
-    deps.unserved_writes.flush()
+    wiring.unserved_writes.flush()
     assert "unserved-log failed" in caplog.text
 
 
@@ -110,20 +110,20 @@ def test_the_caller_does_not_wait_for_the_log(
         in_time.append(answered.wait(5))
 
     monkeypatch.setattr(PgUnservedRequestRepo, "record", slow)
-    with deps.open_look_up_item(AnswerCache()) as look_up:
+    with wiring.open_look_up_item(AnswerCache()) as look_up:
         _ = look_up.execute("tinfoyl", "Austin, TX")
     answered.set()
-    deps.unserved_writes.flush()
+    wiring.unserved_writes.flush()
 
     assert in_time == [True]
 
 
 @pytest.mark.integration
 def test_control_characters_are_read_as_spaces(empty_log: Engine) -> None:
-    with deps.open_look_up_item(AnswerCache()) as look_up:
+    with wiring.open_look_up_item(AnswerCache()) as look_up:
         _ = look_up.execute("tin\x00foyl\ud800", "Austin\x00, TX")
 
-    deps.unserved_writes.flush()
+    wiring.unserved_writes.flush()
     with Session(empty_log) as session:
         items = session.scalars(select(UnservedRequestORM.item)).all()
     assert items == ["tin foyl "]

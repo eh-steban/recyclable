@@ -14,6 +14,7 @@ from datetime import date
 import pytest
 from syrupy.assertion import SnapshotAssertion
 
+from src.api.mappers.pages_to_wire import jurisdiction_page_to_wire
 from src.application.get_jurisdiction_page import GetJurisdictionPage
 from src.domain.knowledge_base.jurisdiction import JurisdictionId
 from src.domain.knowledge_base.material import MaterialId
@@ -175,7 +176,9 @@ class TestGetJurisdictionPageGolden:
         page = use_case.execute("denver-co-us")
         assert page is not None
 
-        assert page.model_dump() == snapshot(name="jurisdiction_page_wire")
+        assert jurisdiction_page_to_wire(page).model_dump() == snapshot(
+            name="jurisdiction_page_wire"
+        )
 
 
 def _rows(world: LookupWorld) -> list[tuple[str, str, str, Layer | None]]:
@@ -183,7 +186,7 @@ def _rows(world: LookupWorld) -> list[tuple[str, str, str, Layer | None]]:
     assert page is not None
     return [
         (m.slug, m.accepted_status, m.status, m.deciding_layer)
-        for m in page.materials
+        for m in jurisdiction_page_to_wire(page).materials
     ]
 
 

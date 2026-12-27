@@ -47,9 +47,12 @@ class QualifiedLinesOnly:
     candidates (TR-16), so the page states no single answer."""
 
 
+type PageAnswer = LayeredAnswer | NoEvaluation | QualifiedLinesOnly
+
+
 def build_page_answer(
     place: Jurisdiction, material: Material, today: date, reads: PageReads
-) -> LayeredAnswer | NoEvaluation | QualifiedLinesOnly:
+) -> PageAnswer:
     """The local layer is the page's material in the page's place; the
     state layer is the state material its name matches (D56)."""
     state = next(

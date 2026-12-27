@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     # overwrites on every request (Railway: X-Real-IP). Empty keys the
     # MCP rate limit on the socket peer, as in local dev.
     client_ip_header: str = ""
+    # An OpenTelemetry collector that ingestion sends its traces and logs to.
+    # Empty sends nothing.
+    otel_exporter_otlp_endpoint: str = ""
     # Sign-in for `find_drop_off` (D78): all four, or none to leave the tool
     # out. `public_url` is this server's own address; the key is a Fernet key.
     public_url: str = ""

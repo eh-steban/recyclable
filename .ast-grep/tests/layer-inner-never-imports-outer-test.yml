@@ -1,0 +1,8 @@
+id: layer-inner-never-imports-outer
+valid:
+  - from src.domain.retrieval.query import Query
+invalid:
+  - from src.api.schemas.common import CitationWire
+  - from src import api
+  - import os, src.api.deps
+  - from ..api import deps

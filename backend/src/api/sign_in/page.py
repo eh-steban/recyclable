@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 from fastapi.responses import HTMLResponse
 
+from src.api.notice import PRIVACY_PATH, TERMS_PATH
 from src.api.sign_in.provider import SIGN_IN_PATH, AppRequest
 
 _SCRIPT: Final = """
@@ -78,6 +79,8 @@ near you that take what your carts do not.</p>
 <p>It will get your approximate location, to about a kilometer, for 12 hours.
 Google confirms you signed in; we do not ask it for your name or email, and we
 store nothing about you.</p>
+<p>Continuing means accepting the <a href="{TERMS_PATH}">terms of service</a>.
+The <a href="{PRIVACY_PATH}">privacy page</a> says what is kept.</p>
 {alert}
 <form id="sign-in" method="post" action="{SIGN_IN_PATH}">
 <input type="hidden" name="request" value="{html.escape(sealed)}">

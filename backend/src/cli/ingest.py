@@ -19,6 +19,8 @@ import sys
 from pathlib import Path
 from typing import Final, NoReturn, cast
 
+from opentelemetry import trace
+from opentelemetry.trace import StatusCode
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
@@ -64,8 +66,10 @@ from src.infra.external.extraction_client import AnthropicExtractionClient
 from src.infra.external.jev_client import TypesafeJevClient
 from src.infra.external.source_fetcher import HttpSourceFetcher
 from src.infra.external.source_reader import SourceFormatReader
+from src.infra.telemetry import telemetry
 
 logger = logging.getLogger(__name__)
+tracer = trace.get_tracer(__name__)
 
 MODEL_REPORT_PATH: Final = (
     Path(__file__).resolve().parents[2] / "eval" / "extraction-models.json"
@@ -76,6 +80,8 @@ _WORDS: Final = {
 
 
 def _fail(message: str) -> NoReturn:
+    # An exit is not an exception to the tracer, so the run would look fine.
+    trace.get_current_span().set_status(StatusCode.ERROR)
     print(f"Error: {message}", file=sys.stderr)
     sys.exit(1)
 
@@ -156,6 +162,7 @@ def format_batch(batch: IngestionBatch, source_url: str) -> str:
     return "\n".join(lines)
 
 
+@tracer.start_as_current_span("ingest_source")
 def ingest_and_report(
     url: str,
     engine: Engine,
@@ -172,6 +179,8 @@ def ingest_and_report(
     as does a second run on a source a run already holds. First, any
     committed run whose process has gone is committed failed.
     """
+    span = trace.get_current_span()
+    span.set_attributes({"url.full": url, "gen_ai.request.model": llm.model_id})
     run_lock = PgSourceRunLock(engine)
     with Session(engine) as session:
         ingestion_repo = PgIngestionRepo(session)
@@ -220,6 +229,17 @@ def ingest_and_report(
             session.rollback()
             raise
         session.commit()
+    span.set_attributes(
+        {
+            "ingestion.batch_id": str(batch.id),
+            "ingestion.rules": len(batch.rules),
+            "ingestion.rules_failed": sum(
+                r.state is RuleProposalState.FAILED for r in batch.rules
+            ),
+            "ingestion.rules_dropped": len(batch.dropped),
+            "ingestion.aliases": len(batch.aliases),
+        }
+    )
     report = format_batch(batch, url)
     print(report)
     return report
@@ -261,13 +281,14 @@ def main(argv: list[str] | None = None) -> None:
 
     model_id = choose_model()
     logger.info("ingest: extracting with model=%s", model_id)
-    _ = ingest_and_report(
-        cast(str, args.source),
-        get_engine(),
-        fetcher=HttpSourceFetcher(),
-        reader=SourceFormatReader(),
-        llm=AnthropicExtractionClient.for_api(
-            api_key=settings.anthropic_api_key, model_id=model_id
-        ),
-        judge=TypesafeJevClient(settings.typesafe_api_key),
-    )
+    with telemetry("recyclable-ingestion"):
+        _ = ingest_and_report(
+            cast(str, args.source),
+            get_engine(),
+            fetcher=HttpSourceFetcher(),
+            reader=SourceFormatReader(),
+            llm=AnthropicExtractionClient.for_api(
+                api_key=settings.anthropic_api_key, model_id=model_id
+            ),
+            judge=TypesafeJevClient(settings.typesafe_api_key),
+        )

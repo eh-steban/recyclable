@@ -1,0 +1,8 @@
+id: layer-adapters-stay-apart
+valid:
+  - from src.wiring import open_look_up_item
+invalid:
+  - from src.api.deps import get_db
+  - from src import api
+  - import os, src.api.deps
+  - from ..api import deps

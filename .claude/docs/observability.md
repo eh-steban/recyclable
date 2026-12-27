@@ -9,6 +9,13 @@ Cross-service logging, monitoring, and observability guidelines.
 - Suitable for docker-compose and k8s log aggregation
 - Manual log inspection via `docker logs` or `kubectl logs`
 
+Ingestion also sends traces and logs to an OpenTelemetry collector when
+`OTEL_EXPORTER_OTLP_ENDPOINT` is set (`backend/src/infra/telemetry.py`). The
+adapters open the spans; `domain/` and `application/` only log. Spans carry
+counts, sizes, tokens and addresses, never a prompt, a reply or a key. The
+logs quote short pieces of a source and of a reply, so send them only to a
+collector the owner runs.
+
 ## Log levels
 
 | Level | When to Use | Examples |

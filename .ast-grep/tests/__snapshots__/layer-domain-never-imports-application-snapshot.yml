@@ -1,0 +1,26 @@
+id: layer-domain-never-imports-application
+snapshots:
+  from ..application import deps:
+    labels:
+    - source: from ..application import deps
+      style: primary
+      start: 0
+      end: 30
+  from src import application:
+    labels:
+    - source: from src import application
+      style: primary
+      start: 0
+      end: 27
+  from src.application.look_up_item import LayerReads:
+    labels:
+    - source: from src.application.look_up_item import LayerReads
+      style: primary
+      start: 0
+      end: 51
+  "import os, src.application.deps":
+    labels:
+    - source: import os, src.application.deps
+      style: primary
+      start: 0
+      end: 31

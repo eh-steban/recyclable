@@ -21,6 +21,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Final, cast, override
 
+from opentelemetry import trace
+
 from src.domain.ingestion.registered_source import page_numbers
 from src.domain.ingestion.source_fetcher import (
     SourceFetchResult,
@@ -34,6 +36,7 @@ from src.infra.external.pdf_text import (
 )
 
 logger = logging.getLogger(__name__)
+tracer = trace.get_tracer(__name__)
 
 _BLOCK_TAGS: Final = frozenset(
     {
@@ -357,6 +360,7 @@ class SourceFormatReader:
         self._html = HtmlSourceReader()
         self._pdf = PdfSourceReader()
 
+    @tracer.start_as_current_span("read_source")
     def read(
         self,
         fetched: SourceFetchResult,
@@ -365,5 +369,10 @@ class SourceFormatReader:
         in_columns: bool = False,
     ) -> SourceReading:
         if "pdf" in fetched.content_type.lower():
-            return self._pdf.read(fetched, pages, in_columns=in_columns)
-        return self._html.read(fetched, pages)
+            reading = self._pdf.read(fetched, pages, in_columns=in_columns)
+        else:
+            reading = self._html.read(fetched, pages)
+        trace.get_current_span().set_attribute(
+            "source.text_chars", len(reading.text)
+        )
+        return reading

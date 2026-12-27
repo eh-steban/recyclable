@@ -18,6 +18,10 @@ from src.api.deps import (
     get_jurisdiction_page_service,
     get_material_page_service,
 )
+from src.api.mappers.pages_to_wire import (
+    jurisdiction_page_to_wire,
+    material_page_to_wire,
+)
 from src.api.schemas.common import ErrorEnvelope
 from src.api.schemas.jurisdiction_page import (
     JurisdictionPageWire,
@@ -64,7 +68,7 @@ def get_jurisdiction_page(
             status_code=404,
             content={"error": "not_found"},
         )
-    return result
+    return jurisdiction_page_to_wire(result)
 
 
 @router.get(
@@ -85,4 +89,4 @@ def get_material_page(
             status_code=404,
             content={"error": "not_found"},
         )
-    return result
+    return material_page_to_wire(result)
